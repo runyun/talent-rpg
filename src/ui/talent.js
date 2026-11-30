@@ -138,10 +138,20 @@ export function talentMenu(t, onDone) {
 
 // ---- Talent page ----
 
-/** The values under the ladder (5.8 item 1): none for Set up or before Find your start. */
+/**
+ * The values under the ladder (5.8 item 1): the stored rank values after Find your start; before
+ * it, cut from the estimate on the spot (not saved) with S337 under the ladder. None for Set up.
+ */
 function ladderValues(t) {
-  if (t.needsSetup || !t.rankValues || t.start === null || t.start === undefined) return null;
-  return { list: CONFIG.ranks.map((r) => fmtNumber(t.rankValues[r], t.wholeNumbers)), unit: t.unit || '' };
+  if (t.needsSetup) return null;
+  const list = (v) => CONFIG.ranks.map((r) => fmtNumber(v[r], t.wholeNumbers));
+  if (t.start !== null && t.start !== undefined && t.rankValues) return { list: list(t.rankValues), unit: t.unit || '' };
+  const ok = (x) => x !== null && x !== undefined && x !== '';
+  if (!ok(t.estimate) || !ok(t.goal) || !t.step || t.estimate === t.goal) return null;
+  const v = computeRankValues({
+    start: t.estimate, goal: t.goal, step: t.step, wholeNumbers: t.wholeNumbers,
+  });
+  return { list: list(v), unit: t.unit || '', estimated: true };
 }
 
 export function renderTalent(root, talentId, { openChecks = false } = {}) {
@@ -153,6 +163,7 @@ export function renderTalent(root, talentId, { openChecks = false } = {}) {
   const L127 = raw('L127');
   const L128 = raw('L128');
   const rerender = () => app.refresh();
+  const ladder = ladderValues(t);
 
   const target = fmtValue(t, shownTarget(t));
   const goalStep = t.goal !== null && t.goal !== undefined && t.step
@@ -238,7 +249,8 @@ export function renderTalent(root, talentId, { openChecks = false } = {}) {
   mount(root, el('section', { class: 'page fade-in' },
     pageTop(),
     el('div', { class: 'page-head' }, el('h1', { class: 'page-title' }, t.name)),
-    rankLadder(t.rank, ladderValues(t)),
+    rankLadder(t.rank, ladder),
+    ladder && ladder.estimated ? el('p', { class: 'muted small' }, text('S337')) : null,
     el('div', { class: 'target-row' },
       el('div', {}, el('span', { class: 'part-label small muted' }, raw('L97')), el('span', { class: 'target-mid num' }, target || '')),
       goalStep ? el('span', { class: 'muted small num' }, goalStep) : null),

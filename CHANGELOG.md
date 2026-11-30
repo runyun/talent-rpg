@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.1 (stage-12)
+
+- Talent page: the E-S ladder shows each rank's value before Find your start too, cut from the estimate on the spot (not saved), with "Based on your estimate. Your first practice sets them." under it; after Find your start the stored values are shown.
+- History: deleting a practice no longer changes the last practice time, so it never starts a return.
+- Copy: L151 without Role (Folder: Target, Focus, Check); S330 and its one-time refund line are removed; new S337. No data schema change.
+
 ## 0.9.0 (stage-11)
 
 Spec version 21: more flexible practice days. Data schema v7 with a migration from v6.

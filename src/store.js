@@ -245,9 +245,9 @@ export async function undoRecord(snapshot) {
 // ---- Delete one practice from History (spec 5.16) ----
 
 /**
- * Delete a practice record. That week's done and passes change (the week record too), its slot
- * instance is undone again, and lastPracticedAt becomes the latest record left. EXP, Mana,
- * tickets, targets, ranks, keepsakes, a weekly win already made, companions and practice days stay.
+ * Delete a practice record. That week's done and passes change (the week record too) and its slot
+ * instance is undone again. EXP, Mana, tickets, targets, ranks, keepsakes, a weekly win already
+ * made, companions, practice days and lastPracticedAt stay (so deleting never starts a return, 6.16).
  */
 export async function deleteRecord(recordId) {
   const rec = state.sessions.find((r) => r.id === recordId);
@@ -257,16 +257,12 @@ export async function deleteRecord(recordId) {
   const inWeek = left.filter((r) => weekKey(new Date(recordAt(r))) === wk);
   const old = state.weeks.get(wk);
   const week = old ? { ...old, done: inWeek.length, passes: inWeek.filter((r) => r.result === 'passed').length } : null;
-  const latest = left.reduce((m, r) => Math.max(m, recordAt(r)), 0);
-  const player = { ...state.player, lastPracticedAt: latest || null };
-  await transact(state.db, ['sessions', 'weeks', 'player'], (tx) => {
+  await transact(state.db, ['sessions', 'weeks'], (tx) => {
     tx.objectStore('sessions').delete(recordId);
     if (week) tx.objectStore('weeks').put(week);
-    tx.objectStore('player').put(player);
   });
   state.sessions = left;
   if (week) state.weeks.set(wk, week);
-  state.player = player;
 }
 
 // ---- Logbooks (spec 4.7, 5.15) ----

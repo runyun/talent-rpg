@@ -4,8 +4,8 @@
 //    an instance was moved to ({ originalDay: newDay }); moves to the same day are dropped.
 // 2. Roles: main and maintain become active; roleSince and talentSlots stay.
 // 3. Gate: picked Gates stay; weeks without one use the new default (computed, nothing stored).
-// 4. Title frames: each bought frame (not the free None) returns 15 Mana (frameRefund); the
-//    frames leave owned and equipped and are kept under player.legacy. Legendary titles stay.
+// 4. Title frames: each bought frame (not the free None) returns 15 Mana; the frames leave
+//    owned and equipped and are kept under player.legacy. Legendary titles stay.
 // 5. Vault: computed draws stay and get their original time; the next draw opens on the first
 //    Monday or Thursday 00:00 after the migration (same number), then every Monday and Thursday.
 //    Its tickets stay valid.
@@ -68,7 +68,6 @@ export function playerToV7(p) {
     ...p,
     schema: 7,
     mana: (p.mana || 0) + refund,
-    frameRefund: refund,
     legacy,
     owned,
     equipped,

@@ -219,14 +219,6 @@ function itemGroup(title, price, items, columns) {
       : el('div', { class: 'group-card' }, el('div', { class: 'row' }, el('span', { class: 'row-label muted' }, raw('L83')[1]))));
 }
 
-/** S330 once, the first time after title frames were retired with a refund (4.15). */
-function refundLine() {
-  const n = state.player.frameRefund || 0;
-  if (!n) return null;
-  savePlayer({ ...state.player, frameRefund: 0 });
-  return el('p', { class: 'muted small' }, text('S330', { n }));
-}
-
 /** The size of the big theme preview: this phone's screen, so it matches Today here. */
 function screenSize() {
   return { w: Math.round(window.innerWidth) || SHOT.w, h: Math.round(window.innerHeight) || SHOT.h };
@@ -257,7 +249,6 @@ export function renderAppearance(root) {
     el('div', { class: 'page-top' }, backButton(() => app.back())),
     el('h1', { class: 'page-title' }, raw('L82')[2]),
     el('p', { class: 'muted' }, text('S267', { n: state.player.mana || 0 })),
-    refundLine(),
     itemGroup(L68[0], prices.theme, themes, 2),
     itemGroup(L68[1], prices.finishEffect, effects, 3),
     itemGroup(L68[2], null, legendary, 2)));

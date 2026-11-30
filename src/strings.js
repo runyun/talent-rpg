@@ -1,4 +1,4 @@
-// All user-visible text (copy sheet of 2026-11-28, app 0.9.0). Keys are the copy codes (S140, L100, G14, H01 ...).
+// All user-visible text (copy sheet for app 0.9.1). Keys are the copy codes (S140, L100, G14, H01 ...).
 // Do not write sentences anywhere else in the app; look them up with text() from text.js.
 // Lists that the copy sheet separates with " · " are stored as arrays.
 // Codes deleted in the copy sheet are not here and must not be reused.
@@ -140,6 +140,7 @@ export const S = {
   S222: 'Ranks are recut. Ranks you have stay.',
   S223: 'E {e} · D {d} · C {c} · B {b} · A {a} · S {s}',
   S224: 'Recordings from before version 0.8. You can play or delete them.',
+  S337: 'Based on your estimate. Your first practice sets them.',
 
   // Add talent and Ask AI
   S106: 'What do you want to get good at?',
@@ -210,7 +211,6 @@ export const S = {
   S255: '{talent} Rank {rank} · {date}',
   S305: '{n} keepsakes to place',
   S306: '{owned} of {total} items',
-  S330: 'Title frames are retired. {n} Mana returned.',
   S257: 'Keepsakes never expire.',
   S334: '{price} Mana each',
   S335: '10 Mana a chapter',
@@ -411,7 +411,7 @@ export const L = {
   L148: 'Practice days · tap to change',
   L149: 'Gate · ×1.5 EXP all week',
   L150: 'QUEST',
-  L151: ['Talent', 'Role', 'Target', 'Focus', 'Check'],
+  L151: ['Talent', 'Target', 'Focus', 'Check'],
   L152: 'SYSTEM',
   L153: 'ACCEPT',
   L154: '{i} / {n}',

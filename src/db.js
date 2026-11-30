@@ -281,7 +281,6 @@ export function defaultPlayer(now) {
     practiceDays: 0,
     talentSlots: 2,
     badgeRefund: 0,
-    frameRefund: 0,
     keepsakes: [],
     gate: [],
     onboardingDone: false,

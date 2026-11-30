@@ -219,18 +219,18 @@ function taskCard(c, week, now) {
     dayLine(c, now),
   ];
   parts.push(el('div', { class: 'card-target' },
-    deco('col', L151[2]),
+    deco('col', L151[1]),
     weekRing(week),
     el('span', { class: 'part-label small muted' }, el('span', { class: 'label-word' }, raw('L97')), deco('short', L155[0])),
     bigNumber(t, t.target),
-    el('span', { class: 'card-focus' }, deco('col', L151[3]), t.focus),
+    el('span', { class: 'card-focus' }, deco('col', L151[2]), t.focus),
     lastPass ? el('span', { class: 'muted small last-pass' }, deco('short', L155[1]), lastPass) : null));
   const checks = (t.checks || []).filter(Boolean);
   const nw = needsWorkPart(t);
   if (checks.length || nw) parts.push(el('hr', { class: 'rule' }));
   if (checks.length) {
     parts.push(el('div', { class: 'card-part card-checks' },
-      deco('col', L151[4]),
+      deco('col', L151[3]),
       el('span', { class: 'part-label small muted' }, raw('L98')),
       ...checks.map((s) => el('span', { class: 'check-line' }, s))));
   }
