@@ -1,16 +1,16 @@
-// Main / Maintain / Dormant and talent slots (spec 6.13).
-// Main + Maintain together may not exceed player.talentSlots; at most one Main.
+// Active / Dormant and talent slots (spec 6.13, 6.18).
+// Active talents may not exceed player.talentSlots; dormant ones do not count.
 
 import { CONFIG } from '../config.js';
-import { dateKey } from '../time.js';
+import { dateKey, daysBetween, fromDateKey } from '../time.js';
 
-export const isRunning = (t) => t.role === 'main' || t.role === 'maintain';
+export const isRunning = (t) => t.role !== 'dormant';
 
 export function talentSlots(player) {
   return player.talentSlots || CONFIG.talentSlotsStart;
 }
 
-/** { used, slots } of running talents, leaving out one talent (the one being changed). */
+/** { used, slots } of active talents, leaving out one talent (the one being changed). */
 export function slotUse(state, exceptId = null) {
   return {
     used: state.talents.filter((t) => t.id !== exceptId && isRunning(t)).length,
@@ -18,40 +18,40 @@ export function slotUse(state, exceptId = null) {
   };
 }
 
-/**
- * Can this talent take the role? Main may replace the old Main (it becomes Maintain,
- * so the count stays the same); otherwise a running role needs a free slot.
- */
+/** Can this talent become (or stay) Active? Dormant is always allowed. */
 export function roleAllowed(state, talentId, role) {
   if (role === 'dormant') return true;
   const talent = state.talents.find((t) => t.id === talentId);
-  if (talent && isRunning(talent)) return true; // switching between Main and Maintain
+  if (talent && isRunning(talent)) return true;
   const { used, slots } = slotUse(state, talentId);
   return used < slots;
 }
 
-/** Change one talent's role. Becoming Main turns the old Main into Maintain. Returns changed talents. */
-export function roleChange(state, talentId, role, now = new Date()) {
-  const today = dateKey(now);
-  const target = state.talents.find((t) => t.id === talentId);
-  const out = [{ ...target, role, roleSince: today }];
-  if (role === 'main') {
-    const oldMain = state.talents.find((t) => t.role === 'main' && t.id !== talentId);
-    if (oldMain) out.push({ ...oldMain, role: 'maintain', roleSince: today });
-  }
-  return out;
+/** The role of a new talent (spec 5.6 page 5, 6.13): Active with a free slot, else Dormant. */
+export function newTalentRole(state) {
+  const { used, slots } = slotUse(state);
+  return used < slots ? 'active' : 'dormant';
 }
 
-/** Role options for Add talent page 5 (spec 5.6): disabled when the slots are full or a Main exists. */
-export function newTalentRoleOptions(state) {
-  const { used, slots } = slotUse(state);
-  const full = used >= slots;
-  const hasMain = state.talents.some((t) => t.role === 'main');
-  return {
-    full,
-    used,
-    slots,
-    main: { disabled: full || hasMain, limit: full ? slots : CONFIG.mainMax },
-    maintain: { disabled: full, limit: slots },
-  };
+/** Days a dormant talent has slept (today - roleSince). */
+export function dormantDays(t, now = new Date()) {
+  if (!t.roleSince) return 0;
+  return daysBetween(fromDateKey(t.roleSince), now);
+}
+
+/**
+ * Make a talent dormant, or awaken it (spec 6.18). Returns { talent, awaken: null | 'back' | 'findStart', days }.
+ * Awakened after fewer than 7 days: back as it was. After 7 days or more: Find your start again.
+ */
+export function roleChange(t, role, now = new Date()) {
+  const today = dateKey(now);
+  if (role === 'dormant') return { talent: { ...t, role: 'dormant', roleSince: today }, awaken: null, days: 0 };
+  const days = dormantDays(t, now);
+  const out = { ...t, role: 'active', roleSince: today };
+  const measured = t.start !== null && t.start !== undefined && !t.needsSetup;
+  if (t.role === 'dormant' && measured && days >= CONFIG.awakenFindStartDays) {
+    out.findStart = 'awaken';
+    return { talent: out, awaken: 'findStart', days };
+  }
+  return { talent: out, awaken: t.role === 'dormant' ? 'back' : null, days };
 }

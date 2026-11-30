@@ -104,7 +104,7 @@ export function renderVaultRules(root, selected = null) {
       type: 'button',
       class: 'btn',
       onclick: async () => {
-        const again = await drawNumbers(current.draw, tickets);
+        const again = await drawNumbers(current.draw, tickets, current.date);
         verdict.textContent = raw(JSON.stringify(again) === JSON.stringify(current.numbers) ? 'L35' : 'L36');
       },
     }, raw('L34')), verdict);

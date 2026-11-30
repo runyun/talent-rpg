@@ -140,13 +140,16 @@ export function returnUpdates(state, now) {
 
 // ---- Gate (6.14) ----
 
-/** The Gate talent id of a week: the one picked on the Sunday card, else the Main talent. */
+/**
+ * The Gate talent id of a week (spec 6.14): the one picked on the Sunday card; otherwise (or when
+ * it is now dormant or deleted) the first Active talent in the order they were added; else none.
+ */
 export function gateFor(state, weekStart) {
   const picked = (state.player.gate || []).find((g) => g.weekStart === weekStart);
   const ok = (id) => state.talents.some((t) => t.id === id && t.role !== 'dormant');
   if (picked && ok(picked.talentId)) return picked.talentId;
-  const main = state.talents.find((t) => t.role === 'main');
-  return main ? main.id : null;
+  const first = state.talents.filter((t) => t.role !== 'dormant').sort((a, b) => a.createdAt - b.createdAt)[0];
+  return first ? first.id : null;
 }
 
 export function gateExp(exp) {

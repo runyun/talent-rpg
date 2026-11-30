@@ -97,11 +97,11 @@ export function checkRows(state, metrics, now) {
     });
   }
 
-  const main = state.talents.find((t) => t.role === 'main');
-  const reached = main && CONFIG.ranks.indexOf(main.rank) >= CONFIG.ranks.indexOf('D');
+  // S270: any talent at Rank D by week 4.
+  const reached = state.talents.some((t) => CONFIG.ranks.indexOf(t.rank) >= CONFIG.ranks.indexOf('D'));
   let mainStatus = null;
   if (reached) mainStatus = 'done';
-  else if (weekNo >= CONFIG.check.mainRankDByWeek) mainStatus = 'worth';
+  else if (weekNo >= CONFIG.check.rankDByWeek) mainStatus = 'worth';
   rows.push({
     key: 'S270', vars: {}, status: mainStatus, tip: 'S273',
   });

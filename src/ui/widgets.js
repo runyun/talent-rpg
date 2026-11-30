@@ -1,5 +1,5 @@
 // Shared UI pieces: bottom sheet, long press, swipe rows, segmented choice, switch,
-// 24 h time picker, grouped lists, rank ladder, week cells, short notes.
+// grouped lists, rank ladder, week cells, short notes.
 
 import { el, svg } from '../dom.js';
 import { raw } from '../text.js';
@@ -235,24 +235,6 @@ export function toggle(on, onChange, label) {
   return input;
 }
 
-// ---- 24 h time picker (two native wheels; never follows the 12 h system setting) ----
-
-export function timePicker(value = '21:00', onChange) {
-  const [h0, m0] = value.split(':').map(Number);
-  const hours = el('select', { class: 'num' },
-    Array.from({ length: 24 }, (_, h) => el('option', { value: h, selected: h === h0 || undefined }, String(h).padStart(2, '0'))));
-  const mins = el('select', { class: 'num' },
-    Array.from({ length: 12 }, (_, i) => {
-      const m = i * 5;
-      return el('option', { value: m, selected: m === Math.floor(m0 / 5) * 5 || undefined }, String(m).padStart(2, '0'));
-    }));
-  const get = () => `${String(hours.value).padStart(2, '0')}:${String(mins.value).padStart(2, '0')}`;
-  hours.addEventListener('change', () => onChange && onChange(get()));
-  mins.addEventListener('change', () => onChange && onChange(get()));
-  const node = el('div', { class: 'time-picker' }, hours, el('span', { class: 'num' }, ':'), mins);
-  return { node, get value() { return get(); } };
-}
-
 // ---- Inputs ----
 
 export function field(label, ...controls) {
@@ -324,24 +306,38 @@ export function infoRow(label, value = null) {
 
 // ---- Same things look the same (spec 3.1) ----
 
-/** E -> S ladder: 6 dots, reached ones filled, the current rank with a thick ring. */
-export function rankLadder(rank) {
+/**
+ * E -> S ladder: 6 dots, reached ones filled, the current rank with a thick ring.
+ * values (talent page, spec 5.8 item 1): { list: [6 numbers as text], unit } shows each rank's
+ * value under its dot and the unit once on the right. When the numbers do not fit, they shrink
+ * to 11pt, and then only E, C and S keep theirs (fitLadder, after the page is on screen).
+ */
+export function rankLadder(rank, values = null) {
   const ranks = CONFIG.ranks;
   const at = ranks.indexOf(rank);
-  return el('span', { class: 'ladder', role: 'img', 'aria-label': ranks.slice(0, at + 1).join(' ') },
+  const node = el('span', { class: `ladder${values ? ' ladder-values' : ''}`, role: 'img', 'aria-label': ranks.slice(0, at + 1).join(' ') },
     ranks.map((r, i) => el('span', { class: `ladder-step${i <= at ? ' on' : ''}${i === at ? ' now' : ''}` },
       el('span', { class: 'ladder-dot' }),
-      el('span', { class: 'ladder-letter small' }, r))));
+      el('span', { class: 'ladder-letter small' }, r),
+      values ? el('span', { class: `ladder-value num${[0, 2, 5].includes(i) ? ' keep' : ''}` }, values.list[i]) : null)),
+    values && values.unit ? el('span', { class: 'ladder-unit muted small' }, values.unit) : null);
+  if (values) requestAnimationFrame(() => fitLadder(node));
+  return node;
 }
 
-/** Role tag: Main solid, Maintain gray frame. */
-export function roleTag(role) {
-  if (role === 'main') return el('span', { class: 'tag tag-solid' }, raw('L45'));
-  if (role === 'maintain') return el('span', { class: 'tag tag-frame' }, raw('L46'));
-  return el('span', { class: 'tag tag-frame' }, raw('L47'));
+function fitLadder(node) {
+  const steps = [...node.querySelectorAll('.ladder-step')];
+  const overflows = () => {
+    const boxes = steps.map((s) => s.querySelector('.ladder-value')).filter((v) => v && getComputedStyle(v).visibility !== 'hidden').map((v) => v.getBoundingClientRect());
+    for (let i = 1; i < boxes.length; i += 1) if (boxes[i].left < boxes[i - 1].right + 2) return true;
+    return node.scrollWidth > node.clientWidth + 1 || (node.parentElement && node.getBoundingClientRect().right > node.parentElement.getBoundingClientRect().right + 1);
+  };
+  if (!overflows()) return;
+  node.classList.add('values-small');
+  if (overflows()) node.classList.add('values-ecs');
 }
 
-// ---- Short note under Today (S09, Saved · Undo) ----
+// ---- Short note under Today (S321, Saved · Undo) ----
 
 let noteNode = null;
 let noteTimer = null;

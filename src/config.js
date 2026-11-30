@@ -23,22 +23,16 @@ export const CONFIG = Object.freeze({
     chance: 1 / 5, manaAmount: 5, ticketAmount: 1, manaShareAfterUnlock: 0.5,
   },
 
+  // Practice days (spec 4.4, 6.8): a slot is a weekday with an optional anchor, no time.
   slots: {
-    windowBeforeMin: 15, // slot window opens 15 min before the start
-    windowAfterMin: 60, // and closes 60 min after it (spec 6.8)
     weeklyWarnLimit: 5,
     warnWeeks: 4,
-    mainDaysPerWeek: 3, // S121 on Add talent page 6
-    maintainDaysPerWeek: 1,
+    recommendedDays: 3, // S121 on Add talent page 5
   },
   talentSlotsStart: 2,
-  mainMax: 1,
 
   sundayCardHour: 18,
-  rescheduleTonightHour: 21,
-  rescheduleTonightCutoffHour: 20,
-  rescheduleStepMin: 15,
-  rescheduleLastHour: 23,
+  awakenFindStartDays: 7, // dormant this long or longer: Find your start again (spec 6.18)
 
   returnAfterDays: 7,
 
@@ -47,9 +41,11 @@ export const CONFIG = Object.freeze({
   mana: { weeklyWin: 5, perRank: 10 },
 
   vault: {
-    firstDraw: '2026-01-04T00:00',
+    // Before data v7 (spec 7.7): draw k at 00:00 on epoch + 3k days (draw 1 = 2026-01-04).
     epoch: '2026-01-01T00:00',
     everyDays: 3,
+    // From data v7: every Monday and Thursday at 00:00 (ISO weekdays).
+    drawWeekdays: [1, 4],
     numberMax: 14,
     numbersPerTicket: 3,
     prizeMana: 10,
@@ -59,7 +55,7 @@ export const CONFIG = Object.freeze({
   },
 
   prices: {
-    theme: 30, finishEffect: 20, titleFrame: 15, logbook: 15, keepsake: 20,
+    theme: 30, finishEffect: 20, logbook: 15, keepsake: 20,
   },
 
   companions: {
@@ -89,7 +85,7 @@ export const CONFIG = Object.freeze({
   // Goals of the validation Check (spec 10.1); the copy (S74-S80, S269) states the same numbers.
   check: {
     passRate: { min: 0.7, max: 0.85 },
-    mainRankDByWeek: 4,
+    rankDByWeek: 4,
     stress: 2.5,
     edits: 2,
     editsFromWeek: 3,
@@ -98,5 +94,5 @@ export const CONFIG = Object.freeze({
 
   undoMs: 3000, // Saved · Undo note (spec 5.3.2)
   finishStayMs: 2000, // finish screen stays about 2 s
-  noteMs: 2000, // short notes under Today (S09)
+  noteMs: 2000, // short notes under Today (S321, S325)
 });

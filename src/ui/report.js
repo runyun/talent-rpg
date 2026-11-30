@@ -18,7 +18,7 @@ import { completePractice } from './finish.js';
 import { focusTalent } from './today.js';
 import { app } from './app.js';
 
-const roleLabel = (role) => raw({ main: 'L45', maintain: 'L46', dormant: 'L47' }[role]);
+const roleLabel = (role) => raw(role === 'dormant' ? 'L47' : 'L166');
 
 /** A one-time line (S186, S187); marks it seen. */
 function firstTime(key) {
@@ -106,7 +106,7 @@ export function openReport(card, now, opts = {}) {
           extra.replaceChildren(); // back to the same sheet, no result chosen yet
         },
       }, raw('L21'));
-      extra.replaceChildren(input, save);
+      extra.replaceChildren(input, el('p', { class: 'muted small' }, text('S327')), save);
       input.focus();
     },
   }, raw('L113'));
@@ -132,11 +132,10 @@ export function openQuick(card, now, opts = {}) {
   if (!card) return;
   if (!opts.skipFirst && challengeFirst(card, now, () => openQuick(card, now, { skipFirst: true }))) return;
   const talent = talentById(card.talent.id);
-  const value = fmtValue(talent, shownTarget(talent));
   const oldest = (talent.needsWork || []).slice().sort((a, b) => a.createdAt - b.createdAt)[0];
   const once = firstTime('S187');
   const options = [
-    value ? text('S190', { value }) : null,
+    talent.focus ? text('S326', { focus: talent.focus }) : null,
     oldest ? oldest.text : null,
   ].filter(Boolean).map((label) => {
     // A choice is only a hint; nothing is recorded about it.

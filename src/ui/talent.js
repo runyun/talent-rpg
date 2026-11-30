@@ -4,9 +4,10 @@
 
 import { el, mount } from '../dom.js';
 import { text, raw } from '../text.js';
+import { CONFIG } from '../config.js';
 import { dateKey, fmtDateKey, monthDay, weekdayLabel } from '../time.js';
 import {
-  fmtStep, fmtValue, parseNumber, shortNameOf,
+  fmtNumber, fmtStep, fmtValue, parseNumber, shortNameOf,
 } from '../format.js';
 import {
   state, talentById, saveTalent, deleteTalent, applyUpdates, deleteMedia, addMetric, newId,
@@ -19,7 +20,7 @@ import {
 } from '../model/roles.js';
 import { STAR, challengeEntry } from '../model/challenge.js';
 import {
-  backButton, group, navRow, rankLadder, roleTag, segmented, confirmDeleteButton, swipeRow,
+  backButton, group, navRow, rankLadder, segmented, confirmDeleteButton, swipeRow,
   onLongPress, openSheet, closeSheet, textInput, numberInput, field, toggle, showNote,
 } from './widgets.js';
 import {
@@ -29,7 +30,6 @@ import { stepBlock, stepRange, stepFor } from './addTalent.js';
 import { app } from './app.js';
 
 const isNum = (v) => v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v));
-const roleKey = (r) => ({ main: 'L45', maintain: 'L46', dormant: 'L47' }[r]);
 
 function pageTop() {
   return el('div', { class: 'page-top' }, backButton(() => app.back()));
@@ -51,37 +51,43 @@ function oldRecordings(talentId) {
 // ---- Role changes (6.13, 6.18) ----
 
 /**
- * Change a role. Becoming Main asks S55 when the old Main has slots; leaving Dormant is an
- * awakening: the next practice finds the start again (S275).
+ * Change a role. Dormant asks first (S322, S323, L168). Leaving Dormant is an awakening: after
+ * fewer than 7 days the talent is back as it was (S325); after 7 days or more its next practice
+ * is Find your start (S275). onDone({ soft: true }) when nothing changed (the sheet was closed).
  */
 export async function changeRole(t, role, onDone) {
-  if (role === t.role) return;
-  const awaken = t.role === 'dormant' && role !== 'dormant';
-  const apply = async (moveSlots) => {
-    const talents = roleChange(state, t.id, role);
-    const first = talents[0];
-    if (awaken && first.start !== null && first.start !== undefined) first.findStart = 'awaken';
-    const slots = [];
-    if (moveSlots) {
-      const oldMain = talents[1];
-      for (const s of state.slots.filter((x) => x.talentId === oldMain.id)) slots.push({ ...s, talentId: t.id, overrides: {} });
-    }
-    await applyUpdates({ talents, slots });
-    if (awaken) showNote(text('S275', { talent: t.name, rank: t.rank }));
-    onDone();
-  };
-  const oldMain = role === 'main' && state.talents.find((x) => x.role === 'main' && x.id !== t.id);
-  const oldSlots = oldMain ? state.slots.filter((s) => s.talentId === oldMain.id) : [];
-  if (oldSlots.length) {
-    openSheet([
-      el('p', {}, text('S55', { count: oldSlots.length, talent: t.name })),
-      el('div', { class: 'btn-pair' },
-        el('button', { type: 'button', class: 'btn btn-primary', onclick: () => { closeSheet({ instant: true }); apply(true); } }, raw('L12')),
-        el('button', { type: 'button', class: 'btn', onclick: () => { closeSheet({ instant: true }); apply(false); } }, raw('L13'))),
-    ]);
+  if (role === t.role || (role !== 'dormant' && t.role !== 'dormant')) return;
+  if (role === 'dormant') {
+    dormantSheet(t, onDone);
     return;
   }
-  await apply(false);
+  if (!roleAllowed(state, t.id, 'active')) return;
+  const out = roleChange(talentById(t.id), 'active');
+  await applyUpdates({ talents: [out.talent] });
+  onDone({}); // redraw first: a new page clears notes
+  if (out.awaken === 'findStart') showNote(text('S275', { talent: t.name, n: out.days, rank: t.rank }));
+  else showNote(text('S325', { talent: t.name, value: fmtValue(t, shownTarget(t)) }));
+}
+
+/** Make dormant? (spec 6.18): S322, S323, L168 Make dormant, L03 Cancel. Tap outside = cancel. */
+function dormantSheet(t, onDone) {
+  let changed = false;
+  openSheet([
+    el('h2', { class: 'sheet-title' }, text('S322', { talent: t.name })),
+    el('p', {}, text('S323')),
+    el('button', {
+      type: 'button',
+      class: 'btn btn-primary btn-main',
+      onclick: async (e) => {
+        e.currentTarget.disabled = true;
+        changed = true;
+        await applyUpdates({ talents: [roleChange(talentById(t.id), 'dormant').talent] });
+        closeSheet({ instant: true });
+        onDone({});
+      },
+    }, raw('L168')),
+    el('button', { type: 'button', class: 'btn btn-text-wide', onclick: () => closeSheet() }, raw('L03')),
+  ], { onClose: () => { if (!changed) onDone({ soft: true }); } });
 }
 
 /** Rename: the name and the short name for the week calendar (5.8 item 8). */
@@ -108,35 +114,35 @@ export function renameSheet(t, onDone) {
   ]);
 }
 
-/** Long-press menu on a Talents row (5.2 item 3). */
+/** Long-press menu on a Talents row (5.2 item 3): Rename, Dormant (asks first), Delete. */
 export function talentMenu(t, onDone) {
-  const roleRows = ['main', 'maintain', 'dormant'].filter((r) => r !== t.role).map((r) => {
-    const ok = roleAllowed(state, t.id, r);
-    return el('button', {
-      type: 'button',
-      class: `btn${ok ? '' : ' off'}`,
-      'aria-disabled': ok ? undefined : 'true',
-      onclick: () => {
-        if (!ok) return;
-        closeSheet({ instant: true });
-        changeRole(talentById(t.id), r, onDone);
-      },
-    }, ok ? raw(roleKey(r)) : `${raw(roleKey(r))} · ${text('L56', { count: slotUse(state, t.id).slots })}`);
-  });
   openSheet([
     el('p', { class: 'muted' }, t.name),
     el('button', { type: 'button', class: 'btn', onclick: () => renameSheet(t, onDone) }, raw('L18')),
-    ...roleRows,
+    t.role === 'dormant' ? null : el('button', {
+      type: 'button',
+      class: 'btn',
+      onclick: () => {
+        closeSheet({ instant: true });
+        changeRole(talentById(t.id), 'dormant', () => onDone());
+      },
+    }, raw('L47')),
     confirmDeleteButton(async () => {
       await deleteTalent(t.id);
       closeSheet();
       onDone();
     }),
     el('button', { type: 'button', class: 'btn btn-text-wide', onclick: () => closeSheet() }, raw('L03')),
-  ]);
+  ].filter(Boolean));
 }
 
 // ---- Talent page ----
+
+/** The values under the ladder (5.8 item 1): none for Set up or before Find your start. */
+function ladderValues(t) {
+  if (t.needsSetup || !t.rankValues || t.start === null || t.start === undefined) return null;
+  return { list: CONFIG.ranks.map((r) => fmtNumber(t.rankValues[r], t.wholeNumbers)), unit: t.unit || '' };
+}
 
 export function renderTalent(root, talentId, { openChecks = false } = {}) {
   const t = talentById(talentId);
@@ -191,50 +197,48 @@ export function renderTalent(root, talentId, { openChecks = false } = {}) {
     oldRecordings(t.id).length ? navRow(L128[6], String(oldRecordings(t.id).length), () => app.talentPage(t.id, 'recordings')) : null,
   ];
 
+  // Schedule (5.8 item 6): "Mon, Wed" with the anchor on the right; the same anchor is one row.
   const schedule = slotGroups(t.id).map((slots) => {
     const days = slots.map((s) => weekdayLabel(s.weekday)).join(', ');
-    const label = slots[0].anchor ? `${days} · ${slots[0].anchor}` : days;
-    return navRow(label, slots[0].time, () => slotGroupSheet(slots, rerender));
+    return navRow(days, slots[0].anchor || null, () => slotGroupSheet(slots, rerender));
   });
   schedule.push(el('button', { type: 'button', class: 'row row-tap', onclick: () => addSlotsSheet(t, rerender) },
     el('span', { class: 'row-label' }, raw('L75'))));
 
-  // Role (spec 5.8 item 7): segments that cannot be chosen are gray and say why (L56).
+  // Role (spec 5.8 item 7): Active / Dormant. Active is gray while the slots are full (L56).
   const limitNote = el('p', { class: 'muted small', hidden: true });
-  const roleSeg = segmented(['main', 'maintain', 'dormant'].map((r) => ({
-    value: r, label: raw(roleKey(r)), disabled: !roleAllowed(state, t.id, r),
-  })), t.role, (role) => changeRole(t, role, rerender), {
-    onDisabled: () => {
-      limitNote.textContent = text('L56', { count: slotUse(state, t.id).slots });
-      limitNote.hidden = false;
-    },
-  });
+  const isDormant = t.role === 'dormant';
+  const canWake = roleAllowed(state, t.id, 'active');
+  const showLimit = () => {
+    limitNote.textContent = text('L56', { count: slotUse(state, t.id).slots });
+    limitNote.hidden = false;
+  };
+  const roleSeg = segmented([
+    { value: 'active', label: raw('L166'), disabled: isDormant && !canWake },
+    { value: 'dormant', label: raw('L47') },
+  ], isDormant ? 'dormant' : 'active', (role) => changeRole(talentById(t.id), role, (o) => {
+    // Cancelled: nothing changed, so the page is drawn again with the old choice.
+    if (o && o.soft) app.refresh();
+    else rerender();
+  }), { onDisabled: showLimit });
 
-  // Awaken (6.18): pick Main or Maintain first.
-  const awaken = t.role === 'dormant' ? el('button', {
+  // Awaken (6.18): the same as choosing Active.
+  const awaken = isDormant ? el('button', {
     type: 'button',
-    class: 'btn',
-    onclick: () => openSheet([
-      ...['main', 'maintain'].map((r) => {
-        const ok = roleAllowed(state, t.id, r);
-        return el('button', {
-          type: 'button',
-          class: `btn${ok ? '' : ' off'}`,
-          onclick: () => {
-            if (!ok) return;
-            closeSheet({ instant: true });
-            changeRole(t, r, rerender);
-          },
-        }, ok ? raw(roleKey(r)) : `${raw(roleKey(r))} · ${text('L56', { count: slotUse(state, t.id).slots })}`);
-      }),
-      el('button', { type: 'button', class: 'btn btn-text-wide', onclick: () => closeSheet() }, raw('L03')),
-    ]),
+    class: `btn${canWake ? '' : ' off'}`,
+    onclick: () => {
+      if (!canWake) {
+        showLimit();
+        return;
+      }
+      changeRole(talentById(t.id), 'active', rerender);
+    },
   }, raw('L19')) : null;
 
   mount(root, el('section', { class: 'page fade-in' },
     pageTop(),
-    el('div', { class: 'page-head' }, el('h1', { class: 'page-title' }, t.name), roleTag(t.role)),
-    rankLadder(t.rank),
+    el('div', { class: 'page-head' }, el('h1', { class: 'page-title' }, t.name)),
+    rankLadder(t.rank, ladderValues(t)),
     el('div', { class: 'target-row' },
       el('div', {}, el('span', { class: 'part-label small muted' }, raw('L97')), el('span', { class: 'target-mid num' }, target || '')),
       goalStep ? el('span', { class: 'muted small num' }, goalStep) : null),
@@ -422,6 +426,7 @@ export function renderNeedsWork(root, talentId) {
     class: 'row row-tap',
     onclick: () => textSheet({
       title: raw('L99'),
+      help: text('S327'),
       onSave: async (v) => {
         const cur = talentById(t.id);
         await save({ needsWork: [...(cur.needsWork || []), { id: newId(), text: v, createdAt: Date.now() }] });

@@ -107,6 +107,10 @@ export function finishRecord({
     t = r.talent;
     recordValue = r.talent.target;
     view.startSet = { value: r.talent.target, n: r.n };
+    if (r.awakened) {
+      // After awakening: Target {old} -> {new} (S170), or S171 when it is the same (spec 6.17).
+      Object.assign(view, { awakened: true, old: r.old, new: r.talent.target, changed: r.old !== r.talent.target });
+    }
   } else if (kind === 'challenge') {
     challengeRank = t.challenge.openRank;
     recordValue = challengeValue(t, challengeRank);
@@ -167,7 +171,7 @@ export function finishRecord({
     kind,
     slotInstance: inst ? inst.key : null,
     at,
-    afterSlotEnd: inst ? at > inst.closes.getTime() : true,
+    afterSlotEnd: inst ? today > inst.day : true, // done after its planned day (spec 6.8)
     value: recordValue,
     result: ['practice', 'challenge', 'checkpoint'].includes(kind) ? result : null,
     checksMissed,
@@ -221,14 +225,18 @@ export function finishRecord({
     }
   }
 
-  // Your vault tickets (spec 7.7): 1 per practice (not Quick), plus a critical-hit ticket.
+  // Your vault tickets (spec 7.7): 1 on each practice day (the first practice of the day that
+  // is not Quick; an undone one gives it back), plus a critical-hit ticket.
   const tickets = [];
   if (vault && counted) {
     const lucky = state.settings && state.settings.luckyNumbers;
     const numbers = (seq) => (lucky && lucky.length === 3 ? lucky.slice().sort((a, b) => a - b) : autoNumbers(`ticket|${id}|${seq}`));
-    tickets.push({
-      draw: drawFor(at), owner: 0, numbers: numbers(0), createdAt: at, seq: 0,
-    });
+    const dayTicket = (state.tickets || []).some((x) => x.owner === 0 && (x.seq || 0) === 0 && dateKey(new Date(x.createdAt)) === today);
+    if (!dayTicket) {
+      tickets.push({
+        draw: drawFor(at), owner: 0, numbers: numbers(0), createdAt: at, seq: 0,
+      });
+    }
     if (record.crit && record.crit.type === 'ticket') {
       tickets.push({
         draw: drawFor(at), owner: 0, numbers: numbers(1), createdAt: at, seq: 1,

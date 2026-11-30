@@ -1,46 +1,45 @@
-// Bottom sheets shared by several screens: reschedule, slot editing, rename.
+// Bottom sheets shared by several screens: move a practice day, practice days, rename.
 
 import { el } from '../dom.js';
 import { text, raw } from '../text.js';
 import { CONFIG } from '../config.js';
 import {
-  DAY, dayLabel, hm, localStamp, weekKey,
+  DAY, dayLabel, fromDateKey, isoWeekday, monthDay, weekKey, weekdayLabel,
 } from '../time.js';
 import {
   state, saveSlot, deleteSlot, applyUpdates, newId,
 } from '../store.js';
+import { instancesForWeek, rescheduleDays, movedSlot } from '../model/schedule.js';
 import {
-  instancesForWeek, rescheduleOptions, rescheduleTarget, resolveCollision,
-} from '../model/schedule.js';
-import {
-  openSheet, closeSheet, segmented, timePicker, field, textInput, confirmDeleteButton, showNote,
+  openSheet, closeSheet, segmented, field, textInput, confirmDeleteButton, showNote,
 } from './widgets.js';
 
-/** Reschedule one instance, this time only (spec 6.10). onMoved() runs after the S09 note. */
+/**
+ * Move one instance to another day of this week, this time only (spec 6.10): Tomorrow, then
+ * Wed ... Sun with their dates. On Sunday only S320. onMoved() runs after the S321 note.
+ */
 export function rescheduleSheet(inst, onMoved) {
   const now = new Date();
-  const labels = raw('L54');
-  const index = { inHour: 0, tonight: 1, tomorrow: 2 };
-  const rows = rescheduleOptions(now).map((opt) => {
-    const target = resolveCollision(rescheduleTarget(opt, inst, now), inst, state);
+  const days = rescheduleDays(now);
+  const rows = days.map((day, i) => {
+    const d = fromDateKey(day);
     return el('button', {
       type: 'button',
       class: 'row row-tap',
       onclick: async () => {
-        const slot = { ...inst.slot, overrides: { ...(inst.slot.overrides || {}), [inst.key]: localStamp(target) } };
-        await saveSlot(slot);
+        await saveSlot(movedSlot(inst, day));
         closeSheet();
-        showNote(text('S09', { day: dayLabel(target, new Date()), time: hm(target) }));
+        showNote(text('S321', { day: dayLabel(d, new Date()) }));
         onMoved();
       },
     },
-    el('span', { class: 'row-label' }, labels[index[opt]]),
-    el('span', { class: 'row-value muted num' }, `${dayLabel(target, now)} ${hm(target)}`));
+    el('span', { class: 'row-label' }, i === 0 ? raw('L55')[1] : weekdayLabel(isoWeekday(d))),
+    el('span', { class: 'row-value muted num' }, monthDay(d)));
   });
   openSheet([
     el('h2', { class: 'sheet-title' }, raw('L07')),
     el('p', { class: 'muted small' }, text('S193')),
-    el('div', { class: 'group-card' }, rows),
+    rows.length ? el('div', { class: 'group-card' }, rows) : el('p', {}, text('S320')),
     el('button', { type: 'button', class: 'btn btn-text-wide', onclick: () => closeSheet() }, raw('L03')),
   ]);
 }
@@ -49,7 +48,7 @@ export function weekdayOptions() {
   return [1, 2, 3, 4, 5, 6, 7].map((d) => ({ value: d, label: raw('L55')[d + 2] }));
 }
 
-/** This week's slots would go over 5 in the first 4 weeks (S52, spec 5.6 page 6). */
+/** This week's practice days would go over 5 in the first 4 weeks (S52, spec 5.6 page 5). */
 export function overWeeklyLimit(extraDays) {
   const early = Date.now() - state.player.firstOpenedAt < CONFIG.slots.warnWeeks * 7 * DAY;
   if (!early) return false;
@@ -58,55 +57,53 @@ export function overWeeklyLimit(extraDays) {
 }
 
 /**
- * Days (several), anchor and time: Add talent page 6 and "+ Add slot".
- * Returns { node, days(), anchor(), time(), build(talentId, now) }.
+ * Days (several) and anchor, no time: Add talent page 5 and "+ Add days".
+ * Returns { node, days(), anchor(), build(talentId, now) }.
  */
-export function slotFields({ days = [], anchor = '', time = '21:00', labels = raw('L139'), withHelp = true } = {}) {
+export function slotFields({
+  days = [], anchor = '', anchorLabel = raw('L139'), withHelp = true,
+} = {}) {
   const warn = el('p', { class: 'muted small', hidden: true }, text('S52'));
   const daySeg = segmented(weekdayOptions(), days, (v) => { warn.hidden = !overWeeklyLimit(v.length); }, { multi: true });
   const anchorInput = textInput(anchor, { maxlength: 40 });
-  const timeInput = timePicker(time);
   warn.hidden = !overWeeklyLimit(days.length);
   const node = el('div', { class: 'stack' },
     daySeg.node,
     warn,
-    field(labels[0], anchorInput, withHelp ? el('p', { class: 'help muted small' }, text('S123')) : null),
-    field(labels[1], timeInput.node));
+    field(anchorLabel, anchorInput, withHelp ? el('p', { class: 'help muted small' }, text('S123')) : null));
   return {
     node,
     days: () => daySeg.value.slice().sort(),
     anchor: () => anchorInput.value.trim(),
-    time: () => timeInput.value,
     build: (talentId, now) => daySeg.value.slice().sort().map((weekday) => ({
       id: newId(),
       talentId,
       weekday,
       anchor: anchorInput.value.trim(),
-      time: timeInput.value,
       createdAt: now,
       overrides: {},
-      schema: 5,
+      schema: 7,
     })),
   };
 }
 
-/** Slots of a talent grouped by anchor and time ("Mon, Wed · after dinner  20:00"). */
+/** Slots of a talent grouped by anchor ("Mon, Wed · after dinner"). */
 export function slotGroups(talentId) {
   const groups = new Map();
   for (const s of state.slots.filter((x) => x.talentId === talentId)) {
-    const key = `${s.anchor || ''}|${s.time}`;
+    const key = s.anchor || '';
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(s);
   }
   return [...groups.values()].map((slots) => slots.sort((a, b) => a.weekday - b.weekday));
 }
 
-/** Edit a group of slots permanently (days, anchor, time) or delete them (spec 5.8 item 6). */
+/** Edit a group of slots for good (days, anchor) or delete them (spec 5.8 item 6, 6.11). */
 export function slotGroupSheet(slots, onSaved) {
   const L62 = raw('L62');
   const first = slots[0];
   const form = slotFields({
-    days: slots.map((s) => s.weekday), anchor: first.anchor || '', time: first.time, labels: [L62[1], L62[2]], withHelp: false,
+    days: slots.map((s) => s.weekday), anchor: first.anchor || '', anchorLabel: L62[1], withHelp: false,
   });
   const save = el('button', {
     type: 'button',
@@ -119,7 +116,7 @@ export function slotGroupSheet(slots, onSaved) {
       const keep = slots.filter((s) => days.includes(s.weekday));
       const drop = slots.filter((s) => !days.includes(s.weekday));
       const added = days.filter((d) => !slots.some((s) => s.weekday === d));
-      const changed = keep.map((s) => ({ ...s, anchor: form.anchor(), time: form.time() }));
+      const changed = keep.map((s) => ({ ...s, anchor: form.anchor() }));
       const fresh = form.build(first.talentId, now).filter((s) => added.includes(s.weekday));
       await applyUpdates({ slots: [...changed, ...fresh] });
       for (const s of drop) await deleteSlot(s.id); // eslint-disable-line no-await-in-loop
@@ -140,11 +137,10 @@ export function slotGroupSheet(slots, onSaved) {
   ]);
 }
 
-/** "+ Add slot" (spec 5.8 item 6): the same fields. Dormant talents can get slots too. */
+/** "+ Add days" (spec 5.8 item 6): the same fields. Dormant talents can get days too. */
 export function addSlotsSheet(talent, onSaved) {
   const L62 = raw('L62');
-  const last = state.slots[state.slots.length - 1];
-  const form = slotFields({ time: last ? last.time : '21:00', labels: [L62[1], L62[2]] });
+  const form = slotFields({ anchorLabel: L62[1] });
   const save = el('button', {
     type: 'button',
     class: 'btn btn-primary',
@@ -166,7 +162,7 @@ export function addSlotsSheet(talent, onSaved) {
 
 /** One line of text (Rename, Focus, Needs work): input, Save, Cancel. */
 export function textSheet({
-  title, value = '', maxlength = 120, onSave,
+  title, value = '', maxlength = 120, help = null, onSave,
 }) {
   const input = textInput(value, { maxlength });
   const save = el('button', {
@@ -186,6 +182,7 @@ export function textSheet({
   openSheet([
     title ? el('h2', { class: 'sheet-title' }, title) : null,
     input,
+    help ? el('p', { class: 'muted small' }, help) : null,
     save,
     el('button', { type: 'button', class: 'btn btn-text-wide', onclick: () => closeSheet() }, raw('L03')),
   ].filter(Boolean));

@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.9.0 (stage-11)
+
+Spec version 21: more flexible practice days. Data schema v7 with a migration from v6.
+
+- Data v7 and migration (all or nothing; nothing is lost). Slot times move under `legacy`; the anchor stays; a slot moved to another day keeps only that day (a move to the same day is dropped). Main and Maintain talents become Active (roleSince and talent slots stay). Each bought title frame returns 15 Mana (shown once in Appearance); frames are kept under `legacy`, legendary titles stay. Computed draws keep their date and get their time; the next draw keeps its number and opens on the first Monday or Thursday 00:00 after the update, its tickets stay valid. Auto-close is on. Data from v3-v5 goes to v7 in one upgrade.
+- Practice days without times: a practice day is a weekday with an optional anchor ("after dinner"). A card shows from 00:00 of its day; today's anchor is shown under the name; a past day shows "Planned for {day}. Any day this week counts." Cards: today's first, then by day. State cards: All done today and Nothing planned today, with Next practice (day, anchor, talent). Later today is gone. Reschedule moves one day to tomorrow through Sunday of this week (on Sunday only a note). The Talents week calendar shows practices first, then the planned days ("To do", "✓ {day}", "—"). Add talent page 5, the talent page Schedule ("Mon, Wed · after dinner"), the Sunday card and "Done later" in the validation data follow days instead of times.
+- Active and Dormant only: no Main or Maintain, no role page in Add talent (5 pages; a new talent is Active with a free slot, otherwise Dormant with a note). Making a talent dormant asks first. Awakening within 7 days brings it back as it was; after 7 days or more its next practice is Find your start, where the measured value becomes today's target (start and rank stay; the finish screen shows Target old -> new). Gate default: the first Active talent.
+- System Vault: draws every Monday and Thursday at 00:00; one ticket per practice day (plus critical-hit tickets; an undone practice gives it back); every prize is Mana x10.
+- Talent page: each rank's value under the E-S ladder (smaller, then E, C and S only, when they do not fit).
+- Settings -> Practice -> Auto-close finish screen; when off, practice, Quick and Find your start finish screens stay until Done.
+- History: delete one practice (swipe left or long-press). That week's count, History and its planned day change; EXP, Mana, tickets, ranks and targets stay.
+- Quick sheet with new copy and "A few minutes of {focus}". Needs work inputs show an example line. Logbooks: the first one is free whenever you have none; the logbook page lists "Date" with the fields. Ask AI: a Now field (optional) that goes into the prompt with the goal and unit; your own goal, unit and Now win over the AI's numbers, and a step in another unit is not used.
+- Appearance: Themes, Finish effects and Titles only; prices once next to the group title ("30 Mana each"), none on tiles (Owned / In use); theme previews are the whole Today drawn by Today's own code with the sample data; a full-screen preview with Buy · {price} Mana / Use, swipe for the next theme. Room furniture, Showcase and companion stories also show the price once.
+- Copy: the copy file follows the copy sheet of 2026-11-28; deleted codes are removed (S09, S55, S159-S161, S190, S248, S249, S286, S302-S304, S310, L45, L46, L54 and the title frame names); new S318-S336, L166-L171 and the preview sample X01-X10.
+
 ## 0.8.0 (stage-10d)
 
 - 20 black-and-white themes (Mono free, others 30 Mana) with theme-only decorations; every theme shows the same information, keeps the main button at the bottom and today's target as the largest text. Off-gray colors from the copy sheet are normalized to pure grays. 15 finish effects for the Passed screen (Check free, others 20 Mana), previewed in Appearance with Play. Pages slide in, hints drop in once; Reduce Motion fades only. Inverted screens follow the theme colors.

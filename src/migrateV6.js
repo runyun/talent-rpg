@@ -37,12 +37,15 @@ export function playerToV6(p) {
   };
 }
 
-/** The upgrade step: only uses the given tx. */
-export function migrateV5toV6(db, tx) {
+/**
+ * The upgrade step: only uses the given tx. finish(p) finishes the v6 player for later steps of
+ * the same upgrade (their own reads run before this write).
+ */
+export function migrateV5toV6(db, tx, finish = (p) => p) {
   tx.objectStore('player').getAll().onsuccess = (event) => {
     try {
       // Only a v5 player here; an older one is finished by the v5 step of the same upgrade.
-      for (const p of event.target.result) if (p.schema === 5) tx.objectStore('player').put(playerToV6(p));
+      for (const p of event.target.result) if (p.schema === 5) tx.objectStore('player').put(finish(playerToV6(p)));
     } catch (err) {
       console.error('Migration to v6 failed', err);
       tx.abort();

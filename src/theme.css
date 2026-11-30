@@ -524,6 +524,37 @@ button {
   font-size: 0.7em;
 }
 
+/* Talent page: each rank's value under its dot, the unit once on the right (spec 5.8 item 1). */
+.ladder-values {
+  max-width: 100%;
+  gap: 4px;
+  justify-content: space-between;
+}
+
+.ladder-values .ladder-step {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.ladder-value {
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.ladder-values.values-small .ladder-value {
+  font-size: 11px;
+}
+
+.ladder-values.values-ecs .ladder-value:not(.keep) {
+  visibility: hidden;
+}
+
+.ladder-unit {
+  align-self: flex-end;
+  padding-left: 4px;
+  white-space: nowrap;
+}
+
 /* ---- Today (spec 5.1): one screen high, never scrolls ---- */
 
 body.on-today {
@@ -1384,21 +1415,6 @@ html:has(.inverse) body {
   flex: 0 0 auto;
 }
 
-.title-frame {
-  padding: 0 4px;
-  color: var(--fg);
-}
-
-.frame-singleLine { border: 1px solid var(--fg); }
-.frame-doubleLine { border: 3px double var(--fg); }
-.frame-dashed { border: 1px dashed var(--fg); }
-.frame-bold { border: 2px solid var(--fg); font-weight: 700; }
-.frame-rounded { border: 1px solid var(--fg); border-radius: 999px; padding: 0 8px; }
-.frame-squareBrackets::before { content: "["; }
-.frame-squareBrackets::after { content: "]"; }
-.frame-doubleBrackets::before { content: "\27E6"; }
-.frame-doubleBrackets::after { content: "\27E7"; }
-
 .preview-grid {
   display: grid;
   gap: 12px;
@@ -1452,16 +1468,6 @@ html:has(.inverse) body {
 .badge-preview.big .badge {
   width: 72px;
   height: 72px;
-}
-
-.frame-preview {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  min-height: 56px;
-  padding: 8px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
 }
 
 .preview-big > * {
@@ -1988,4 +1994,75 @@ html:has(.inverse) body {
 .story-text {
   font-size: 17px;
   line-height: 1.5;
+}
+
+/* ---- Appearance (spec 5.13): theme previews are the whole Today drawn in a frame ---- */
+
+.theme-shot {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 9 / 19.5;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+}
+
+.theme-shot iframe {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border: 0;
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+
+.title-shot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 56px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.preview-full {
+  position: fixed;
+  inset: 0;
+  z-index: 39; /* under the black status strip (40), over the tab bar */
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: var(--top-pad) 16px calc(env(safe-area-inset-bottom) + 12px);
+  background: var(--bg);
+  color: var(--fg);
+}
+
+.preview-full-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.preview-full-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.preview-full-body .theme-shot {
+  width: auto;
+  height: 100%;
+  max-width: 100%;
+}
+
+.preview-full-bottom {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }

@@ -9,7 +9,7 @@
 //   for "all windows closed" alone is not reliable there.
 // - Only old caches are deleted on activate. IndexedDB (user data) is never touched here.
 
-const VERSION = '0.8.0';
+const VERSION = '0.9.0';
 const CACHE = `talent-rpg-${VERSION}`;
 
 const FILES = [
@@ -23,6 +23,7 @@ const FILES = [
   './src/main.js',
   './src/migrateV5.js',
   './src/migrateV6.js',
+  './src/migrateV7.js',
   './src/rng.js',
   './src/store.js',
   './src/strings.js',

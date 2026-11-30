@@ -1,4 +1,4 @@
-// All user-visible text (copy sheet, version 19). Keys are the copy codes (S140, L100, G14, H01 ...).
+// All user-visible text (copy sheet of 2026-11-28, app 0.9.0). Keys are the copy codes (S140, L100, G14, H01 ...).
 // Do not write sentences anywhere else in the app; look them up with text() from text.js.
 // Lists that the copy sheet separates with " · " are stored as arrays.
 // Codes deleted in the copy sheet are not here and must not be reused.
@@ -11,7 +11,7 @@ export const S = {
   S141: 'Needs work · {count}',
   S143: 'Swipe for {talent}',
   S07: 'This week {done} of {planned}. Quick counts too.',
-  S72: 'Slot time was {day} {time}. Any time this week counts.',
+  S72: 'Planned for {day}. Any day this week counts.',
   S277: 'Rank S ★{count}',
 
   // Card hint boxes
@@ -33,44 +33,47 @@ export const S = {
   S297: 'Too close to your goal for 5 ranks. Raise the goal on the talent page first.',
   S156: 'Start set: {value}. {n} steps to goal.',
   S157: '[SET UP] {talent}: set a goal to continue.',
-  S275: 'Awaken {talent}: your next practice finds your start again. Rank stays {rank}.',
+  S324: "This sets today's target. Your start and rank stay.",
+  S275: '{talent} is back after {n} days. Your next practice checks where you are. Rank stays {rank}.',
+  S325: '{talent} is back. Target stays at {value}.',
+  S322: 'Make {talent} dormant?',
+  S323: 'Its rank and target are kept, and it gets no card. Awaken it within 7 days and you pick up where you left off. After 7 days or more, your first practice checks where you are again.',
 
   // State cards
   S158: 'All done today',
-  S159: '{day} · {anchor}',
-  S160: 'About {time} · {talent}',
-  S161: '{day} {time} · {talent}',
+  S318: '{day} · {talent}',
+  S319: '{day} · {anchor} · {talent}',
   S162: 'Target then: {value}',
-  S303: 'Later today',
-  S304: 'Starting early counts too.',
-  S163: 'No slot today.',
+  S163: 'Nothing planned today.',
   S164: 'Rest is part of training.',
   S165: 'Pick one thing you want to get good at.',
   S166: 'It takes about a minute. You can add more later.',
   S278: 'All your talents are dormant.',
   S279: 'Awaken one to start again.',
-  S280: 'No slots yet. Add them on the talent page.',
+  S280: 'No practice days yet. Add them on the talent page.',
 
   // Short notes
-  S193: 'This time only. Your weekly slot stays.',
-  S09: 'Slot moved to {day} {time}.',
-  S38: '[NEXT WEEK] Same slots as last week.',
+  S193: 'This week only. Your usual days stay.',
+  S320: 'This is the last day of the week.',
+  S321: 'Moved to {day}.',
+  S38: '[NEXT WEEK] Same practice days as last week.',
 
   // Report sheet
   S167: 'How did it go?',
   S168: '{value} · {focus}',
   S169: 'Tap any you missed',
   S186: 'Pass twice in a row and your target goes up one step.',
+  S327: 'e.g. Chord change in bar 12 is late',
 
   // Challenge first?
   S191: 'Challenge first?',
   S192: "The Rank {rank} challenge must be today's first try. Practicing now moves it to tomorrow.",
 
   // Quick sheet
-  S188: 'Just one try, or one needs-work item.',
-  S189: 'No pass or fail. It still counts this week.',
-  S190: 'One try at {value}',
-  S187: "Quick counts for the week but doesn't move your target.",
+  S188: 'Short on time or energy? Do a little.',
+  S189: 'No pass or fail. It counts for the week, and your target stays.',
+  S326: 'A few minutes of {focus}',
+  S187: "Quick doesn't move your target. Tried your target and missed it? Use I practiced → Not yet.",
 
   // Finish screen
   S170: 'Target {old} → {new}',
@@ -119,11 +122,10 @@ export const S = {
 
   // Talents and the talent page
   S298: '{n} more for a weekly win',
-  S299: 'Filled = practiced · Outlined = slot, tap to move it',
-  S300: 'Grey time = starts next week',
+  S299: 'Filled = practiced · Outlined = planned, tap to move it',
+  S300: 'Grey = starts next week',
   S301: '✓ {day}',
-  S302: '+{n}',
-  S315: 'No slots or practice this week.',
+  S315: 'Nothing planned or practiced this week.',
   S316: 'Shown in the week view. Up to 6 characters.',
   S212: 'Active · {used} of {slots} slots',
   S213: 'Reach Rank C on any talent to open one more slot.',
@@ -138,7 +140,6 @@ export const S = {
   S222: 'Ranks are recut. Ranks you have stay.',
   S223: 'E {e} · D {d} · C {c} · B {b} · A {a} · S {s}',
   S224: 'Recordings from before version 0.8. You can play or delete them.',
-  S55: 'Move {count} slots from the old main talent to {talent}?',
 
   // Add talent and Ask AI
   S106: 'What do you want to get good at?',
@@ -162,19 +163,20 @@ export const S = {
   S245: "How do you check you're doing it right?",
   S246: 'Up to 3. They show on your card.',
   S247: 'Relaxed wrist · Even tempo · Look ahead to the next chord',
-  S248: 'How important is it right now?',
-  S249: ['Your top focus. Only one.', 'Keep it going.', "Save it for later. It doesn't use a slot."],
-  S250: '{used} of {slots} slots used. Reach Rank C on any talent to open one more.',
-  S251: 'When will you practice?',
+  S250: '{used} of {slots} slots in use, so this talent starts dormant. Reach Rank C on any talent to open one more.',
+  S251: 'Which days will you practice?',
   S121: 'Recommended: {count} days a week.',
   S123: 'A moment that happens every day. Optional.',
-  S134: 'Mon, Wed, Fri · after dinner · about 20:00',
-  S252: "It's a start cue, not a deadline.",
-  S52: 'First 4 weeks: up to 5 slots a week is recommended.',
+  S134: 'Mon, Wed, Fri · after dinner',
+  S252: 'A cue, not a deadline. Any time that day counts, and any day that week.',
+  S52: 'First 4 weeks: up to 5 practice days a week in total is recommended.',
   S229: '1 · Copy this and send it to any AI',
-  S230: "I want to get good at {talent}. {goalLine} Help me set up one practice I can repeat. Reply with only these 7 lines, in plain text, with no bullets, bold or extra words. · Focus: (one thing I do each time, with how I know I passed, under 8 words) · Unit: (what the number counts) · Now: (a likely starting number for me) · Goal: (the goal as a number) · Step: (how much to raise the number after I pass twice) · Whole numbers: (yes or no) · Checks: (up to 3 short checks for doing it right, separated by ;)",
-  // {goalLine} of S230 (copy sheet, S230 notes): with a goal, and without one.
+  S333: "Optional. With it, the AI won't guess your number.",
+  S230: "I want to get good at {talent}. {goalLine} {nowLine} Help me set up one practice I can repeat. {unitLine} Reply with only these 7 lines, in plain text, with no bullets, bold or extra words. · Focus: (one thing I do each time, with how I know I passed, under 8 words) · Unit: (what the number counts) · Now: (my number now) · Goal: (my goal as a number) · Step: (how much to raise the number after I pass twice) · Whole numbers: (yes or no) · Checks: (up to 3 short checks for doing it right, separated by ;)",
+  // {goalLine} {nowLine} {unitLine} of S230 (copy sheet, S230 notes): with the value, and without it.
   S230_GOAL_LINE: ['My goal: {goal}.', "I haven't picked a goal yet, so suggest one."],
+  S230_NOW_LINE: ['Right now I can do about {now}.', "I don't know my number now, so suggest a likely start for a beginner."],
+  S230_UNIT_LINE: ["Count everything in {unit}, the same unit as my goal. Don't change my numbers.", "Don't change my numbers."],
   S231: '2 · Paste the answer',
   S232: "Couldn't read that answer. You can fill the pages yourself.",
   S289: '{talent} added.',
@@ -186,13 +188,13 @@ export const S = {
   // World
   S281: 'Your tickets · {count}',
   S282: 'Last draw #{draw}',
-  S253: 'You get a ticket for each practice.',
+  S253: 'You get one ticket on each day you practice.',
   S41: '[DRAW] #{draw}: {a} · {b} · {c}. Your {count} tickets: no prize.',
   S42: '[DRAW] #{draw}: 2 numbers matched. Prize: {prize}.',
   S43: '[DRAW] #{draw}: 3 numbers matched. Jackpot: Mana ×{pool} + legendary title "{title}". Added to Pending.',
   S44: '[DRAW] {count} draws since your last practice: {x} prizes, {y} jackpots.',
   S46: 'Draw #{draw} jackpot: {name}, Mana ×{pool}.',
-  S66: 'Each ticket has 3 different numbers from 1 to 14. A draw opens every 3 days at 00:00 and picks 3 numbers. A ticket joins the next draw after it is made.',
+  S66: 'Each ticket has 3 different numbers from 1 to 14. A draw opens every Monday and Thursday at 00:00 and picks 3 numbers. A ticket joins the next draw after it is made.',
   S67: 'Chance per ticket: jackpot (3 numbers match) 1/364, prize (2 numbers match) 33/364.',
   S68: 'Each ticket adds 1 Mana to the pool. Jackpot winners share the whole pool, rounded down; the rest stays. With no jackpot, the pool carries over. Prizes do not come from the pool.',
   S69: 'How the numbers are drawn: the draw date and every ticket of the draw (owner, time, numbers; sorted by owner, then time) are joined into one text. Its SHA-256 hash is read byte by byte. Bytes of 252 or more are skipped; each other byte gives (byte mod 14) + 1. Repeats are skipped until there are 3 numbers. If the hash runs out, it is hashed again.',
@@ -208,9 +210,11 @@ export const S = {
   S255: '{talent} Rank {rank} · {date}',
   S305: '{n} keepsakes to place',
   S306: '{owned} of {total} items',
-  S310: 'Badges are retired. {n} Mana returned.',
+  S330: 'Title frames are retired. {n} Mana returned.',
   S257: 'Keepsakes never expire.',
-  S286: '{price} Mana',
+  S334: '{price} Mana each',
+  S335: '10 Mana a chapter',
+  S336: 'Buy · {price} Mana',
   S267: 'You have {n} Mana',
   S285: '{n} more Mana needed',
   S263: 'Date + up to 3 fields. Link it to a talent to add entries right after practice.',
@@ -223,19 +227,22 @@ export const S = {
   S261: '{talent} · Rank {rank} challenge · {result}',
   S287: '{talent} · Checkpoint at {value} · {result}',
   S288: '{talent} · Start set at {value}',
+  S329: 'Delete this practice?',
+  S328: "It's removed from History and from that week's count. EXP, Mana, tickets, rank and your target stay as they are.",
   S262: '{done} of {planned} · {passes} passes',
 
   // Sunday card
-  S274: 'Last week: {done} of {planned} · {passes} passes · Rank {rank}',
+  S274: 'Last week: {done} of {planned} · {passes} passes',
   S39: 'How anxious did this week feel? 1 not at all … 5 very',
 
   // Settings and data
   S268: 'Lucky numbers open with the System Vault, when any talent reaches Rank D.',
   S54: 'Your data lives only on this iPhone. No backup. Deleting the Home Screen icon deletes the data too.',
   S64: 'Version {version}',
+  S331: 'Off: the finish screen stays until you tap Done.',
   S90: 'Copied.',
   S312: 'Reset all data?',
-  S313: "This deletes every talent, slot, practice, logbook, keepsake, Mana, purchase and companion on this phone, and starts the app from the beginning. It can't be undone, and there is no backup.",
+  S313: "This deletes every talent, practice day, practice, logbook, keepsake, Mana, purchase and companion on this phone, and starts the app from the beginning. It can't be undone, and there is no backup.",
   S314: 'Type RESET to confirm.',
   S317: "Reset didn't finish. Nothing was deleted.",
 
@@ -243,15 +250,15 @@ export const S = {
   S284: 'Check · week {n}',
   S74: 'Sessions: {done} of {planned} · Goal: {goal} or more',
   S269: 'Pass rate: {x}% · Goal: 70–85%',
-  S270: 'Main talent at Rank D by week 4',
+  S270: 'A talent at Rank D by week 4',
   S78: 'Stress: {x} / 5 on average · Goal: 2.5 or lower',
   S79: 'Focus or step edits: {count} · Goal: 2 or fewer',
   S80: 'Adding a talent: {x} sec · Goal: 90 sec or less',
   S81: 'Last challenge: {talent} Rank {rank} at {value} · {result}',
-  S82: 'Fewer slots may fit better. Change them on the Sunday card.',
+  S82: 'Fewer practice days may fit better. Change them on the Sunday card.',
   S271: 'Passing less than 70%. A smaller step may help: Talents → the talent → Target & step.',
   S272: 'Passing more than 85%. A bigger step may help you grow.',
-  S273: 'Not yet. Check the step size and how many slots you have.',
+  S273: 'Not yet. Check the step size and how many practice days you have.',
   S87: 'Try one week with Companions or the Vault off, then compare.',
   S88: 'Change the focus only when the task itself changes.',
   S89: 'Note which pages were unclear.',
@@ -311,11 +318,10 @@ export const L = {
   L74: 'talent-rpg', // app name under the Home Screen icon; keep manifest.webmanifest and index.html in sync
   L81: ['Today', 'Talents', 'World', 'Me'],
   L55: ['Today', 'Tomorrow', 'Yesterday', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
-  L54: ['In 1 hour', 'Tonight 21:00', 'Tomorrow, same time'],
   L56: 'Limit reached: {count}',
-  L45: 'Main',
-  L46: 'Maintain',
+  L166: 'Active',
   L47: 'Dormant',
+  L168: 'Make dormant',
   L48: 'Rank {rank}',
   L115: 'Saved',
   L116: 'Undo',
@@ -332,7 +338,7 @@ export const L = {
   L103: '✓ Today',
   L104: 'Set my start',
   L105: 'Set up',
-  L106: 'Next slot',
+  L106: 'Next practice',
   L107: 'Practice more',
   L108: 'Practice anyway',
   L109: 'Add your first talent',
@@ -362,8 +368,9 @@ export const L = {
   L130: '+ Add',
   L131: 'Checkpoint',
   L132: ['Unit', 'Start', 'Goal'],
-  L62: ['Days', 'After what?', 'About what time?'],
-  L75: '+ Add slot',
+  L62: ['Days', 'After what?'],
+  L75: '+ Add days',
+  L167: 'To do',
 
   // Add talent
   L86: 'Example',
@@ -374,7 +381,7 @@ export const L = {
   L136: 'Fill my talent',
   L137: ['Now (about)', 'Goal', 'Unit'],
   L138: 'Whole numbers',
-  L139: ['After what?', 'About what time?'],
+  L139: 'After what?',
   L162: ['Focus', 'Now', 'Goal'],
 
   // World
@@ -401,7 +408,7 @@ export const L = {
   L145: 'Last week',
   L146: ['Logbooks', 'New logbook', 'New entry', 'Copy as text', 'Link to', 'None'],
   L147: 'Next week',
-  L148: 'Slots · tap to change',
+  L148: 'Practice days · tap to change',
   L149: 'Gate · ×1.5 EXP all week',
   L150: 'QUEST',
   L151: ['Talent', 'Role', 'Target', 'Focus', 'Check'],
@@ -409,7 +416,8 @@ export const L = {
   L153: 'ACCEPT',
   L154: '{i} / {n}',
   L155: ['Target', 'Last pass', 'Week'],
-  L68: ['Themes', 'Finish effects', 'Title frames', 'Titles'],
+  L68: ['Themes', 'Finish effects', 'Titles'],
+  L171: 'Owned',
   L31: 'Buy',
   L32: 'Use',
   L33: 'In use',
@@ -418,6 +426,8 @@ export const L = {
   L163: 'Reset all data',
   L164: 'Reset',
   L165: 'Short name',
+  L169: 'Date',
+  L170: ['Practice', 'Auto-close finish screen'],
   L69: ['Companions', 'System Vault', 'Lucky numbers', 'Auto pick', 'About your data', 'Validation data'],
   L83: ['Open', 'Locked', 'Off'],
   L93: ['How it works', 'Practice', 'Growth', 'World', 'Rewards'],
@@ -425,7 +435,7 @@ export const L = {
   L79: ['On track', 'Worth a look', 'Not enough data yet', 'Done'],
   L70: [
     'Sessions vs planned',
-    'Off-slot share',
+    'Done-later share',
     'Pass rate',
     'Quick share',
     'Time to add a talent',
@@ -442,12 +452,12 @@ export const L = {
 export const G = {
   G14: { group: 'Practice', title: "Today's target", text: 'One number to reach each time you practice. Pass twice in a row and it goes up one step. Miss twice and it eases one step.', unlock: null },
   G15: { group: 'Practice', title: 'Checks', text: "Up to 3 ways to check you're doing it right. They all start on; tap the ones you missed.", unlock: null },
-  G16: { group: 'Practice', title: 'Quick', text: "For low-energy days: one try, or one needs-work item. It counts for the week and doesn't move your target.", unlock: null },
+  G16: { group: 'Practice', title: 'Quick', text: "For low-energy days: a few minutes, or one needs-work item. No pass or fail. It counts for the week and doesn't move your target. Tried your target and missed it? That's I practiced → Not yet.", unlock: null },
   G17: { group: 'Practice', title: 'Needs work', text: "Notes on what isn't right yet. They stay on your card until you mark them fixed.", unlock: null },
-  G01: { group: 'Practice', title: 'Training slots', text: 'Planned start times for each talent. A slot is a cue, not a deadline: any time that week counts.', unlock: null },
+  G01: { group: 'Practice', title: 'Practice days', text: 'Pick the days for each talent, and a cue like "after dinner" if you like. Any time that day counts, and any day that week.', unlock: null },
   G04: { group: 'Growth', title: 'EXP and Lv', text: 'Every practice gives EXP. Lv only goes up and unlocks nothing.', unlock: null },
   G05: { group: 'Growth', title: 'Weekly win', text: 'Finish your planned sessions for the week. With 3 or more planned, one fewer is enough. Quick counts too.', unlock: null },
-  G06: { group: 'Growth', title: 'Main, Maintain, Dormant', text: 'Main is your top focus. Maintain keeps a talent going. Dormant pauses it and keeps its rank.', unlock: null },
+  G06: { group: 'Growth', title: 'Active and Dormant', text: 'Active talents get cards and use your talent slots. Dormant pauses one and keeps its rank and target. After 7 days or more dormant, its first practice checks where you are again.', unlock: null },
   G20: { group: 'Growth', title: 'Talent slots', text: 'You can run 2 talents at a time. Each talent that first reaches Rank C opens one more slot.', unlock: null },
   G18: { group: 'Growth', title: 'Rank challenges', text: "Pass one step above a rank, then do a challenge: today's first try, no warm-up. Pass it to reach that rank.", unlock: 'After your first challenge opens.' },
   G19: { group: 'Growth', title: 'Plateau', text: 'When a target goes up and down 3 times, the step is halved, and you can try a new check or a Checkpoint.', unlock: 'After your first plateau.' },
@@ -455,26 +465,40 @@ export const G = {
   G11: { group: 'World', title: 'Companions', text: 'Virtual companions with their own talents. They congratulate milestones and fill the Feed. 10 at first, 5 more with each weekly win, up to 30.', unlock: null },
   G21: { group: 'Rewards', title: 'Gate', text: 'Each week, one talent gets ×1.5 EXP. Pick it on the Sunday card.', unlock: 'After your first Sunday card.' },
   G08: { group: 'Rewards', title: 'Critical hit', text: 'Sometimes a chest after a practice: Mana, or a Vault ticket once the Vault is open.', unlock: 'After your first critical hit.' },
-  G09: { group: 'Rewards', title: 'Mana and Appearance', text: 'Mana comes from weekly wins, ranks, chests and prizes. Spend it on themes, finish effects, title frames, your room, companion stories, logbooks and keepsakes.', unlock: 'When you get your first Mana.' },
+  G09: { group: 'Rewards', title: 'Mana and Appearance', text: 'Mana comes from weekly wins, ranks, chests and prizes. Spend it on themes, finish effects, your room, companion stories, logbooks and keepsakes.', unlock: 'When you get your first Mana.' },
   G22: { group: 'Rewards', title: 'Room and Showcase', text: 'Furnish your room with Mana. Each rank you reach gives a keepsake for its shelf, 20 Mana to place. Nothing in it ever fades or expires.', unlock: 'When you get your first Mana.' },
   G23: { group: 'Rewards', title: 'Logbooks', text: 'A simple log with a date and up to 3 fields. Link it to a talent to add entries right after practice.', unlock: null },
-  G12: { group: 'Rewards', title: 'System Vault', text: 'A draw every 3 days with a pool shared with the companions. 1 ticket for each practice.', unlock: 'When any talent reaches Rank D.' },
+  G12: { group: 'Rewards', title: 'System Vault', text: 'A draw every Monday and Thursday with a pool shared with the companions. 1 ticket for each day you practice.', unlock: 'When any talent reaches Rank D.' },
 };
 
 // How it works (spec 5.12): title, text, example.
 export const H = {
-  H01: { title: 'Add a talent', text: 'Name it, set a goal and one focus, pick a step size, and add up to 3 checks and your slots.', example: 'e.g. Guitar · goal 120 BPM · 3 songs, no mistakes · each step +4 BPM' },
+  H01: { title: 'Add a talent', text: 'Name it, set a goal and one focus, pick a step size, and add up to 3 checks and your practice days.', example: 'e.g. Guitar · goal 120 BPM · 3 songs, no mistakes · each step +4 BPM' },
   H02: { title: 'Find your start', text: "Your first practice measures where you are. It's the only time you type a number.", example: 'e.g. Set my start: 80 BPM → 10 steps to goal' },
   H03: { title: 'Open the app', text: "Today shows one card per talent: today's target, your checks and what needs work.", example: "e.g. Guitar · Today's target 84 BPM" },
   H04: { title: 'Practice and report', text: 'Tap I practiced, tap any check you missed, then Passed or Not yet.', example: 'e.g. Passed → +40 EXP' },
   H05: { title: 'Your target adjusts', text: 'Pass twice in a row and it goes up one step. Miss twice and it eases one step.', example: 'e.g. 84 → 88 BPM' },
   H06: { title: 'Your week', text: 'Finish your planned sessions for a weekly win. Quick counts too.', example: 'e.g. This week 4 of 4 → Week won · 5 new companions' },
-  H07: { title: 'When a slot time passes', text: "Nothing is lost. The card stays, and any time that week counts.", example: 'e.g. Slot Mon 20:00 → done Tue 07:30, still counts' },
+  H07: { title: 'When a planned day passes', text: 'Nothing is lost. The card stays, and any day that week counts.', example: 'e.g. Planned Mon → done Tue, still counts' },
   H08: { title: 'Rank challenges', text: 'Pass one step above a rank, then do a first-try challenge at that rank.', example: 'e.g. Pass at 96 → Rank C challenge at 92 → Rank C' },
   H09: { title: 'Lv and Rank', text: 'Lv grows with every practice and shows how much you practiced. Rank grows only by challenges and shows how much better you got.', example: 'e.g. Lv 12 · Guitar Rank C' },
 };
 
 // Item names (copy sheet part 9). Theme names follow the theme order of the copy sheet.
+// Sample data of the theme previews in Appearance (copy sheet part 9, "Preview sample").
+export const X = {
+  X01: 'Guitar',
+  X02: 'Japanese',
+  X03: 'C',
+  X04: '100 BPM',
+  X05: '3 songs, no mistakes',
+  X06: '96 BPM · Tue',
+  X07: 'Relaxed wrist',
+  X08: 'Even tempo',
+  X09: 'Chord change in bar 12 is late',
+  X10: 'Lv 12 · 2 of 4',
+};
+
 export const ITEMS = {
   legendaryTitles: ['Before Dawn', 'The Lamp That Stays Lit', 'The Thousandth Time', 'Quiet Strength', 'The One Who Finished'],
   themes: [
@@ -492,5 +516,4 @@ export const ITEMS = {
     plant: ['None', 'Small cactus', 'Monstera', 'Bonsai'],
     rug: ['None', 'Round rug', 'Striped rug', 'Tatami mat'],
   },
-  titleFrames: ['Single Line', 'Double Line', 'Dashed', 'Bold', 'Rounded', 'Square Brackets', 'Double Brackets', 'None'],
 };

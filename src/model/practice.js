@@ -156,14 +156,18 @@ export function tooCloseToGoal(t, value) {
 export function applyFindStart(t, value) {
   const v = roundValue(t.wholeNumbers, value);
   if (t.findStart === 'awaken' && t.start !== null && t.start !== undefined) {
-    // Awakened: the easier of the old target and the measured value; start and ranks stay.
+    // Awakened (spec 6.17): the measured value is today's target, not worse than the start and
+    // not past the goal. Start, rank values and rank stay.
     const dir = dirOf(t);
-    const prev = t.target === null || t.target === undefined ? v : t.target;
-    const target = dir > 0 ? Math.min(prev, v) : Math.max(prev, v);
+    let target = v;
+    if (dir * (target - t.start) < 0) target = t.start;
+    if (dir * (target - t.goal) > 0) target = t.goal;
     const out = {
       ...t, target, findStart: null, passStreak: 0, missStreak: 0,
     };
-    return { talent: out, n: totalSteps(target, t.goal, t.step) };
+    return {
+      talent: out, n: totalSteps(target, t.goal, t.step), awakened: true, old: t.target,
+    };
   }
   const estDir = t.goal >= (t.estimate === null || t.estimate === undefined ? v : t.estimate) ? 1 : -1;
   if (v === t.goal || estDir * (t.goal - v) < 0) return { error: 'S243' };

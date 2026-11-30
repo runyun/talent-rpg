@@ -126,7 +126,9 @@ export function slotToV5(s, now) {
  * The upgrade step. Only uses the given db / tx (no other async work, or the transaction closes).
  * updateAll(tx, store, fn) rewrites every record of a store.
  */
-export function migrateV4toV5(db, tx, updateAll, now = Date.now(), finishPlayer = null) {
+export function migrateV4toV5(db, tx, updateAll, now = Date.now(), finishPlayer = null, finish = {}) {
+  const finishTalent = finish.talent || ((t) => t);
+  const finishSlot = finish.slot || ((s) => s);
   db.createObjectStore('logbooks', { keyPath: 'id' });
 
   const step = (fn) => (event) => {
@@ -142,7 +144,7 @@ export function migrateV4toV5(db, tx, updateAll, now = Date.now(), finishPlayer 
     tx.objectStore('attributes').getAll().onsuccess = step((attributes) => {
       tx.objectStore('talents').getAll().onsuccess = step((talents) => {
         const next = talents.map((t) => talentToV5(t, trials, attributes, now));
-        for (const t of next) tx.objectStore('talents').put(t);
+        for (const t of next) tx.objectStore('talents').put(finishTalent(t));
         tx.objectStore('player').getAll().onsuccess = step((players) => {
           for (const p of players) {
             const v5 = playerToV5(p, next);
@@ -152,7 +154,7 @@ export function migrateV4toV5(db, tx, updateAll, now = Date.now(), finishPlayer 
       });
     });
   });
-  updateAll(tx, 'slots', (s) => slotToV5(s, now));
+  updateAll(tx, 'slots', (s) => finishSlot(slotToV5(s, now)));
   updateAll(tx, 'sessions', sessionToV5);
   // Attributes, trials, recordings, feed and companion records stay as they are (4.13 items 2, 5, 6, 8).
 }

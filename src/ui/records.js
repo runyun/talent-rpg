@@ -8,11 +8,12 @@ import {
 } from '../time.js';
 import { fmtValue } from '../format.js';
 import {
-  state, saveLogbook, deleteLogbook, newId, talentById,
+  state, saveLogbook, deleteLogbook, newId, talentById, deleteRecord,
 } from '../store.js';
 import { recordAt, weekStats } from '../model/schedule.js';
 import {
   backButton, group, navRow, openSheet, closeSheet, textInput, segmented, field, confirmDeleteButton, copyText,
+  swipeRow, onLongPress,
 } from './widgets.js';
 import { textSheet } from './sheets.js';
 import { app } from './app.js';
@@ -68,10 +69,15 @@ export function renderHistory(root) {
       onclick: () => { dayShown = k; app.refresh(); },
     }, String(d.getDate())));
   }
+  // Each record of the day can be deleted: swipe left or long-press (spec 5.16).
   const picked = dayShown && days.has(dayShown)
     ? group(monthDay(fromDateKey(dayShown)), days.get(dayShown).map((r) => {
       const line = historyLine(r);
-      return line ? el('div', { class: 'row' }, el('span', { class: 'row-label' }, line)) : null;
+      if (!line) return null;
+      const content = el('div', { class: 'row' }, el('span', { class: 'row-label' }, line));
+      const sw = swipeRow(content, [{ label: raw('L16'), onClick: () => { sw.close(); deleteSheet(r); } }]);
+      onLongPress(content, () => deleteSheet(r));
+      return sw.node;
     }))
     : null;
   // Last week (L145): S262, with "Week won" when it was won.
@@ -92,6 +98,25 @@ export function renderHistory(root) {
     el('div', { class: 'month-grid' }, [1, 2, 3, 4, 5, 6, 7].map((d) => el('span', { class: 'muted small month-head' }, weekdayLetter(d))), cells),
     picked,
     group(raw('L145'), [el('div', { class: 'row' }, el('span', { class: 'row-label num' }, last))])));
+}
+
+/** Delete this practice? (S329, S328): Delete or Cancel. */
+function deleteSheet(r) {
+  openSheet([
+    el('h2', { class: 'sheet-title' }, text('S329')),
+    el('p', {}, text('S328')),
+    el('button', {
+      type: 'button',
+      class: 'btn btn-primary btn-main',
+      onclick: async (e) => {
+        e.currentTarget.disabled = true;
+        await deleteRecord(r.id);
+        closeSheet({ instant: true });
+        app.refresh();
+      },
+    }, raw('L16')),
+    el('button', { type: 'button', class: 'btn btn-text-wide', onclick: () => closeSheet() }, raw('L03')),
+  ]);
 }
 
 // ---- Logbooks (5.15) ----
@@ -125,7 +150,7 @@ function newLogbookSheet() {
   addField();
   const options = [...state.talents.filter((t) => t.role !== 'dormant').map((t) => ({ value: t.id, label: t.name })), { value: null, label: L146()[5] }];
   const link = segmented(options, null);
-  const free = !state.player.freeLogbookUsed;
+  const free = state.logbooks.length === 0; // free while there is no logbook (spec 7.6)
   const price = free ? 0 : CONFIG.prices.logbook;
   const mana = state.player.mana || 0;
   const save = el('button', {
@@ -140,7 +165,7 @@ function newLogbookSheet() {
       const p = state.player;
       await saveLogbook({
         id: newId(), name: n, fields: f, talentId: link.value, entries: [], createdAt: Date.now(),
-      }, { ...p, mana: (p.mana || 0) - price, freeLogbookUsed: true });
+      }, price ? { ...p, mana: (p.mana || 0) - price } : null);
       closeSheet();
       app.refresh();
     },
@@ -194,8 +219,7 @@ export function renderLogbook(root, id) {
   mount(root, el('section', { class: 'page fade-in' },
     el('div', { class: 'page-top' }, backButton(() => app.back())),
     el('h1', { class: 'page-title' }, book.name),
-    // The copy sheet has no label for the date column yet (docs question); only the fields are listed.
-    el('p', { class: 'muted small' }, book.fields.join(' · ')),
+    el('p', { class: 'muted small' }, [raw('L169'), ...book.fields].join(' · ')),
     group(null, entries.map((e) => el('div', { class: 'row' }, el('span', { class: 'row-label num' }, entryLine(e))))),
     el('div', { class: 'stack page-end' },
       el('button', { type: 'button', class: 'btn btn-primary btn-main', onclick: () => newEntrySheet(book, () => app.refresh()) }, L146()[2]),

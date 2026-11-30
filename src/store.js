@@ -4,8 +4,9 @@
 import {
   getAll, get, put, transact, PLAYER_ID,
 } from './db.js';
-import { dateKey } from './time.js';
+import { dateKey, weekKey } from './time.js';
 import { recordAt } from './model/schedule.js';
+import { setDrawSchedule } from './model/vault.js';
 
 export const state = {
   db: null,
@@ -50,6 +51,7 @@ export async function loadState(db) {
   await loadWorld();
   const [vaultRecs, tickets, draws] = await Promise.all([getAll(db, 'vault'), getAll(db, 'tickets'), getAll(db, 'draws')]);
   state.vault = vaultRecs.find((r) => r.id === 'state') || null;
+  setDrawSchedule(state.vault && state.vault.schedule);
   state.tickets = tickets;
   state.draws = draws.sort((a, b) => a.draw - b.draw);
   state.logbooks = db.objectStoreNames.contains('logbooks') ? (await getAll(db, 'logbooks')).sort((a, b) => a.createdAt - b.createdAt) : [];
@@ -240,6 +242,33 @@ export async function undoRecord(snapshot) {
   state.feed = state.feed.filter((x) => !feedGone.has(x.id));
 }
 
+// ---- Delete one practice from History (spec 5.16) ----
+
+/**
+ * Delete a practice record. That week's done and passes change (the week record too), its slot
+ * instance is undone again, and lastPracticedAt becomes the latest record left. EXP, Mana,
+ * tickets, targets, ranks, keepsakes, a weekly win already made, companions and practice days stay.
+ */
+export async function deleteRecord(recordId) {
+  const rec = state.sessions.find((r) => r.id === recordId);
+  if (!rec) return;
+  const left = state.sessions.filter((r) => r.id !== recordId);
+  const wk = weekKey(new Date(recordAt(rec)));
+  const inWeek = left.filter((r) => weekKey(new Date(recordAt(r))) === wk);
+  const old = state.weeks.get(wk);
+  const week = old ? { ...old, done: inWeek.length, passes: inWeek.filter((r) => r.result === 'passed').length } : null;
+  const latest = left.reduce((m, r) => Math.max(m, recordAt(r)), 0);
+  const player = { ...state.player, lastPracticedAt: latest || null };
+  await transact(state.db, ['sessions', 'weeks', 'player'], (tx) => {
+    tx.objectStore('sessions').delete(recordId);
+    if (week) tx.objectStore('weeks').put(week);
+    tx.objectStore('player').put(player);
+  });
+  state.sessions = left;
+  if (week) state.weeks.set(wk, week);
+  state.player = player;
+}
+
 // ---- Logbooks (spec 4.7, 5.15) ----
 
 /** Save a logbook, and the player too when given (Mana for a new one). */
@@ -319,6 +348,7 @@ export async function saveVaultCatchUp({
   newTickets.forEach((t, i) => state.tickets.push({ ...t, id: ids[i] }));
   state.draws.push(...draws);
   state.vault = vault;
+  setDrawSchedule(vault.schedule);
   if (feedItems.length) await loadFeed();
 }
 

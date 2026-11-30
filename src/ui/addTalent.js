@@ -1,4 +1,4 @@
-// Add talent: 7 pages, one question each (spec 5.6), the optional Ask AI page (5.6.1),
+// Add talent: 5 pages, one question each (spec 5.6), the optional Ask AI page (5.6.1),
 // and Set up for talents from before data v5 (6.19: pages 2-4, prefilled, Save on page 4).
 
 import { el, mount, svg } from '../dom.js';
@@ -14,7 +14,7 @@ import {
 import {
   applySetup, normalizeStep, roundValue, totalSteps,
 } from '../model/practice.js';
-import { newTalentRoleOptions, slotUse } from '../model/roles.js';
+import { newTalentRole, slotUse } from '../model/roles.js';
 import {
   backButton, exampleBox, field, textInput, numberInput, toggle, copyText,
 } from './widgets.js';
@@ -187,7 +187,8 @@ export function parseAiAnswer(answer) {
     if (/^(yes|y|true)\b/i.test(found.wholeNumbers)) out.wholeNumbers = true;
     else if (/^(no|n|false)\b/i.test(found.wholeNumbers)) out.wholeNumbers = false;
   }
-  if (out.wholeNumbers === undefined && (out.now !== undefined || out.goal !== undefined)) {
+  if (out.wholeNumbers !== undefined) out.wholeNumbersGiven = true;
+  else if (out.now !== undefined || out.goal !== undefined) {
     out.wholeNumbers = ['now', 'goal', 'step'].every((k) => out[k] === undefined || Number.isInteger(out[k]));
   }
   if (found.checks) {
@@ -198,18 +199,44 @@ export function parseAiAnswer(answer) {
   return out;
 }
 
-/** The prompt to copy (S230 with {goalLine}; " · " becomes a new line). */
-export function aiPrompt(name, goal, unit) {
-  const g = goal === null ? null : (unit ? `${fmtNumber(goal)} ${unit}` : fmtNumber(goal));
-  const goalLine = g === null ? text('S230_GOAL_LINE', {}, 1) : text('S230_GOAL_LINE', { goal: g }, 0);
-  return text('S230', { talent: name, goalLine }).split(' · ').join('\n');
+/**
+ * The prompt to copy (S230 with {goalLine}, {nowLine} and {unitLine}; " · " becomes a new line).
+ * goal: page 1; now: the Ask AI page; unit: page 1 (the number of {now} uses it too).
+ */
+export function aiPrompt(name, goal, unit, now = null) {
+  const withUnit = (v) => (unit ? `${fmtNumber(v)} ${unit}` : fmtNumber(v));
+  const goalLine = goal === null || goal === undefined ? text('S230_GOAL_LINE', {}, 1) : text('S230_GOAL_LINE', { goal: withUnit(goal) }, 0);
+  const nowLine = now === null || now === undefined ? text('S230_NOW_LINE', {}, 1) : text('S230_NOW_LINE', { now: withUnit(now) }, 0);
+  const unitLine = unit ? text('S230_UNIT_LINE', { unit }, 0) : text('S230_UNIT_LINE', {}, 1);
+  return text('S230', {
+    talent: name, goalLine, nowLine, unitLine,
+  }).split(' · ').join('\n');
 }
 
-/** The role a talent gets when Ask AI saves it right away (spec 5.6.1, 6.13). */
-function autoRole() {
-  const { used, slots } = slotUse(state);
-  if (used >= slots) return 'dormant';
-  return state.talents.some((t) => t.role === 'main') ? 'maintain' : 'main';
+/**
+ * Merge an Ask AI answer with what the user typed (spec 5.6.1 item 6): a goal from page 1 keeps
+ * its goal and unit; a Now typed on the Ask AI page keeps that Now. A Step counted in another
+ * unit than the user's is not used. Returns the fields and which of Focus, Now and Goal are known.
+ */
+export function mergeAiAnswer(f, got, userNow) {
+  const out = { ...f };
+  const userGoal = f.goal !== null && f.goal !== undefined;
+  const userUnit = (f.unit || '').trim();
+  if (got.focus) out.focus = got.focus;
+  if (!userGoal && got.goal !== undefined) out.goal = got.goal;
+  if (!userUnit && got.unit !== undefined) out.unit = got.unit;
+  if (userNow !== null && userNow !== undefined) out.now = userNow;
+  else if (got.now !== undefined) out.now = got.now;
+  const sameUnit = !userUnit || got.unit === undefined || got.unit.trim().toLowerCase() === userUnit.toLowerCase();
+  const step = got.step !== undefined && got.step > 0 && sameUnit ? got.step : null;
+  if (got.wholeNumbersGiven) out.wholeNumbers = got.wholeNumbers;
+  else if (out.now !== null || out.goal !== null) {
+    out.wholeNumbers = [out.now, out.goal, step].every((v) => v === null || v === undefined || Number.isInteger(v));
+  }
+  if (got.checks) out.checks = got.checks;
+  const read = Object.keys(got).filter((k) => k !== 'wholeNumbersGiven').length
+    + (userGoal ? 1 : 0) + (userNow !== null && userNow !== undefined ? 1 : 0);
+  return { f: out, step, read };
 }
 
 function newTalentRecord(f, step, now) {
@@ -219,7 +246,7 @@ function newTalentRecord(f, step, now) {
     schema: 5,
     name: f.name.trim(),
     shortName: null,
-    role: f.role,
+    role: f.role || newTalentRole(state),
     roleSince: dateKey(new Date(now)),
     createdAt: now,
     rank: 'E',
@@ -262,7 +289,6 @@ export function renderAddTalent(root, {
 }) {
   const setupTalent = setupId ? talentById(setupId) : null;
   const openedAt = Date.now();
-  const lastSlot = state.slots.slice().sort((a, b) => a.createdAt - b.createdAt).pop();
   const f = {
     name: setupTalent ? setupTalent.name : '',
     goal: setupTalent ? setupTalent.goal : null,
@@ -275,12 +301,12 @@ export function renderAddTalent(root, {
     role: null,
     days: [],
     anchor: '',
-    time: lastSlot ? lastSlot.time : '21:00',
   };
-  const pages = setupTalent ? [2, 3, 4] : [1, 2, 3, 4, 5, 6];
+  let aiNow = null; // Now typed on the Ask AI page
+  const pages = setupTalent ? [2, 3, 4] : [1, 2, 3, 4, 5];
   let at = 0;
   let saving = false;
-  let added = null; // the talent saved straight from Ask AI (page 6 only)
+  let added = null; // the talent saved straight from Ask AI (page 5 only)
 
   // Keep the bottom button right above the keyboard (spec 5.6).
   const vv = window.visualViewport;
@@ -443,44 +469,15 @@ export function renderAddTalent(root, {
     };
   }
 
-  // Page 5: role.
+  // Page 5: practice days and anchor, no time. The role comes by itself (spec 6.13): Active
+  // with a free slot, otherwise Dormant (S250 above the question). After Ask AI saved the
+  // talent, the page starts with a result card.
   function page5() {
-    const opt = newTalentRoleOptions(state);
-    const meanings = raw('S249');
-    const note = el('p', { class: 'muted small', hidden: !opt.full }, text('S250', { used: opt.used, slots: opt.slots }));
-    const limitNote = el('p', { class: 'muted small', hidden: true });
-    const roles = [
-      ['main', 'L45', opt.main],
-      ['maintain', 'L46', opt.maintain],
-      ['dormant', 'L47', { disabled: false }],
-    ];
-    const buttons = roles.map(([role, key, o], i) => el('button', {
-      type: 'button',
-      class: `btn btn-choice${o.disabled ? ' off' : ''}${f.role === role ? ' on' : ''}`,
-      'aria-disabled': o.disabled ? 'true' : undefined,
-      onclick: () => {
-        if (o.disabled) {
-          limitNote.textContent = text('L56', { count: o.limit });
-          limitNote.hidden = false;
-          return;
-        }
-        f.role = role;
-        if (role === 'dormant') save();
-        else next();
-      },
-    }, el('span', { class: 'choice-title' }, raw(key)), el('span', { class: 'muted small' }, meanings[i])));
-    return { body: [question('S248'), ...buttons, note, limitNote], bottom: null };
-  }
-
-  // Page 6: slots. After Ask AI saved the talent, it starts with a result card.
-  function page6() {
-    const form = slotFields({ days: f.days, anchor: f.anchor, time: f.time });
-    const role = added ? added.role : f.role;
-    const count = role === 'main' ? CONFIG.slots.mainDaysPerWeek : CONFIG.slots.maintainDaysPerWeek;
+    const form = slotFields({ days: f.days, anchor: f.anchor });
+    const role = added ? added.role : newTalentRole(state);
     const keep = () => {
       f.days = form.days();
       f.anchor = form.anchor();
-      f.time = form.time();
     };
     form.node.addEventListener('click', keep);
     form.node.addEventListener('change', keep);
@@ -488,9 +485,13 @@ export function renderAddTalent(root, {
     const saveBtn = nextButton(true, () => { keep(); (added ? saveSlotsOnly : save)(form); }, raw('L21'));
     const skip = el('button', { type: 'button', class: 'btn-text', onclick: () => (added ? saveSlotsOnly(null) : save(null)) }, raw('L15'));
     const days = form.node.firstChild;
-    days.after(el('p', { class: 'muted small' }, text('S121', { count })));
+    days.after(el('p', { class: 'muted small' }, text('S121', { count: CONFIG.slots.recommendedDays })));
     const body = [];
     if (added) body.push(addedCard(added));
+    if (role === 'dormant') {
+      const use = slotUse(state, added ? added.id : null);
+      body.push(el('p', { class: 'muted small' }, text('S250', { used: use.used, slots: use.slots })));
+    }
     body.push(question('S251'), form.node, exampleBox('S134', text), el('p', { class: 'muted small' }, text('S252')));
     return { body, bottom: el('div', { class: 'stack' }, saveBtn, skip) };
   }
@@ -504,22 +505,22 @@ export function renderAddTalent(root, {
         el('p', { class: 'talent-name' }, text('S289', { talent: t.name }))),
       el('p', {}, t.focus),
       el('p', { class: 'muted small num' }, text('S290', {
-        role: raw({ main: 'L45', maintain: 'L46', dormant: 'L47' }[t.role]), value: fmtValue(t, t.estimate), goal: fmtValue(t, t.goal),
+        role: raw(t.role === 'dormant' ? 'L47' : 'L166'), value: fmtValue(t, t.estimate), goal: fmtValue(t, t.goal),
       })),
       el('p', { class: 'muted small num' }, text('S291', { step: fmtStep(t, t.step, dir), n: checks || null })),
       el('p', { class: 'muted small' }, text('S292')));
   }
 
   const PAGE = {
-    1: page1, 2: page2, 3: page3, 4: page4, 5: page5, 6: page6,
+    1: page1, 2: page2, 3: page3, 4: page4, 5: page5,
   };
 
   async function save(form = null) {
     if (saving) return;
     saving = true;
     const now = Date.now();
-    const talent = newTalentRecord(f, currentStep(), now);
-    const slots = form && talent.role !== 'dormant' ? form.build(talent.id, now) : [];
+    const talent = newTalentRecord({ ...f, role: newTalentRole(state) }, currentStep(), now);
+    const slots = form ? form.build(talent.id, now) : [];
     await addTalent(talent, slots);
     addMetric({ type: 'addTalent', at: now, seconds: Math.round((now - openedAt) / 1000) });
     cleanup();
@@ -555,7 +556,20 @@ export function renderAddTalent(root, {
 
   // ---- Ask AI (5.6.1) ----
   function askAi() {
-    const prompt = aiPrompt(f.name.trim(), f.goal, f.unit.trim());
+    const L137 = raw('L137');
+    const unit = f.unit.trim();
+    const promptBox = el('pre', { class: 'prompt-box' });
+    let prompt = '';
+    const paintPrompt = () => {
+      prompt = aiPrompt(f.name.trim(), f.goal, unit, aiNow);
+      promptBox.textContent = prompt;
+    };
+    paintPrompt();
+    const nowInput = numberInput(aiNow === null ? '' : aiNow);
+    nowInput.addEventListener('input', () => {
+      aiNow = parseNumber(nowInput.value);
+      paintPrompt();
+    });
     const copyBtn = el('button', { type: 'button', class: 'btn' }, raw('L135'));
     copyBtn.addEventListener('click', async () => {
       if (await copyText(prompt)) {
@@ -570,33 +584,29 @@ export function renderAddTalent(root, {
       class: 'btn btn-primary btn-main',
       onclick: async () => {
         const got = parseAiAnswer(answer.value);
-        if (!Object.keys(got).length) {
+        const merged = mergeAiAnswer(f, got, aiNow);
+        if (!merged.read) {
           message.textContent = text('S232');
           message.hidden = false;
           return;
         }
-        if (got.focus) f.focus = got.focus;
-        if (got.unit !== undefined) f.unit = got.unit;
-        if (got.now !== undefined) f.now = got.now;
-        if (got.goal !== undefined) f.goal = got.goal;
-        if (got.wholeNumbers !== undefined) f.wholeNumbers = got.wholeNumbers;
-        if (got.checks) f.checks = got.checks;
+        Object.assign(f, merged.f);
         f.stepUnits = null;
         const r = range();
-        if (got.step !== undefined && r && !r.equal && got.step > 0) f.stepUnits = Math.round(got.step / r.unit);
+        if (merged.step !== null && r && !r.equal && r.possible) f.stepUnits = Math.round(merged.step / r.unit);
         const cuts = r && !r.equal && r.possible;
         if (f.focus && f.now !== null && f.goal !== null && cuts) {
-          // Everything needed: save the talent right away; only page 6 (slots) is left.
+          // Everything needed: save the talent right away; only page 5 (practice days) is left.
           if (saving) return;
           saving = true;
           const now = Date.now();
-          f.role = autoRole();
+          f.role = newTalentRole(state);
           const talent = newTalentRecord(f, currentStep(), now);
           await addTalent(talent, []);
           addMetric({ type: 'addTalent', at: now, seconds: Math.round((now - openedAt) / 1000) });
           saving = false;
           added = talent;
-          at = pages.indexOf(6);
+          at = pages.indexOf(5);
           show();
           return;
         }
@@ -618,8 +628,10 @@ export function renderAddTalent(root, {
         !onboarding ? el('button', { type: 'button', class: 'btn-text', onclick: () => { cleanup(); onCancel(); } }, raw('L03')) : el('span')),
       el('div', { class: 'flow-body' },
         el('h1', { class: 'flow-q' }, raw('L134')),
+        field(L137[0], el('div', { class: 'start-row' }, nowInput, unit ? el('span', { class: 'muted' }, unit) : null)),
+        el('p', { class: 'muted small' }, text('S333')),
         el('p', { class: 'small' }, text('S229')),
-        el('pre', { class: 'prompt-box' }, prompt),
+        promptBox,
         copyBtn,
         el('p', { class: 'small' }, text('S231')),
         answer,

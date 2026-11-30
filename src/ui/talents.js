@@ -3,7 +3,7 @@
 import { el, mount } from '../dom.js';
 import { text, raw } from '../text.js';
 import {
-  addDays, dateKey, fromDateKey, hm, isoWeekday, weekKey, weekdayLetter, weekdayLabel,
+  addDays, dateKey, fromDateKey, isoWeekday, weekKey, weekdayLetter, weekdayLabel,
 } from '../time.js';
 import { fmtStep, fmtValue, shortNameOf } from '../format.js';
 import { state } from '../store.js';
@@ -16,7 +16,7 @@ import {
   challengeEntry, stepsToNextChallenge, nextRank, STAR,
 } from '../model/challenge.js';
 import { rescheduleSheet } from './sheets.js';
-import { rankLadder, roleTag, onLongPress } from './widgets.js';
+import { rankLadder, onLongPress } from './widgets.js';
 import { rankText } from './today.js';
 import { talentMenu } from './talent.js';
 import { app } from './app.js';
@@ -24,53 +24,47 @@ import { app } from './app.js';
 let dormantOpen = false;
 
 /**
- * Cells of the week calendar, one list per weekday (spec 5.2 item 2), earliest first:
- * practices (filled), undone slot instances (outlined, tap to reschedule), instances done on
- * another day (gray "✓ {day}"), and slots that start next week (gray time).
+ * Cells of the week calendar, one list per weekday (spec 5.2 item 2): first the practices of that
+ * day (filled, by the time they were saved), then the practice days (by the order the talents were
+ * added): to do (outlined, tap to move it), done on another day (gray "✓ {day}"), or added this
+ * week after its day (gray "—"). A practice that did its own day's instance is one cell.
  */
 export function weekColumns(st, now) {
   const wk = weekKey(now);
   const running = new Set(st.talents.filter((t) => t.role !== 'dormant').map((t) => t.id));
-  const cols = [1, 2, 3, 4, 5, 6, 7].map(() => []);
+  const cols = [1, 2, 3, 4, 5, 6, 7].map(() => ({ practices: [], days: [] }));
   const instances = allInstancesForWeek(wk, st);
   const byKey = new Map(instances.map((i) => [i.key, i]));
   const days = [0, 1, 2, 3, 4, 5, 6].map((i) => dateKey(addDays(fromDateKey(wk), i)));
-  const dayOf = (d) => {
-    const i = days.indexOf(dateKey(d));
-    return i === -1 ? null : i;
-  };
-  const minutes = (d) => d.getHours() * 60 + d.getMinutes();
   const records = recordsInWeek(wk, st.sessions).filter((r) => running.has(r.talentId));
   const doneSameDay = new Set();
   for (const r of records) {
-    const when = new Date(recordAt(r));
-    const col = dayOf(when);
-    if (col === null) continue;
+    const col = days.indexOf(dateKey(new Date(recordAt(r))));
+    if (col === -1) continue;
     const inst = r.slotInstance ? byKey.get(r.slotInstance) : null;
-    if (inst && dayOf(inst.start) === col) doneSameDay.add(inst.key);
+    if (inst && days.indexOf(inst.day) === col) doneSameDay.add(inst.key);
     const t = st.talents.find((x) => x.id === r.talentId);
-    cols[col].push({
-      type: 'practice', talent: t, sort: inst ? minutes(inst.start) : minutes(when), order: recordAt(r),
-    });
+    cols[col].practices.push({ type: 'practice', talent: t, order: recordAt(r) });
   }
   for (const i of instances) {
-    const col = dayOf(i.start);
-    if (col === null || doneSameDay.has(i.key)) continue;
-    const base = { talent: i.talent, sort: minutes(i.start), order: i.start.getTime() };
+    const col = days.indexOf(i.day);
+    if (col === -1 || doneSameDay.has(i.key)) continue;
+    const base = { talent: i.talent, order: i.talent.createdAt };
     if (i.nextWeekOnly) {
-      cols[col].push({ ...base, type: 'nextWeek', time: hm(i.start) });
+      cols[col].days.push({ ...base, type: 'nextWeek' });
     } else if (i.done) {
       const r = st.sessions.find((x) => x.slotInstance === i.key);
-      const d = r ? new Date(recordAt(r)) : i.start;
-      cols[col].push({ ...base, type: 'doneElsewhere', day: weekdayLabel(isoWeekday(d)) });
+      const d = r ? new Date(recordAt(r)) : i.date;
+      cols[col].days.push({ ...base, type: 'doneElsewhere', day: weekdayLabel(isoWeekday(d)) });
     } else {
-      cols[col].push({
-        ...base, type: 'slot', time: hm(i.start), inst: i,
-      });
+      cols[col].days.push({ ...base, type: 'slot', inst: i });
     }
   }
-  for (const c of cols) c.sort((a, b) => a.sort - b.sort || a.order - b.order);
-  return { cols, hasNextWeek: instances.some((i) => i.nextWeekOnly), any: cols.some((c) => c.length) };
+  const out = cols.map((c) => [
+    ...c.practices.sort((a, b) => a.order - b.order),
+    ...c.days.sort((a, b) => a.order - b.order),
+  ]);
+  return { cols: out, hasNextWeek: instances.some((i) => i.nextWeekOnly), any: out.some((c) => c.length) };
 }
 
 function weekCalendar(now) {
@@ -88,10 +82,10 @@ function weekCalendar(now) {
     const name = el('span', { class: 'cal-name' }, shortNameOf(c.talent));
     if (c.type === 'practice') return el('span', { class: 'cal-cell filled' }, name, el('span', { class: 'num' }, '✓'));
     if (c.type === 'doneElsewhere') return el('span', { class: 'cal-cell gray' }, name, el('span', { class: 'num' }, text('S301', { day: c.day })));
-    if (c.type === 'nextWeek') return el('span', { class: 'cal-cell gray' }, name, el('span', { class: 'num' }, c.time));
+    if (c.type === 'nextWeek') return el('span', { class: 'cal-cell gray' }, name, el('span', { class: 'num' }, '—'));
     return el('button', {
       type: 'button', class: 'cal-cell outlined', onclick: () => rescheduleSheet(c.inst, () => app.refresh()),
-    }, name, el('span', { class: 'num' }, c.time));
+    }, name, el('span', {}, raw('L167')));
   };
   const foot = [];
   if (week.planned > 0) {
@@ -130,12 +124,12 @@ export function renderTalentsTab(root) {
   const rerender = () => app.refresh();
   const running = state.talents
     .filter((t) => t.role !== 'dormant')
-    .sort((a, b) => (a.role === 'main' ? 0 : 1) - (b.role === 'main' ? 0 : 1) || a.createdAt - b.createdAt);
+    .sort((a, b) => a.createdAt - b.createdAt);
   const rows = running.map((t) => {
     const third = statusLine(t);
     const row = el('div', { class: 'row row-tap row-talent', role: 'button', tabindex: '0' },
       el('span', { class: 'row-main' },
-        el('span', { class: 'row-label' }, el('span', { class: 'talent-name' }, t.name), ' ', roleTag(t.role)),
+        el('span', { class: 'row-label' }, el('span', { class: 'talent-name' }, t.name)),
         rankLadder(t.rank),
         third ? el('span', { class: 'row-sub muted small num' }, third) : null),
       el('span', { class: 'chev muted', 'aria-hidden': 'true' }, '›'));

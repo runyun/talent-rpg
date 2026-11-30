@@ -79,7 +79,7 @@ export function renderRoom(root) {
         enough ? null : el('span', { class: 'row-sub muted small' }, text('S285', { n: price - mana }))),
       el('button', {
         type: 'button', class: 'btn-small', disabled: !enough || undefined, onclick: () => place(k),
-      }, `${raw('L143')} · ${text('S286', { price })}`));
+      }, raw('L143')));
   });
   rows.push(navRow(L158[3], String(placedKeepsakes().length), () => app.keepsakes()));
   const room = equippedRoom();
@@ -91,7 +91,10 @@ export function renderRoom(root) {
     el('div', { class: 'page-top' }, backButton(() => app.back())),
     el('div', { class: 'page-head page-head-split' }, el('h1', { class: 'page-title' }, L158[0]), manaLine()),
     el('div', { class: 'card room-big' }, roomPicture()),
-    group(L158[1], rows),
+    // Showcase: the price once, next to the group title (S334).
+    el('section', { class: 'group' },
+      el('div', { class: 'group-title-row' }, el('h2', { class: 'group-title' }, L158[1]), el('span', { class: 'muted small' }, text('S334', { price }))),
+      el('div', { class: 'group-card' }, rows)),
     group(L158[2], furniture)));
 }
 
@@ -117,10 +120,11 @@ function furnitureSheet(pos, index) {
   let picked = inUse();
   const action = el('div', { class: 'stack' });
   const tiles = ROOM_ITEMS[pos].map((item) => {
+    // No price on a tile (5.13 rule): name, "name · Owned" or "name · In use".
     const status = () => {
       if (inUse() === item.code) return `${item.name} · ${raw('L33')}`;
-      if (!item.price || owned().includes(item.code)) return item.name;
-      return `${item.name} · ${item.price}`;
+      if (!item.price || owned().includes(item.code)) return `${item.name} · ${raw('L171')}`;
+      return item.name;
     };
     const label = el('span', { class: 'tile-name small muted' }, status());
     const tile = el('button', {
@@ -134,8 +138,10 @@ function furnitureSheet(pos, index) {
     }, el('span', { class: 'item-preview' }, itemSvg(pos, item.code)), label);
     return tile;
   });
+  const price = Math.max(...ROOM_ITEMS[pos].map((x) => x.price || 0));
   const sheet = el('div', { class: 'stack' },
-    el('div', { class: 'page-head-split' }, el('h2', { class: 'sheet-title' }, raw('L159')[index]), manaLine()),
+    manaLine(),
+    el('div', { class: 'page-head-split' }, el('h2', { class: 'sheet-title' }, raw('L159')[index]), el('span', { class: 'muted small' }, text('S334', { price }))),
     el('div', { class: 'preview-grid cols-2' }, tiles),
     action);
   function paintAction() {
@@ -150,7 +156,7 @@ function furnitureSheet(pos, index) {
       action.replaceChildren(
         el('button', {
           type: 'button', class: 'btn btn-primary', disabled: mana < item.price || undefined, onclick: () => equip(item, true),
-        }, raw('L31')),
+        }, text('S336', { price: item.price })),
         mana < item.price ? el('p', { class: 'muted small' }, text('S285', { n: item.price - mana })) : null,
       );
     }

@@ -108,7 +108,16 @@ export function renderFinish(root, { view, snapshot, talent }) {
     if (!passed) parts.push(el('p', { class: 'muted small' }, text('S177')));
   } else if (view.kind === 'findStart') {
     parts.push(el('span', { class: 'check-icon' }, svg(CHECK_ICON)));
-    parts.push(el('p', { class: 'finish-target num' }, text('S156', { value: fmtValue(t, view.startSet.value), n: view.startSet.n })));
+    // After awakening: Target {old} -> {new} (S170), or S171 when it stays (spec 6.17).
+    let line;
+    if (view.awakened) {
+      line = view.changed
+        ? text('S170', { old: fmtValue(t, view.old), new: fmtValue(t, view.new) })
+        : text('S171', { value: fmtValue(t, view.new) });
+    } else {
+      line = text('S156', { value: fmtValue(t, view.startSet.value), n: view.startSet.n });
+    }
+    parts.push(el('p', { class: 'finish-target num' }, line));
   }
 
   const rows = [];
@@ -136,9 +145,14 @@ export function renderFinish(root, { view, snapshot, talent }) {
       view.preview ? el('p', { class: 'muted small' }, text(view.preview.key, view.preview.vars)) : null));
   }
 
-  const screen = el('section', { class: `finish fade-in${passed ? ' inverse' : ''}` }, el('div', { class: 'finish-body' }, parts));
+  // Auto-close off (spec 3.3, 5.10): a Done button; the screen stays until Done or a tap.
+  const autoClose = !(state.settings && state.settings.finishAutoClose === false);
+  const done = autoClose ? null : el('div', { class: 'full-bottom' },
+    el('button', { type: 'button', class: 'btn btn-primary btn-main' }, raw('L02')));
+  const screen = el('section', { class: `finish fade-in${passed ? ' inverse' : ''}` }, el('div', { class: 'finish-body' }, parts), done);
   screen.addEventListener('click', () => leave(snapshot));
   mount(root, screen);
+  if (!autoClose) return;
   leaveTimer = setTimeout(function tick() {
     // Not while a text field is in use (spec 3.3).
     const a = document.activeElement;

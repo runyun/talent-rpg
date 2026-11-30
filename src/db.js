@@ -13,6 +13,9 @@
 
 import { migrateV4toV5 } from './migrateV5.js';
 import { migrateV5toV6, playerToV6, ROOM_DEFAULTS } from './migrateV6.js';
+import {
+  migrateV6toV7, playerToV7, talentToV7, slotToV7,
+} from './migrateV7.js';
 
 export const DB_NAME = 'talent-rpg';
 
@@ -65,7 +68,8 @@ function updateAll(tx, storeName, fn) {
     const cursor = event.target.result;
     if (!cursor) return;
     try {
-      cursor.update(fn(cursor.value));
+      const next = fn(cursor.value);
+      if (next !== cursor.value) cursor.update(next); // unchanged records are not written
       cursor.continue();
     } catch (err) {
       console.error('Migration failed', err);
@@ -125,11 +129,17 @@ export const MIGRATIONS = [
   // 3 -> 4: spec version 17 (data v4) was never shipped; nothing changes.
   () => {},
   // 4 -> 5: version 19 practice model (migrateV5.js)
-  // When the same upgrade goes on to v6, the v5 player is finished as v6 right away
-  // (its request runs after the v6 step's own read; see migrateV6.js).
-  (db, tx, ctx) => migrateV4toV5(db, tx, updateAll, Date.now(), ctx && ctx.to >= 6 ? playerToV6 : null),
+  // When the same upgrade goes on, the v5 records are finished as v6 / v7 right away
+  // (these writes run after the later steps' own reads; see migrateV6.js, migrateV7.js).
+  (db, tx, ctx) => {
+    const to = ctx ? ctx.to : 5;
+    const finishPlayer = to >= 7 ? (p) => playerToV7(playerToV6(p)) : (to >= 6 ? playerToV6 : null);
+    migrateV4toV5(db, tx, updateAll, Date.now(), finishPlayer, to >= 7 ? { talent: talentToV7, slot: slotToV7 } : {});
+  },
   // 5 -> 6: version 20, badges retired, finish effects, room, stories (migrateV6.js)
-  migrateV5toV6,
+  (db, tx, ctx) => migrateV5toV6(db, tx, ctx && ctx.to >= 7 ? playerToV7 : undefined),
+  // 6 -> 7: version 21, practice days without times, Active / Dormant, Mon / Thu draws (migrateV7.js)
+  (db, tx, ctx) => migrateV6toV7(db, tx, updateAll, Date.now(), ctx ? ctx.from : 6),
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;
@@ -252,7 +262,7 @@ export const SETTINGS_ID = 'main';
 export function defaultPlayer(now) {
   return {
     id: PLAYER_ID,
-    schema: 6,
+    schema: 7,
     firstOpenedAt: now,
     lastOpenedAt: now,
     lastPracticedAt: null,
@@ -261,16 +271,17 @@ export function defaultPlayer(now) {
     vaultUnlocked: false,
     pendingPrize: { total: 0, remaining: 0 },
     owned: {
-      themes: ['mono'], titleFrames: ['none'], legendaryTitles: [], keepsakes: [], finishEffects: ['check'],
+      themes: ['mono'], legendaryTitles: [], keepsakes: [], finishEffects: ['check'],
       room: Object.values(ROOM_DEFAULTS).filter((c) => c !== 'none'), stories: [],
     },
     equipped: {
-      theme: 'mono', titleFrame: 'none', title: null, finishEffect: 'check', room: { ...ROOM_DEFAULTS },
+      theme: 'mono', title: null, finishEffect: 'check', room: { ...ROOM_DEFAULTS },
     },
     weeklyWins: 0,
     practiceDays: 0,
     talentSlots: 2,
     badgeRefund: 0,
+    frameRefund: 0,
     keepsakes: [],
     gate: [],
     onboardingDone: false,
@@ -281,7 +292,9 @@ export function defaultPlayer(now) {
 }
 
 export function defaultSettings() {
-  return { id: SETTINGS_ID, companionsOn: true, vaultOn: true, luckyNumbers: null };
+  return {
+    id: SETTINGS_ID, companionsOn: true, vaultOn: true, luckyNumbers: null, finishAutoClose: true,
+  };
 }
 
 /** Create player/settings on first open, update lastOpenedAt otherwise. Returns { player, settings }. */

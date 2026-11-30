@@ -1,11 +1,12 @@
-// Sunday "Next week" card (spec 6.11): last week, next week's slots, the Gate, the stress score.
-// Shown on Today from Sunday 18:00 until OK. Left alone, next week keeps the slots and Main is the Gate.
+// Sunday "Next week" card (spec 6.11): last week, next week's practice days, the Gate, the stress
+// score. Shown on Today from Sunday 18:00 until OK. Left alone, next week keeps the same days and
+// the Gate is the first Active talent (6.14).
 
 import { el } from '../dom.js';
 import { text, raw } from '../text.js';
 import { CONFIG } from '../config.js';
 import {
-  DAY, addDays, at, dateKey, fromDateKey, hm, isoWeekday, weekKey, weekdayLabel,
+  DAY, addDays, at, dateKey, fromDateKey, isoWeekday, weekKey, weekdayLabel,
 } from '../time.js';
 import {
   state, saveWeek, weekRecord, savePlayer,
@@ -42,7 +43,6 @@ export function renderSundayCard(now) {
   const wk = weekKey(now);
   const nextWk = dateKey(addDays(fromDateKey(wk), 7));
   const stats = weekStats(wk, state, now);
-  const main = state.talents.find((t) => t.role === 'main');
   const running = state.talents.filter((t) => t.role !== 'dormant');
   const rec = weekRecord(wk);
   if (!pickedGate || !running.some((t) => t.id === pickedGate)) pickedGate = gateFor(state, nextWk) || (running[0] && running[0].id);
@@ -54,7 +54,7 @@ export function renderSundayCard(now) {
     // Changing a slot here changes it for good (spec 6.11).
     onclick: () => slotGroupSheet([i.slot], () => app.refresh({ force: true })),
   },
-  el('span', { class: 'row-label num' }, `${weekdayLabel(isoWeekday(i.start))} ${hm(i.start)}`),
+  el('span', { class: 'row-label' }, i.slot.anchor ? `${weekdayLabel(isoWeekday(i.date))} · ${i.slot.anchor}` : weekdayLabel(isoWeekday(i.date))),
   el('span', { class: 'row-value muted' }, i.talent.name),
   el('span', { class: 'chev muted', 'aria-hidden': 'true' }, '›')));
 
@@ -79,7 +79,7 @@ export function renderSundayCard(now) {
     el('div', { class: 'sunday-body' },
       el('h1', { class: 'big-title' }, raw('L147')),
       el('p', { class: 'muted num' }, text('S274', {
-        done: stats.done, planned: stats.planned, passes: stats.passes, rank: main ? main.rank : null,
+        done: stats.done, planned: stats.planned, passes: stats.passes,
       })),
       el('section', { class: 'group' }, el('h2', { class: 'group-title' }, raw('L148')), rows.length ? el('div', { class: 'group-card' }, rows) : null),
       el('section', { class: 'group' }, el('h2', { class: 'group-title' }, raw('L149')), gate.node),

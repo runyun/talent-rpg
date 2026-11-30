@@ -7,10 +7,10 @@
 // - Count 1 uses the singular of the following plural noun; any other count uses the plural.
 
 import {
-  S, E, C, L, G, H, ITEMS,
+  S, E, C, L, G, H, X, ITEMS,
 } from './strings.js';
 
-const TABLES = [S, E, L];
+const TABLES = [S, E, L, X];
 
 // System tags like [TRIAL] (spec 3): each theme shows them with its own symbols.
 // In the copy they are always written [TAG]. text() marks them with two private-use

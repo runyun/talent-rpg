@@ -148,6 +148,15 @@ export async function renderSettings(root) {
   mount(root, el('section', { class: 'page fade-in' },
     el('div', { class: 'page-top' }, backButton(() => app.back())),
     el('h1', { class: 'page-title' }, raw('L82')[4]),
+    // Practice (5.10): Auto-close finish screen, on by default (4.2).
+    group(raw('L170')[0], [
+      el('label', { class: 'row' },
+        el('span', { class: 'row-label' }, raw('L170')[1]),
+        toggle(!(state.settings && state.settings.finishAutoClose === false), async (v) => {
+          await saveSettings({ ...state.settings, finishAutoClose: v });
+          app.refresh();
+        }, raw('L170')[1])),
+    ], { note: text('S331') }),
     group(raw('L93')[3], [
       setting(items[0], companionsOn(), 'companionsOn', 'companions'),
       setting(items[1], vaultOn, 'vaultOn', 'vault'),

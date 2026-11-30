@@ -107,7 +107,7 @@ export function renderCompanion(root, id) {
           app.refresh(); // redraws the page (closing sheets), then the chapter opens
           readSheet(c, i, ch);
         },
-      }, `${L161[2]} · ${text('S286', { price })}`));
+      }, L161[2]));
   });
 
   // Recent: the last 14 days (one line a day) and rank-ups (4.10, 5.9).
@@ -133,8 +133,9 @@ export function renderCompanion(root, id) {
     el('p', { class: 'muted' }, `${c.talent} · ${text('L48', { rank: s.rank })}`),
     el('div', { class: 'card' }, el('span', { class: 'part-label small muted' }, L65[2]), el('p', {}, c.personality)),
     el('section', { class: 'group' },
-      el('div', { class: 'page-head-split group-title-row' }, el('h2', { class: 'group-title' }, L161[0]), el('span', { class: 'muted small' }, text('S267', { n: mana }))),
-      el('div', { class: 'group-card' }, chapters)),
+      el('div', { class: 'page-head-split group-title-row' }, el('h2', { class: 'group-title' }, L161[0]), el('span', { class: 'muted small' }, text('S335'))),
+      el('div', { class: 'group-card' }, chapters),
+      el('p', { class: 'muted small' }, text('S267', { n: mana }))),
     el('section', { class: 'group' },
       el('h2', { class: 'group-title' }, L65[3]),
       recent.length || ranks.length ? el('div', { class: 'group-card' }, [...recent, ...ranks]) : null)));
