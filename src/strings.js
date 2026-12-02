@@ -141,6 +141,8 @@ export const S = {
   S223: 'E {e} · D {d} · C {c} · B {b} · A {a} · S {s}',
   S224: 'Recordings from before version 0.8. You can play or delete them.',
   S337: 'Based on your estimate. Your first practice sets them.',
+  S338: '{n} companions',
+  S339: '{companionTalent} · Rank {rank}',
 
   // Add talent and Ask AI
   S106: 'What do you want to get good at?',
@@ -385,7 +387,7 @@ export const L = {
   L162: ['Focus', 'Now', 'Goal'],
 
   // World
-  L140: ['Feed', 'Vault'],
+  L140: ['Feed', 'Companions', 'Vault'],
   L66: ['Today', 'Yesterday'],
   L67: ['Pool', 'Next draw', 'Lucky', 'No jackpot', 'Jackpot', 'Prize', 'No prize'],
   L65: ['Talent', 'Rank', 'Personality', 'Recent'],

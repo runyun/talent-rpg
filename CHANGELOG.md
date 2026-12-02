@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.1-b (stage-12-fix)
+
+- World: Feed | Companions | Vault (no Vault before it unlocks; only the Vault when companions are off). Companions lists the companions who have joined, earliest first, with "{n} companions" on top and "{talent} · Rank {rank}" under each name; tap one for the profile. Companions who have not joined are not shown, and nothing is ranked.
+- Copy: L140 gets Companions; new S338 and S339. No data schema change.
+
 ## 0.9.1 (stage-12)
 
 - Talent page: the E-S ladder shows each rank's value before Find your start too, cut from the estimate on the spot (not saved), with "Based on your estimate. Your first practice sets them." under it; after Find your start the stored values are shown.

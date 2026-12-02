@@ -1,6 +1,4 @@
 // World tab (spec 5.4), Me tab (5.5) and Settings (5.10).
-// Stage 10A keeps World and Settings close to before with the new copy; Feed | Vault, History,
-// Logbooks, Showcase and the validation Check come in stage 10C.
 
 import { el, mount } from '../dom.js';
 import { text, raw } from '../text.js';
@@ -13,7 +11,7 @@ import {
   state, saveSettings, addMetric, resetAllData,
 } from '../store.js';
 import { levelProgress } from '../model/record.js';
-import { renderFeedSection, companionsOn } from './companions.js';
+import { renderFeedSection, renderCompanionsSection, companionsOn } from './companions.js';
 import {
   renderVaultSection, luckyLabel, luckyNumbersSheet, vaultVisible,
 } from './vault.js';
@@ -26,17 +24,21 @@ import { app } from './app.js';
 
 let worldView = 'feed';
 
-/** World (5.4): Feed | Vault when both are on; otherwise only the one that is. */
+/** World (5.4): Feed | Companions | Vault; no Vault before it unlocks; only Vault when companions are off. */
 export function renderWorld(root) {
   const feed = companionsOn();
   const vault = vaultVisible();
   if (!feed) worldView = 'vault';
-  if (!vault) worldView = 'feed';
+  if (!vault && worldView === 'vault') worldView = 'feed';
   const L140 = raw('L140');
-  const seg = feed && vault
-    ? segmented([{ value: 'feed', label: L140[0] }, { value: 'vault', label: L140[1] }], worldView, (v) => { worldView = v; app.refresh(); })
-    : null;
-  const body = worldView === 'vault' ? renderVaultSection() : renderFeedSection();
+  const options = feed
+    ? [{ value: 'feed', label: L140[0] }, { value: 'companions', label: L140[1] }, ...(vault ? [{ value: 'vault', label: L140[2] }] : [])]
+    : [];
+  const seg = options.length ? segmented(options, worldView, (v) => { worldView = v; app.refresh(); }) : null;
+  let body;
+  if (worldView === 'vault') body = renderVaultSection();
+  else if (worldView === 'companions') body = renderCompanionsSection();
+  else body = renderFeedSection();
   mount(root, el('div', { class: 'tab-page fade-in' },
     el('header', { class: 'page-head-tab' }, el('h1', { class: 'big-title' }, raw('L81')[2])),
     seg ? seg.node : null,

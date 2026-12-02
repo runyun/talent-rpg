@@ -65,6 +65,14 @@ export function joinNext(world, startDay, day) {
 
 export const isJoined = (s, day) => Boolean(s && s.joinedAt && s.joinedAt <= day);
 
+/** Joined companion states in the order they joined (earliest first; same day: join order). */
+export function joinedInOrder(world) {
+  const order = joinOrder(world.global.startDay);
+  return world.companions
+    .filter((s) => s.joinedAt)
+    .sort((a, b) => (a.joinedAt === b.joinedAt ? order.indexOf(a.id) - order.indexOf(b.id) : (a.joinedAt < b.joinedAt ? -1 : 1)));
+}
+
 /** Simulate one day in place. Returns the feed items of that day. */
 export function simulateDay(day, world) {
   const items = [];

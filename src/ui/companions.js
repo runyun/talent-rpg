@@ -10,7 +10,7 @@ import { COMPANIONS } from '../data/companions.js';
 import { state, savePlayer } from '../store.js';
 import { CONFIG } from '../config.js';
 import { STORIES } from '../data/stories.js';
-import { selectFeed, congratulators } from '../model/companionSim.js';
+import { selectFeed, congratulators, joinedInOrder } from '../model/companionSim.js';
 import { backButton, openSheet, closeSheet } from './widgets.js';
 import { app } from './app.js';
 
@@ -57,6 +57,24 @@ export function renderFeedSection() {
   }
   return el('div', { class: 'feed' },
     ...days);
+}
+
+// ---- Companions list (5.4 item 3): joined only, in join order; no gaps, no ranking ----
+
+export function renderCompanionsSection() {
+  if (!companionsOn() || !state.world) return null;
+  const list = joinedInOrder(state.world);
+  return el('div', { class: 'companions-list' },
+    el('p', { class: 'muted small num' }, text('S338', { n: list.length })),
+    list.length ? el('section', { class: 'group' },
+      el('div', { class: 'group-card' }, list.map((s) => {
+        const c = companionById(s.id);
+        return el('button', { type: 'button', class: 'row row-tap', onclick: () => app.companion(s.id) },
+          el('span', { class: 'row-main' },
+            el('span', { class: 'row-label' }, c.title),
+            el('span', { class: 'row-sub muted small' }, text('S339', { companionTalent: c.talent, rank: s.rank }))),
+          el('span', { class: 'chev muted', 'aria-hidden': 'true' }, '›'));
+      }))) : null);
 }
 
 // ---- Profile ----
