@@ -207,12 +207,12 @@ export function anchorChooser(draft = makeDraft(null)) {
       draft.weekend = on ? 'same' : draft.weekday;
       repaint();
     }, raw('L186')[2]);
-    node.replaceChildren(
+    node.replaceChildren(...[
       pageList(draft, 'weekday', repaint),
       el('label', { class: 'row row-plain' }, el('span', { class: 'row-label' }, raw('L186')[2]), sw),
       sameOn ? null : el('p', { class: 'small muted group-title' }, raw('L183')[1]),
       sameOn ? null : pageList(draft, 'weekend', repaint),
-    );
+    ].filter(Boolean)); // a null child would show as the text "null"
   }
   repaint();
   return { node, draft };
@@ -303,7 +303,7 @@ export function anchorSheet(talent, onSaved, { type: startType = 'weekday' } = {
     const cur = draft.get(type);
     const off = { kind: 'off' };
     const others = afterChoices(draft, type);
-    body.replaceChildren(
+    body.replaceChildren(...[
       el('p', { class: 'muted small' }, text(type === 'weekend' ? 'S403' : 'S402')),
       anchorRows(),
       newAnchorRow((name) => { const a = draft.addAnchor(name); draft.set(type, { kind: 'anchor', anchorId: a.id }); paint(); }),
@@ -321,7 +321,7 @@ export function anchorSheet(talent, onSaved, { type: startType = 'weekday' } = {
         on: isChosen(cur, off),
         onTap: () => { draft.set(type, isChosen(cur, off) ? null : off); paint(); },
       })),
-    );
+    ].filter(Boolean));
   }
 
   const seg = segmented([{ value: 'weekday', label: raw('L183')[0] }, { value: 'weekend', label: raw('L183')[1] }], type, (v) => {

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.10.1 (stage-12-v8-fix)
+
+- Add talent: the page after Ask AI and page 6 no longer show "nullnull" under the anchor list when weekends are the same as weekdays. The anchor sheet had the same problem when there was no other talent. No data schema change.
+
 ## 0.10.0 (stage-12-v8)
 
 Five parts of you. Data schema v8 with a migration from v7.
