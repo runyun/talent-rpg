@@ -6,6 +6,7 @@ import {
   DAY, addDays, dateKey, fromDateKey, startOfDay, sundayKey,
 } from '../time.js';
 import { DAY_KINDS, recordAt, recordDate } from './records.js';
+import { checkInsDue } from './mastery.js';
 import { dayPlan } from './anchors.js';
 import { needsFindStart, needsSetup, stepBack } from './practice.js';
 import { ringOf } from './dims.js';
@@ -52,6 +53,21 @@ export function todayPlan(state, now, pickedId = null) {
   const groups = dayPlan(state, now, { rank }).map((g) => ({
     ...g, items: g.talents.map((talent) => ({ talent, done: doneToday(state, talent.id, now) })),
   }));
+  // Mastered talents with a Check-in today go in Anytime today (spec 5.1 item 2, 6.24).
+  const checkIns = isRestToday(state, now) ? [] : checkInsDue(state, now);
+  if (checkIns.length) {
+    let anytime = groups.find((g) => g.anchorId === null);
+    if (!anytime) {
+      anytime = {
+        anchorId: null, anchor: null, talents: [], items: [],
+      };
+      groups.push(anytime);
+    }
+    for (const talent of checkIns) {
+      anytime.talents.push(talent);
+      anytime.items.push({ talent, done: false, checkIn: true });
+    }
+  }
   const todo = groups.flatMap((g) => g.items.filter((i) => !i.done).map((i) => i.talent));
   const today = dateKey(now);
   const doneIds = [];
@@ -59,12 +75,13 @@ export function todayPlan(state, now, pickedId = null) {
     if (DAY_KINDS.includes(r.kind) && recordDate(r) === today && !doneIds.includes(r.talentId)) doneIds.push(r.talentId);
   }
   const done = doneIds.map((id) => state.talents.find((t) => t.id === id)).filter(Boolean);
-  const picked = pickedId && state.talents.find((t) => t.id === pickedId && t.role === 'active');
+  const picked = pickedId && (state.talents.find((t) => t.id === pickedId && t.role === 'active')
+    || checkIns.find((t) => t.id === pickedId));
   const next = picked || todo[0] || null;
   let mode = 'plan';
   if (isRestToday(state, now)) mode = 'rest';
   else if (!state.talents.length) mode = 'empty';
-  else if (!state.talents.some((t) => t.role === 'active')) mode = 'allResting';
+  else if (!state.talents.some((t) => t.role === 'active') && !checkIns.length) mode = 'allResting';
   else if (!groups.length) mode = 'nothingToday';
   else if (!todo.length) mode = 'allDone';
   return {
@@ -110,15 +127,34 @@ export function lastRecordAt(state, talentId) {
   return last;
 }
 
+/** The last record, or the day a Mastered talent was brought back when that is later (6.16, 6.24). */
+function lastActiveAt(state, t) {
+  const last = lastRecordAt(state, t.id);
+  return last && t.broughtBackAt ? Math.max(last, t.broughtBackAt) : last;
+}
+
 /**
  * Does this talent ease one step now? Active, practiced before, 7 days or more since its last
  * record, and not eased yet for this time away (one step only).
  */
 export function needsEasing(state, t, now) {
   if (t.role !== 'active' || needsSetup(t) || needsFindStart(t)) return false;
-  const last = lastRecordAt(state, t.id);
+  const last = lastActiveAt(state, t);
   if (!last) return false;
   if (startOfDay(now) - startOfDay(new Date(last)) < CONFIG.returnAfterDays * DAY) return false;
+  return !(t.awayEasedAt && fromDateKey(t.awayEasedAt).getTime() > last);
+}
+
+/**
+ * The day before it eases (spec 6.16): 6 days since its last record and not eased yet for this
+ * time away. The card shows S486 and the target on its rows is inverted; a practice today ends it.
+ */
+export function easesTomorrow(state, t, now) {
+  if (t.role !== 'active' || needsSetup(t) || needsFindStart(t)) return false;
+  const last = lastActiveAt(state, t);
+  if (!last) return false;
+  const days = Math.round((startOfDay(now) - startOfDay(new Date(last))) / DAY);
+  if (days !== CONFIG.returnAfterDays - 1) return false;
   return !(t.awayEasedAt && fromDateKey(t.awayEasedAt).getTime() > last);
 }
 

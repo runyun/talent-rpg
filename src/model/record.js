@@ -33,8 +33,8 @@ export function rankLabel(talent) {
 const TICKET_KINDS = ['practice', 'challenge', 'findStart', 'checkIn'];
 
 /**
- * kind: 'practice' | 'quick' | 'findStart' | 'challenge'
- * result: 'passed' | 'notYet' (practice, challenge). value: the measured start (findStart).
+ * kind: 'practice' | 'quick' | 'findStart' | 'challenge' | 'checkIn'
+ * result: 'passed' | 'notYet' (practice, challenge, checkIn). value: the measured start (findStart).
  * feel: 'easy' | 'right' | 'hard' | null (kept only on a passed practice). note: What clicked.
  * Returns { error } or { record, talent, player, tickets, revealed, feedItems, companions, view }.
  */
@@ -86,6 +86,11 @@ export function finishRecord({
       }
     }
     if (t.challenge.failedAt) t.challenge.practicedSinceFail = true;
+  } else if (kind === 'checkIn') {
+    // A Mastered talent every 28 days (spec 6.24): at the goal; the target, streaks and rings
+    // stay as they are. lastCheckIn starts the next 28 days.
+    recordValue = t.goal;
+    t.lastCheckIn = today;
   } else if (kind === 'quick') {
     recordValue = t.target !== null && t.target !== undefined ? t.target : t.estimate;
     if (t.challenge.failedAt) t.challenge = { ...t.challenge, practicedSinceFail: true };
@@ -138,6 +143,11 @@ export function finishRecord({
         view.vaultUnlocked = true;
       }
       view.rankNew = rankLabel(t);
+      // Passing S asks Keep going or Master it, once for each talent (spec 5.7).
+      if (challengeRank === 'S' && !t.masterAsked) {
+        t.masterAsked = true;
+        view.askMaster = true;
+      }
       view.congrats.push({ kind: 'C2', vars: { talent: t.name, rank: rankLabel(t) } });
     } else {
       t.challenge = {
@@ -147,8 +157,8 @@ export function finishRecord({
     if (result === 'passed') t.challenge.lastAttemptDate = today;
   }
   view.talentAfter = t;
-  view.next = t.target;
-  view.preview = kind === 'quick' ? null : rankPreview(t);
+  view.next = kind === 'checkIn' ? null : t.target;
+  view.preview = kind === 'quick' || kind === 'checkIn' ? null : rankPreview(t);
   if (t.challenge && t.challenge.openRank && kind !== 'challenge') {
     view.preview = { key: t.challenge.openRank === STAR ? 'S211' : 'S180', vars: { rank: t.challenge.openRank } };
   }
@@ -161,7 +171,7 @@ export function finishRecord({
     at,
     date: today,
     value: recordValue,
-    result: ['practice', 'challenge'].includes(kind) ? result : null,
+    result: ['practice', 'challenge', 'checkIn'].includes(kind) ? result : null,
     feel: kind === 'practice' && result === 'passed' && ['easy', 'right', 'hard'].includes(feel) ? feel : null,
     note: String(note || '').trim(),
     checksMissed,
@@ -187,12 +197,12 @@ export function finishRecord({
   if (dim) {
     if (kind === 'quick') view.safeUntil = safeUntil(after, dim, now);
     const lvAfter = practiceLv(after, dim, now);
-    // The ring row of the finish screen: its Lv went up, or only its progress (spec 5.3.2).
+    // The part tile of the finish screen: only when the ring count grew this time (spec 5.3.2).
     const ringBefore = ringOf(state, dim, now);
     const ringAfter = ringOf(after, dim, now);
     view.dimension = {
-      dim, old: ringBefore.lv, new: ringAfter.lv, ring: ringAfter,
-      grew: ringAfter.lv > ringBefore.lv || (ringAfter.lv === ringBefore.lv && ringAfter.progress > ringBefore.progress),
+      dim, old: ringBefore.lv, new: ringAfter.lv, ring: ringAfter, ringBefore,
+      grew: ringAfter.count > ringBefore.count,
     };
     const first = { ...((p.dimFirstLv || {})[dim] || {}) };
     const reached = [];
@@ -213,7 +223,7 @@ export function finishRecord({
           date: today, time: hm(now), type: 'you', companionId: null, key: 'S365', vars: { dimension: dimLabel(dim), lv },
         });
       }
-      // 5 more companions join each time a ring first reaches a new Lv (spec 7.9.1).
+      // More companions join each time a ring first reaches a new Lv (spec 7.9.1).
       if (state.world) {
         const world = structuredClone(state.world);
         const start = world.global.startDay || dateKey(new Date(p.firstOpenedAt || at));

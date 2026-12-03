@@ -6,9 +6,9 @@
 import { CONFIG } from '../config.js';
 import { raw } from '../text.js';
 import {
-  addDays, dateKey, dayType, fromDateKey, startOfDay,
+  HOUR, addDays, dateKey, dayType, fromDateKey, startOfDay,
 } from '../time.js';
-import { DAY_KINDS, recordDate } from './records.js';
+import { DAY_KINDS, recordAt, recordDate } from './records.js';
 import { doesOn } from './anchors.js';
 
 export const DIMENSIONS = CONFIG.dimensions;
@@ -48,22 +48,52 @@ export function windowDays(state, now) {
   return out;
 }
 
-/** Talent-days of a practice part in some days (spec 6.1; Dormant and Mastered talents do not count). */
-export function talentDays(state, dim, days) {
+/**
+ * Ring counts of a practice part per day (spec 6.1): each practice, challenge or Find your start
+ * of an Active talent counts once, at most 2 a day for each talent, and a second one only 3 hours
+ * or more after the one counted before it. Quick and Check-in do not count. Returns Map day -> n.
+ */
+export function ringCountsByDay(state, dim, days) {
   const set = new Set(days);
   const talents = new Set(state.talents.filter((t) => t.dimension === dim && t.role === 'active').map((t) => t.id));
-  const seen = new Set();
+  const byKey = new Map(); // talent|day -> times
   for (const r of state.sessions) {
     if (!talents.has(r.talentId) || !DAY_KINDS.includes(r.kind)) continue;
     const day = recordDate(r);
-    if (set.has(day)) seen.add(`${r.talentId}|${day}`);
+    if (!set.has(day)) continue;
+    const k = `${r.talentId}|${day}`;
+    if (!byKey.has(k)) byKey.set(k, []);
+    byKey.get(k).push(recordAt(r));
   }
-  return seen.size;
+  const out = new Map(days.map((d) => [d, 0]));
+  const gap = CONFIG.ringCount.gapHours * HOUR;
+  for (const [k, times] of byKey) {
+    times.sort((a, b) => a - b);
+    let n = 0;
+    let last = -Infinity;
+    for (const at of times) {
+      if (n >= CONFIG.ringCount.perTalentDay) break;
+      if (n === 0 || at - last >= gap) {
+        n += 1;
+        last = at;
+      }
+    }
+    const day = k.slice(k.indexOf('|') + 1);
+    out.set(day, out.get(day) + n);
+  }
+  return out;
 }
 
-/** A practice part's Lv from the last 14 days (spec 6.21, without the grace of stage 13). */
+/** Ring counts of a practice part in some days (spec 6.1, 6.21). */
+export function ringCount(state, dim, days) {
+  let n = 0;
+  for (const v of ringCountsByDay(state, dim, days).values()) n += v;
+  return n;
+}
+
+/** A practice part's Lv from the last 14 days (spec 6.21, without the grace). */
 export function practiceLv(state, dim, now) {
-  return lvFromCount(talentDays(state, dim, windowDays(state, now)), CONFIG.dimLv.practiceFrom);
+  return lvFromCount(ringCount(state, dim, windowDays(state, now)), CONFIG.dimLv.practiceFrom);
 }
 
 /** Does a part have anything to do on a day? (a counted day of the grace, spec 6.21) */
@@ -124,24 +154,24 @@ export function sleepLv(state, now) {
 
 /** Lv of a practice part from its talent-days alone, without the grace (spec 6.21 table). */
 function rawLv(state, dim, day) {
-  const count = talentDays(state, dim, windowDays(state, day));
+  const count = ringCount(state, dim, windowDays(state, day));
   return { count, lv: lvFromCount(count, CONFIG.dimLv.practiceFrom) };
 }
 
 /**
- * How much of the next segment is lit (spec 6.21): (count - least count of this Lv + 1) /
- * (least count of the next Lv - least count of this Lv + 1). Nothing at 0; all at Lv 5.
+ * How much of the next segment is lit (spec 6.21): (count - least count of this Lv) /
+ * (least count of the next Lv - least count of this Lv). Nothing at Lv 0; all at Lv 5.
  */
 export function ringProgress(count, lv, from) {
   if (lv >= from.length) return 1;
-  if (!count) return 0;
-  const low = lv ? from[lv - 1] : 0;
+  if (!lv) return 0;
+  const low = from[lv - 1];
   const high = from[lv];
-  return Math.max(0, Math.min(1, (count - low + 1) / (high - low + 1)));
+  return Math.max(0, Math.min(1, (count - low) / (high - low)));
 }
 
 /**
- * The ring of a part today (spec 6.21): { lv, progress, last, safeUntil }.
+ * The ring of a part today (spec 6.21): { lv, progress, last, safeUntil, count }.
  * lv: the Lv shown. Until safeUntil it is not lower than the Lv on the day of the last practice
  * (it can go up); after that day it is the Lv of the table (it may drop several Lv at once).
  * last: today is the last grace day and tomorrow the ring would show a lower Lv (never at Lv 0).
@@ -152,7 +182,7 @@ export function ringOf(state, dim, now) {
     const count = onTimeNights(state, now);
     const lv = lvFromCount(count, CONFIG.dimLv.sleepFrom);
     return {
-      lv, progress: ringProgress(count, lv, CONFIG.dimLv.sleepFrom), last: false, safeUntil: null,
+      lv, progress: ringProgress(count, lv, CONFIG.dimLv.sleepFrom), last: false, safeUntil: null, count,
     };
   }
   const from = CONFIG.dimLv.practiceFrom;
@@ -168,7 +198,7 @@ export function ringOf(state, dim, now) {
     last = rawLv(state, dim, addDays(today, 1)).lv < lv;
   }
   return {
-    lv, progress, last, safeUntil: until,
+    lv, progress, last, safeUntil: until, count: raw.count,
   };
 }
 

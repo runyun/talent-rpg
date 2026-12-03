@@ -7,6 +7,7 @@ import { dayType } from '../time.js';
 import { fmtNumber, fmtValue } from '../format.js';
 import { state } from '../store.js';
 import { shownTarget } from '../model/practice.js';
+import { easesTomorrow } from '../model/today.js';
 import {
   STAR, challengeEntry, nextRank, openingValue, stepsToNextChallenge,
 } from '../model/challenge.js';
@@ -20,17 +21,25 @@ import { app } from './app.js';
 
 const ui = { type: null, dormantOpen: false, masteredOpen: false };
 
-/** Line 2 (5.2 item 3): anchor of the chosen day type · S215 (· Plateau). */
+const MARK = ''; // where today's target goes in S215, so it can be inverted
+
+/**
+ * Line 2 (5.2 item 3): anchor of the chosen day type · S215 (· Plateau). The day before the
+ * talent eases (spec 6.16), today's target in it is inverted.
+ */
 function secondLine(t, type) {
   if (t.needsSetup) return text('S157', { talent: t.name });
   const parts = [];
   const anchor = anchorText(t, type);
   if (anchor) parts.push(anchor);
   const value = fmtNumber(shownTarget(t), t.wholeNumbers);
-  if (value && t.goal !== null && t.goal !== undefined) parts.push(text('S215', { value, goal: fmtValue(t, t.goal) }));
+  if (value && t.goal !== null && t.goal !== undefined) parts.push(text('S215', { value: MARK, goal: fmtValue(t, t.goal) }));
   let line = parts.join(' · ');
   if (t.plateau && t.plateau.active) line += ` · ${text('S147', { step: null })}`; // "Plateau"
-  return line;
+  const [before, after] = line.split(MARK);
+  if (after === undefined) return line;
+  const warn = easesTomorrow(state, t, new Date());
+  return [before, warn ? el('span', { class: 'inv-value' }, value) : value, after];
 }
 
 /**
@@ -87,7 +96,8 @@ function dimGroup(dim, type, rerender) {
   const talents = inAnchorOrder(state.talents.filter((t) => t.dimension === dim && t.role === 'active'), type);
   return el('section', { class: 'group' },
     el('div', { class: 'group-title-row dim-head' },
-      el('h2', { class: 'group-title' }, dimIcon(dim), ' ', dimLabel(dim)),
+      // The part's name opens its page (5.18).
+      el('h2', { class: 'group-title' }, el('button', { type: 'button', class: 'dim-link', onclick: () => app.dimension(dim) }, dimIcon(dim), ' ', dimLabel(dim), ' ›')),
       use.open > 0 ? el('span', { class: 'muted small' }, text('S378', { n: use.open })) : null),
     talents.length ? el('div', { class: 'group-card' }, talents.map((t) => talentRow(t, type, rerender))) : null,
     use.open === 0 ? el('p', { class: 'muted small group-note' }, text('S379', { dimension: dimLabel(dim) })) : null);
@@ -131,5 +141,5 @@ export function renderTalentsTab(root) {
     seg.node,
     ...PRACTICE_DIMENSIONS.map((dim) => dimGroup(dim, ui.type, rerender)),
     foldGroup('dormantOpen', raw('L91'), dormant, (t) => app.talent(t.id)),
-    foldGroup('masteredOpen', raw('L181')[3], mastered, (t) => app.talent(t.id), { mark: '✓ ' })));
+    foldGroup('masteredOpen', raw('L181')[3], mastered, (t) => app.mastered(t.id), { mark: '✓ ' })));
 }

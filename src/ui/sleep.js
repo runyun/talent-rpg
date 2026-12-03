@@ -88,7 +88,7 @@ export async function saveBedtime(nightKey, bedtime) {
   await saveNight({
     night, player: out.player, companions: out.companions, feedItems: out.feedItems,
   });
-  for (const lv of out.reached) showNote(text('S364', { dimension: dimLabel('sleep'), lv }));
+  for (const lv of out.reached) showNote(text('S364', { dimension: dimLabel('sleep'), lv }), CONFIG.sleep.firstLvNoteMs);
 }
 
 /** ✓ On time: bedtime = the target (spec 6.20). */

@@ -14,6 +14,9 @@ export const CONFIG = Object.freeze({
     graceDays: 2, // 2 counted days after the last practice (spec 6.21)
   },
 
+  // Ring counts (spec 6.1): at most 2 a day for each talent, the second 3 hours or more later.
+  ringCount: { perTalentDay: 2, gapHours: 3 },
+
   // Talent slots per practice part (spec 6.13): 1 at first, +1 when a talent there first reaches C.
   talentSlots: { start: 1, max: 3 },
 
@@ -29,6 +32,7 @@ export const CONFIG = Object.freeze({
 
   awakenFindStartDays: 7, // dormant this long or longer: Find your start again (spec 6.18)
 
+  checkInDays: 28, // a Mastered talent's Check-in every 28 days (spec 6.24)
   returnAfterDays: 7, // a talent 7 days without practice eases one step, once (spec 6.16)
 
   restPerWeek: 1, // Rest today, Sunday to Saturday (spec 6.23)
@@ -51,7 +55,7 @@ export const CONFIG = Object.freeze({
     adjustWhenOff: 30,
     adjustStep: 15,
     chartWeeks: 8,
-    soonMinutes: 60, // "in 45 min" within 60 minutes of the bedtime (5.1 item 2.5)
+    soonMinutes: 60, firstLvNoteMs: 3000, // "in 45 min" within 60 minutes of the bedtime (5.1 item 2.5)
   },
 
   vault: {
@@ -99,5 +103,7 @@ export const CONFIG = Object.freeze({
 
   undoMs: 3000, // Saved · Undo note (spec 5.3.2)
   finishStayMs: 2000, // finish screen stays about 2 s
+  finishAnimMs: 1200, // the finish animation, before the 2 s stay with Auto-close on
+  animDelayMs: 1000, // animations that play when a screen opens start 1 s later (spec 3.3)
   noteMs: 2000, // short notes under Today (S321, S325)
 });

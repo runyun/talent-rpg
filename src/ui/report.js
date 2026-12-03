@@ -160,6 +160,22 @@ export function openReport(card, now, opts = {}) {
   ].filter(Boolean));
 }
 
+// ---- Check-in of a Mastered talent (6.24): Passed or Not yet at the goal ----
+
+export function openCheckIn(card, now) {
+  const talent = talentById(card.talent.id);
+  const report = (result) => async (e) => {
+    e.currentTarget.disabled = true;
+    closeSheet({ instant: true });
+    await completePractice({ kind: 'checkIn', talentId: talent.id, result });
+  };
+  openSheet([
+    sheetHead(`${talent.name} · ${fmtValue(talent, talent.goal)}`, talent),
+    el('button', { type: 'button', class: 'btn btn-primary btn-main', onclick: report('passed') }, raw('L111')),
+    el('button', { type: 'button', class: 'btn btn-outline', onclick: report('notYet') }, raw('L112')),
+  ]);
+}
+
 // ---- First practice (5.3.4, 6.17) ----
 
 export function openFindStart(card, now) {

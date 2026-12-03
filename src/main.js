@@ -4,7 +4,7 @@ import { openDb, requestPersistence, touchOpen, put } from './db.js';
 import { mount } from './dom.js';
 import { raw } from './text.js';
 import {
-  state, loadState, savePlayer, saveWorld, practicesSince, saveVaultCatchUp,
+  state, loadState, savePlayer, saveSettings, saveWorld, practicesSince, saveVaultCatchUp,
 } from './store.js';
 import {
   renderCompanion, renderGreeting, needsGreeting, companionsOn,
@@ -21,8 +21,10 @@ import { renderWelcome } from './ui/welcome.js';
 import { renderToday } from './ui/today.js';
 import { renderTalentsTab } from './ui/talents.js';
 import {
-  renderTalent, renderNeedsWork, renderTalentPage, renderTargetStep,
+  renderTalent, renderRecords, renderTalentPage, renderTargetStep,
 } from './ui/talent.js';
+import { renderMastered } from './ui/mastery.js';
+import { renderDimension } from './ui/dimension.js';
 import { renderChallengeIntro, renderChallengeRun, renderChallengeResult } from './ui/challenge.js';
 import { renderWorld, renderMe, renderSettings } from './ui/tabs.js';
 import { renderGuide, renderHowItWorks } from './ui/guide.js';
@@ -244,10 +246,12 @@ const PAGES = {
     r.opts = null; // open the checks sheet only once
   },
   targetStep: (r) => renderTargetStep(root, r.arg),
-  needsWork: (r) => renderNeedsWork(root, r.arg),
+  records: (r) => renderRecords(root, r.arg),
+  mastered: (r) => renderMastered(root, r.arg),
+  dimension: (r) => renderDimension(root, r.arg),
   talentPage: (r) => renderTalentPage(root, r.arg, r.arg2),
   companion: (r) => renderCompanion(root, r.arg),
-  vaultRules: (r) => renderVaultRules(root, r.arg),
+  vaultRules: () => renderVaultRules(root),
   appearance: () => renderAppearance(root),
   guide: () => renderGuide(root),
   howItWorks: () => renderHowItWorks(root),
@@ -278,10 +282,13 @@ app.back = () => {
 
 app.talent = (id, opts) => openPage({ name: 'talent', arg: id, opts });
 app.targetStep = (id) => openPage({ name: 'targetStep', arg: id });
-app.needsWork = (id) => openPage({ name: 'needsWork', arg: id });
+app.records = (id) => openPage({ name: 'records', arg: id });
+app.needsWork = app.records;
+app.mastered = (id) => openPage({ name: 'mastered', arg: id });
+app.dimension = (dim) => openPage({ name: 'dimension', arg: dim });
 app.talentPage = (id, which) => openPage({ name: 'talentPage', arg: id, arg2: which });
 app.companion = (id) => openPage({ name: 'companion', arg: id });
-app.vaultRules = (draw = null) => openPage({ name: 'vaultRules', arg: draw });
+app.vaultRules = () => openPage({ name: 'vaultRules' });
 app.appearance = () => openPage({ name: 'appearance' });
 app.guide = () => openPage({ name: 'guide' });
 app.howItWorks = () => openPage({ name: 'howItWorks' });
@@ -304,11 +311,12 @@ app.welcome = () => {
   }));
 };
 
-app.addTalent = ({ onboarding = false } = {}) => {
+app.addTalent = ({ onboarding = false, dimension = null } = {}) => {
   const from = currentTab;
   show({ name: 'addTalent' })();
   cleanupFlow = renderAddTalent(root, {
     onboarding,
+    dimension,
     onCancel: () => app.tab(from),
     onDone: async () => {
       if (onboarding) {
@@ -391,6 +399,11 @@ async function boot() {
   requestPersistence();
   await touchOpen(db);
   await loadState(db);
+  // Auto-close became off by default in 0.13.0 (spec 3.3, 5.10). It was on for everyone before,
+  // set by the update and not chosen, so it is turned off once.
+  if (state.settings && !state.settings.autoCloseOffDefault) {
+    await saveSettings({ ...state.settings, finishAutoClose: false, autoCloseOffDefault: true });
+  }
   applyTheme(state.player.equipped && state.player.equipped.theme);
 
   // Validation metric (spec 4.12): one record per open.

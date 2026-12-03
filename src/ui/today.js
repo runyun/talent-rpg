@@ -16,7 +16,7 @@ import {
 } from '../store.js';
 import {
   todayPlan, cardKind, needsEasing, easeAway, showsWelcomeBack, stillFixedItem, answerStillFixed,
-  withRest, doneToday,
+  withRest, doneToday, easesTomorrow,
 } from '../model/today.js';
 import { dirOf, shownTarget, stepToward } from '../model/practice.js';
 import { STAR, challengeEntry } from '../model/challenge.js';
@@ -30,8 +30,9 @@ import {
 import { bedtimeSpan, answerOnTime, answerOtherTime } from './sleep.js';
 import { CONFIG } from '../config.js';
 import {
-  openReport, openQuick, openMore, otherTalentSheet, openFindStart,
+  openReport, openQuick, openMore, otherTalentSheet, openFindStart, openCheckIn,
 } from './report.js';
+import { skipCheckIn } from '../model/mastery.js';
 import { app } from './app.js';
 
 // What Today remembers between renders: the talent picked as the big card, the done line,
@@ -198,10 +199,29 @@ function stillFixedPart(t, now) {
       el('button', { type: 'button', class: 'btn btn-outline btn-small', onclick: answer(false) }, L192[1])));
 }
 
+/** A Mastered talent's Check-in (5.1.1 item 10, 6.24): S375 on top, the goal big, S376 at the bottom. */
+function checkInCard(t) {
+  return el('div', { class: 'card card-big card-checkin' },
+    el('p', { class: 'card-top small' }, text('S375')),
+    el('div', { class: 'card-head' },
+      el('div', { class: 'card-name' },
+        el('span', { class: 'talent-name' }, t.name),
+        t.dimension ? dimIcon(t.dimension, { label: true }) : null)),
+    targetRow(t, t.goal),
+    t.focus ? el('p', { class: 'card-focus muted' }, t.focus) : null,
+    el('p', { class: 'muted small' }, text('S376')));
+}
+
 function bigCard(t, now) {
+  if (t.role === 'mastered') return checkInCard(t);
   const kind = cardKind(t);
   const parts = [];
-  if (!cur.preview && kind === 'task' && showsWelcomeBack(state, t)) parts.push(el('p', { class: 'card-top small' }, text('S340')));
+  // Top line, one at most (5.1.1 item 1): S486 (eases tomorrow, inverted) > S340 (Welcome back).
+  if (!cur.preview && kind === 'task' && easesTomorrow(state, t, now)) {
+    parts.push(el('p', { class: 'card-top small warn-box' }, text('S486', { value: fmtValue(t, t.target) })));
+  } else if (!cur.preview && kind === 'task' && showsWelcomeBack(state, t)) {
+    parts.push(el('p', { class: 'card-top small' }, text('S340')));
+  }
   parts.push(
     deco('titlebar', el('span', { class: 'tb-box' }), el('span', { class: 'tb-name' }, t.name)),
     deco('binding', [1, 2, 3, 4].map(() => el('span', { class: 'hole' }))),
@@ -212,6 +232,7 @@ function bigCard(t, now) {
       el('div', { class: 'card-name' },
         el('span', { class: 'talent-name' }, t.name),
         t.dimension ? dimIcon(t.dimension, { label: true }) : null)),
+    t.identity ? el('p', { class: 'card-identity muted small' }, text('S487', { identity: t.identity })) : null,
   );
   if (kind === 'setup') {
     parts.push(el('p', { class: 'setup-line' }, text('S157', { talent: t.name })));
@@ -238,6 +259,8 @@ function bigCard(t, now) {
 const btn = (label, onClick, cls = 'btn') => el('button', { type: 'button', class: cls, onclick: onClick }, label);
 
 function row(t, { done = false, onTap = null } = {}) {
+  // The day before it eases, today's target shows inverted on its row (spec 6.16).
+  const warn = !done && !cur.preview && easesTomorrow(state, t, new Date());
   return el('button', {
     type: 'button',
     class: `tl-row${done ? ' tl-done' : ''}`,
@@ -245,7 +268,9 @@ function row(t, { done = false, onTap = null } = {}) {
     onclick: onTap,
   },
   el('span', { class: 'tl-row-name clip' }, done ? '✓ ' : null, t.name),
-  t.dimension ? el('span', { class: 'muted' }, dimIcon(t.dimension, { label: true })) : null);
+  el('span', { class: 'tl-row-right' },
+    warn ? el('span', { class: 'inv-value num small' }, fmtValue(t, t.target)) : null,
+    t.dimension ? el('span', { class: 'muted' }, dimIcon(t.dimension, { label: true })) : null));
 }
 
 /** One stop on the line: 'past' (gray, filled), 'now' (text color, filled), 'later' (hollow). */
@@ -443,6 +468,8 @@ function filtered(plan, now) {
       }, '×')),
     el('p', { class: 'muted small' }, text('S410')),
     ...cards,
+    el('button', { type: 'button', class: 'row row-tap filter-history', onclick: () => app.dimension(dim) },
+      el('span', { class: 'row-label' }, text('S411', { dimension: dimLabel(dim) }))),
   ];
 }
 
@@ -485,6 +512,18 @@ function bottom(plan, now, sleepAsk) {
       el('div', { class: 'btn-pair' }, more(null)));
   }
   const card = { talent: t };
+  if (t.role === 'mastered') {
+    // Check-in (5.1 item 3): I practiced; Skip this time and More.
+    return el('div', { class: 'today-bottom' },
+      btn(raw('L100'), () => openCheckIn(card, now), 'btn btn-primary btn-main'),
+      el('div', { class: 'btn-pair' },
+        btn(raw('L182'), async () => {
+          await saveTalent(skipCheckIn(talentById(t.id), now));
+          ui.pickedId = null;
+          app.refresh({ force: true });
+        }, 'btn btn-outline'),
+        more(card)));
+  }
   const kind = cardKind(t);
   let primary;
   if (kind === 'setup') primary = btn(raw('L105'), () => app.setup(t.id), 'btn btn-primary btn-main');
@@ -554,7 +593,7 @@ function easeIfAway(plan, now) {
 export function renderToday(root, { refresh = false } = {}) {
   cur = { st: state, preview: false };
   const now = new Date();
-  if (ui.pickedId && !state.talents.some((t) => t.id === ui.pickedId && t.role === 'active')) ui.pickedId = null;
+  if (ui.pickedId && !state.talents.some((t) => t.id === ui.pickedId && ['active', 'mastered'].includes(t.role))) ui.pickedId = null;
   if (ui.filter && !PRACTICE_DIMENSIONS.includes(ui.filter)) ui.filter = null;
   let plan = todayPlan(state, now, ui.pickedId);
   if (easeIfAway(plan, now)) plan = todayPlan(state, now, ui.pickedId);
@@ -575,7 +614,11 @@ export function renderToday(root, { refresh = false } = {}) {
   mount(root, section);
   // The next talent comes into view (spec 3.3).
   const big = section.querySelector('.card-big');
-  if (big && big.scrollIntoView) big.scrollIntoView({ block: 'nearest', behavior: refresh ? 'auto' : 'smooth' });
+  if (big && big.scrollIntoView) {
+    // A new Today scrolls smoothly 1 s after it appears (spec 3.3); a refresh keeps its place.
+    if (refresh) big.scrollIntoView({ block: 'nearest', behavior: 'auto' });
+    else setTimeout(() => { if (big.isConnected) big.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, CONFIG.animDelayMs);
+  }
 }
 
 export function forgetTodaySignature() {

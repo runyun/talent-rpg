@@ -4,7 +4,7 @@
 // as far as its progress; on the last grace day the middle is filled (inverted).
 
 import { el, svg } from '../dom.js';
-import { fill, title } from '../text.js';
+import { text } from '../text.js';
 import { dimLabel } from '../model/dims.js';
 
 const PATHS = {
@@ -39,9 +39,9 @@ function arc(index, share, cls) {
     + 'transform="rotate(-88 26 26)"/>';
 }
 
-/** VoiceOver name of a ring: "Mental · Lv 4 of 5" (the TI21 progress words). */
+/** VoiceOver name of a ring (S491): "Mental, Lv 4 of 5". */
 export function ringLabel(dim, lv) {
-  return fill(title('TI21').progress, { dimension: dimLabel(dim), x: lv, y: SEGMENTS });
+  return text('S491', { dimension: dimLabel(dim), lv });
 }
 
 /**

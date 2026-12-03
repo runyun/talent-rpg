@@ -137,7 +137,7 @@ export async function renderSettings(root) {
     group(raw('L170')[0], [
       el('label', { class: 'row' },
         el('span', { class: 'row-label' }, raw('L170')[1]),
-        toggle(!(state.settings && state.settings.finishAutoClose === false), async (v) => {
+        toggle(Boolean(state.settings && state.settings.finishAutoClose === true), async (v) => {
           await saveSettings({ ...state.settings, finishAutoClose: v });
           app.refresh();
         }, raw('L170')[1])),

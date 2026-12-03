@@ -400,7 +400,7 @@ export function defaultPlayer(now) {
 
 export function defaultSettings() {
   return {
-    id: SETTINGS_ID, companionsOn: true, vaultOn: true, luckyNumbers: null, finishAutoClose: true,
+    id: SETTINGS_ID, companionsOn: true, vaultOn: true, luckyNumbers: null, finishAutoClose: false, autoCloseOffDefault: true,
   };
 }
 

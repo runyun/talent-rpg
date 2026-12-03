@@ -6,7 +6,7 @@ import { text, raw } from '../text.js';
 import { fromDateKey, monthDay } from '../time.js';
 import { state, saveSettings } from '../store.js';
 import {
-  currentPool, drawDate, drawNumbers, sortTickets,
+  currentPool, drawDate,
 } from '../model/vault.js';
 import {
   backButton, openSheet, closeSheet,
@@ -44,11 +44,9 @@ export function renderVaultSection() {
   const draws = visibleDraws();
   const last = draws[0];
   const drawRow = (d) => {
-    const [a, b, c] = d.numbers;
+    // The draw's 3 numbers and its pool (S71).
     return el('div', { class: 'row' },
-      el('span', { class: 'row-label num small' }, text('S71', {
-        draw: d.draw, date: fmtDate(d.date), a, b, c, count: d.ticketCount, pool: d.poolBefore,
-      })),
+      el('span', { class: 'row-label num small' }, `${d.numbers.join(' · ')} · `, text('S71', { pool: d.poolBefore })),
       el('span', { class: 'row-value muted small' }, resultLabel(d) || ''));
   };
   return el('div', { class: 'vault' },
@@ -71,46 +69,14 @@ export function renderVaultSection() {
         el('span', { class: 'row-label' }, raw('L37')), el('span', { class: 'chev muted' }, '›')))));
 }
 
-// ---- Rules & verification (spec 5.11) ----
+// ---- Rules (spec 5.11): a short list, one rule per row ----
 
-export function renderVaultRules(root, selected = null) {
-  const draws = visibleDraws().slice(0, 10);
-  const current = draws.find((d) => d.draw === selected) || draws[0] || null;
-
-  const parts = [
+export function renderVaultRules(root) {
+  mount(root, el('section', { class: 'page fade-in' },
     el('div', { class: 'page-top' }, backButton(() => app.back())),
     el('h1', { class: 'page-title' }, raw('L37')),
-    ...['S66', 'S67', 'S68', 'S69', 'S70'].map((k) => el('p', {}, text(k))),
-  ];
-
-  if (current) {
-    parts.push(el('div', { class: 'seg' }, draws.map((d) => el('button', {
-      type: 'button',
-      class: `seg-btn num${d.draw === current.draw ? ' on' : ''}`,
-      onclick: () => app.vaultRules(d.draw),
-    }, `#${d.draw}`))));
-    const [a, b, c] = current.numbers;
-    parts.push(el('p', { class: 'num' }, text('S71', {
-      draw: current.draw, date: fmtDate(current.date), a, b, c, count: current.ticketCount, pool: current.poolBefore,
-    })));
-    const tickets = sortTickets(state.tickets.filter((t) => t.draw === current.draw));
-    parts.push(el('div', { class: 'ticket-table num small' }, tickets.map((t) => el('div', { class: 'ticket-row' },
-      el('span', {}, `#${t.owner}`),
-      el('span', {}, t.numbers.join(' · ')),
-      el('span', { class: 'muted' }, String(t.createdAt))))));
-
-    const verdict = el('p', { class: 'small' });
-    parts.push(el('button', {
-      type: 'button',
-      class: 'btn',
-      onclick: async () => {
-        const again = await drawNumbers(current.draw, tickets, current.date);
-        verdict.textContent = raw(JSON.stringify(again) === JSON.stringify(current.numbers) ? 'L35' : 'L36');
-      },
-    }, raw('L34')), verdict);
-  }
-
-  mount(root, el('section', { class: 'page fade-in' }, ...parts));
+    el('section', { class: 'group' }, el('div', { class: 'group-card' },
+      ['S66', 'S67', 'S68', 'S488'].map((k) => el('div', { class: 'row' }, el('span', { class: 'row-label' }, text(k))))))));
 }
 
 // ---- Lucky numbers (spec 5.10 item 3) ----

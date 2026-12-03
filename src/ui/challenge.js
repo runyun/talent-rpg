@@ -5,13 +5,15 @@ import { text, raw, plain } from '../text.js';
 import { CONFIG } from '../config.js';
 import { fmtValue } from '../format.js';
 import {
-  state, talentById, newId, commitRecord, updateOpenMetric,
+  state, talentById, newId, commitRecord, updateOpenMetric, saveTalent, addMetric,
 } from '../store.js';
 import { finishRecord } from '../model/record.js';
 import { STAR, challengeEntry } from '../model/challenge.js';
 import { dimLabel } from '../model/dims.js';
 import { congratsBlock } from './companions.js';
 import { backButton } from './widgets.js';
+import { textSheet } from './sheets.js';
+import { openMasterSheet } from './mastery.js';
 import { showVault } from './tabs.js';
 import { app } from './app.js';
 
@@ -98,71 +100,101 @@ async function record(talentId, kind, result) {
   app.challengeResult({ view: out.view, talent: out.talent, recordId: out.record.id });
 }
 
-/** A part's ring reached a new Lv for the first time (S364). */
-function dimLines(view) {
-  return (view.firstLv || []).map((lv) => el('p', { class: 'result-line' }, text('S364', { dimension: dimLabel(view.dimension.dim), lv })));
-}
+/** A small line of the rank-up screen. */
+const line = (node) => el('p', { class: 'result-line' }, node);
 
-function resultRow(label, value) {
-  return el('div', { class: 'result-row' }, el('span', { class: 'result-label muted small' }, label || ''), el('span', { class: 'result-value' }, value));
-}
-
-/** Challenge result (5.7). */
-export function renderChallengeResult(root, { view, talent, recordId }) {
-  const L174 = raw('L174');
-  const t = talent;
-  const parts = [];
-  const congrats = () => (view.congrats || []).map((c) => congratsBlock(c.kind, recordId, c.vars)).filter(Boolean);
-  const common = () => [
+/** Vault results and the jackpot share of this challenge (a challenge is a practice day). */
+function vaultNodes(view) {
+  return [
     ...(view.vaultLines || []).map((l) => (l.label
-      ? resultRow(text(l.label.key, l.label.vars), text(l.key, l.vars || {}))
-      : el('p', { class: 'result-line' }, text(l.key, l.vars || {})))),
+      ? el('div', { class: 'card-split result-line' }, el('span', { class: 'muted' }, text(l.label.key, l.label.vars)), el('strong', {}, text(l.key, l.vars || {})))
+      : line(text(l.key, l.vars || {})))),
     view.jackpotLine ? el('p', { class: 'muted small' }, text(view.jackpotLine.key, view.jackpotLine.vars)) : null,
   ];
+}
+
+/** The oldest Needs work line (S367), or null. */
+function oldestNeedsWork(t) {
+  const list = (t.needsWork || []).slice().sort((a, b) => a.createdAt - b.createdAt);
+  return list.length ? list[0].text : null;
+}
+
+/** New focus: one line to change the focus; saving closes the screen (5.7). */
+function newFocus(t) {
+  textSheet({
+    title: raw('L128')[0],
+    value: t.focus || '',
+    maxlength: 80,
+    onSave: async (v) => {
+      await saveTalent({ ...talentById(t.id), focus: v });
+      addMetric({ type: 'focusEdit', at: Date.now(), talentId: t.id });
+      app.home();
+    },
+  });
+}
+
+/**
+ * Challenge result (5.7). Passed = the rank-up screen (inverted): S202, the new letter big, Rank,
+ * S368, S203, S204, then a new focus (Keep focus / New focus), or after S: Keep going ★ / Master it.
+ * A star: S28 with Done and Share card. Not yet: S205-S209 and Done.
+ */
+export function renderChallengeResult(root, { view, talent, recordId }) {
+  const t = talent;
+  const parts = [];
+  const congrats = (view.congrats || []).map((c) => congratsBlock(c.kind, recordId, c.vars)).filter(Boolean);
   const done = el('button', { type: 'button', class: 'btn btn-primary btn-main', onclick: () => app.home() }, raw('L02'));
+  const share = el('button', { type: 'button', class: 'btn btn-text-wide', onclick: () => shareRankCard(t, view) }, raw('L124'));
   let inverse = false;
   if (view.passed) {
     inverse = true;
-    parts.push(el('p', { class: 'muted small' }, t.name),
-      el('p', { class: 'finish-big' }, view.star ? text('S28', { count: view.star }) : text('L48', { rank: t.rank })),
-      ladderFill(t.rank, view.gained || []),
-      el('p', { class: 'num' }, text('S202', { value: fmtValue(t, view.challengeValue) })),
-      (view.gained || []).length > 1 ? el('p', { class: 'num' }, text('S203', { ranks: view.gained.join(', ') })) : null,
-      el('div', { class: 'result-rows' },
-        view.manaGained > 0 ? resultRow(L174[1], text('S176', { m: view.manaGained, n: view.manaTotal })) : null,
-        view.slots ? el('p', { class: 'result-line' }, text('S204', { ...view.slots, dimension: dimLabel(view.slots.dimension) })) : null,
-        ...dimLines(view),
-        view.vaultUnlocked ? el('button', { type: 'button', class: 'line-tap', onclick: () => { showVault(); app.tab('world'); } }, text('S183')) : null,
-        ...common()),
-      ...congrats(),
-      view.preview ? el('p', { class: 'muted small' }, text(view.preview.key, view.preview.vars)) : null,
-      el('div', { class: 'stack full-bottom' },
-        view.star ? null : el('button', { type: 'button', class: 'btn', onclick: () => shareRankCard(t, view) }, raw('L124')),
-        done));
+    parts.push(el('p', { class: 'muted small' }, text('S202', { talent: t.name, value: fmtValue(t, view.challengeValue) })));
+    if (view.star) {
+      parts.push(el('p', { class: 'rankup-star' }, text('S28', { count: view.star })));
+    } else {
+      parts.push(el('p', { class: 'rankup-letter' }, t.rank), el('p', { class: 'rank-word' }, text('L48', { rank: t.rank })));
+    }
+    if (view.rankMana) parts.push(el('p', { class: 'muted small' }, text('S368', { m: view.rankMana })));
+    if ((view.gained || []).length > 1) parts.push(line(text('S203', { ranks: view.gained.join(', ') })));
+    if (view.slots) parts.push(line(text('S204', { ...view.slots, dimension: dimLabel(view.slots.dimension) })));
+    for (const lv of view.firstLv || []) parts.push(line(text('S364', { dimension: dimLabel(view.dimension.dim), lv })));
+    if (view.vaultUnlocked) {
+      parts.push(el('button', { type: 'button', class: 'line-tap result-line', onclick: () => { showVault(); app.tab('world'); } }, text('S183')));
+    }
+    parts.push(...vaultNodes(view));
+    if (view.star) {
+      parts.push(...congrats, el('div', { class: 'stack full-bottom' }, done, share));
+    } else if (view.askMaster) {
+      // Passing S: Keep going for stars, or master it (asked once, masterAsked).
+      parts.push(el('hr', { class: 'rule' }), el('p', {}, text('S377')), ...congrats,
+        el('div', { class: 'stack full-bottom' },
+          el('button', { type: 'button', class: 'btn btn-primary btn-main', onclick: () => app.home() }, raw('L181')[1]),
+          el('button', { type: 'button', class: 'btn btn-outline', onclick: () => openMasterSheet(talentById(t.id)) }, raw('L181')[0]),
+          share));
+    } else {
+      const nw = oldestNeedsWork(t);
+      parts.push(el('hr', { class: 'rule' }),
+        el('p', { class: 'muted small' }, text('S366')),
+        el('p', { class: 'focus-quote' }, t.focus ? `“${t.focus}”` : '—'),
+        nw ? el('p', { class: 'muted small' }, text('S367', { text: nw })) : null,
+        ...congrats,
+        el('div', { class: 'stack full-bottom' },
+          el('button', { type: 'button', class: 'btn btn-primary btn-main', onclick: () => app.home() }, raw('L180')[0]),
+          el('button', { type: 'button', class: 'btn btn-outline', onclick: () => newFocus(t) }, raw('L180')[1]),
+          share));
+    }
   } else {
     parts.push(el('p', { class: 'finish-big' }, text('S205')),
       el('p', {}, text('S206')),
-      el('div', { class: 'result-rows' },
-        el('p', { class: 'result-line' }, text('S207')),
-        ...common()),
+      el('p', { class: 'muted small' }, text('S207')),
+      ...vaultNodes(view),
       el('p', { class: 'muted small' }, text('S208')),
-      el('p', { class: 'muted small' }, text('S209')));
+      el('p', { class: 'muted small' }, text('S209')),
+      el('div', { class: 'full-bottom' }, done));
   }
-  if (!view.passed) parts.push(el('div', { class: 'full-bottom' }, done));
-  mount(root, el('section', { class: `full finish-body fade-in${inverse ? ' inverse' : ''}` }, parts));
-}
-
-/** E -> S ladder that fills the newly reached ranks one by one (3.3: 150 ms each). */
-function ladderFill(rank, gained) {
-  const at = CONFIG.ranks.indexOf(rank);
-  return el('span', { class: 'ladder ladder-big', role: 'img', 'aria-label': CONFIG.ranks.slice(0, at + 1).join(' ') },
-    CONFIG.ranks.map((r, i) => {
-      const fresh = gained.includes(r);
-      const step = el('span', { class: `ladder-step${i <= at ? ' on' : ''}${i === at ? ' now' : ''}${fresh ? ' fill-in' : ''}` },
-        el('span', { class: 'ladder-dot' }), el('span', { class: 'ladder-letter small' }, r));
-      if (fresh) step.style.animationDelay = `${gained.indexOf(r) * 150}ms`;
-      return step;
-    }));
+  const screen = el('section', { class: `full finish-body rank-up anim-wait fade-in${inverse ? ' inverse' : ''}` }, parts.filter(Boolean));
+  mount(root, screen);
+  // The big letter appears 1 s after the screen (spec 3.3).
+  setTimeout(() => screen.classList.remove('anim-wait'), CONFIG.animDelayMs);
 }
 
 // ---- Rank-up card (7.3): 1080x1350, inverted colors, thin frame ----

@@ -259,8 +259,10 @@ export function numberInput(value = '', attrs = {}) {
 
 const BACK_ICON = '<path d="M15 5l-7 7 7 7"/>';
 
-export function backButton(onClick) {
-  return el('button', { type: 'button', class: 'icon-btn', 'aria-label': raw('L72'), onclick: onClick }, svg(BACK_ICON));
+export function backButton(onClick, label = null) {
+  if (!label) return el('button', { type: 'button', class: 'icon-btn', 'aria-label': raw('L72'), onclick: onClick }, svg(BACK_ICON));
+  // "‹ Talents": the arrow and the name of the page it goes back to (5.8, 5.8.1).
+  return el('button', { type: 'button', class: 'back-btn', onclick: onClick }, svg(BACK_ICON), el('span', { class: 'back-label clip' }, label));
 }
 
 /** "Delete" that turns into "Tap again to delete" (L16 / L17). */

@@ -1,23 +1,25 @@
 // Saving a practice and the finish screen (spec 5.3.2, 6.5, 6.17).
 // The practice is saved first; the finish screen only shows what happened.
-// About 2 s later (or on a tap) Today comes back with "Saved · Undo" for 3 s.
+// It stays until Done (or, with Auto-close on, about 2 s after its animation); then Today comes
+// back with "Saved · Undo" for 3 s.
 
 import { el, mount, svg } from '../dom.js';
 import { text, raw } from '../text.js';
 import { CONFIG } from '../config.js';
 import { fmtNumber, fmtValue } from '../format.js';
-import { DAY, dayLabel, dayType } from '../time.js';
+import { DAY, dayLabel } from '../time.js';
 import {
   state, talentById, newId, commitRecord, undoRecord, updateOpenMetric,
 } from '../store.js';
 import { finishRecord } from '../model/record.js';
-import { dimLabel } from '../model/dims.js';
-import { settingFor, settingName } from '../model/anchors.js';
+import { dimLabel, ringOf } from '../model/dims.js';
+import { stepToward } from '../model/practice.js';
 import { congratsBlock, companionsOn } from './companions.js';
 import { effectSvg } from './effects.js';
 import { dimIcon, dimRing } from './icons.js';
 import { showNote, hideNote } from './widgets.js';
 import { clearExtra } from './today.js';
+import { showVault } from './tabs.js';
 import { app } from './app.js';
 
 const CHECK_ICON = '<path class="check-path" d="M5 12.5l4.5 4.5L19 7.5"/>';
@@ -44,9 +46,15 @@ export async function completePractice({
 }
 
 let leaveTimer = null;
+let goTimer = null;
 
+/**
+ * Back to Today; "Saved · Undo" rises 1 s later (spec 3.3) and stays 3 s. Undo is possible only
+ * while the note is shown.
+ */
 function leave(snapshot) {
   clearTimeout(leaveTimer);
+  clearTimeout(goTimer);
   leaveTimer = null;
   app.home();
   const undo = el('button', {
@@ -58,28 +66,15 @@ function leave(snapshot) {
       app.refresh({ force: true });
     },
   }, raw('L116'));
-  showNote(el('span', { class: 'note-row' }, el('span', {}, raw('L115')), el('span', { class: 'muted' }, ' · '), undo), CONFIG.undoMs);
+  setTimeout(() => {
+    showNote(el('span', { class: 'note-row' }, el('span', {}, raw('L115')), el('span', { class: 'muted' }, ' · '), undo), CONFIG.undoMs);
+  }, CONFIG.animDelayMs);
 }
 
-function row(label, value, extra = null) {
-  return el('div', { class: 'result-row' },
-    el('span', { class: 'result-label muted small' }, label || ''),
-    el('span', { class: 'result-value' }, value, extra));
-}
-
-/** "Guitar · After dinner" and the part icon (the anchor of today's day type). */
-function whoLine(t, now, withAnchor = true) {
-  const afterLabel = (name) => text('L188', { talent: name }, 1);
-  const anchor = withAnchor ? settingName(state, settingFor(t, dayType(now)), afterLabel) : null;
-  return el('p', { class: 'muted small finish-who' }, [t.name, anchor].filter(Boolean).join(' · '), ' ',
-    t.dimension ? dimIcon(t.dimension, { label: true }) : null);
-}
-
-/** "96 → 100 BPM": the old value small, the new one big; one big value when it stayed. */
-function targetChange(t, old, now, changed) {
-  return el('p', { class: 'finish-target num' },
-    changed ? el('span', { class: 'finish-old muted' }, `${fmtNumber(old, t.wholeNumbers)} → `) : null,
-    el('span', { class: 'finish-new' }, fmtValue(t, now)));
+/** The part icon and the talent name (5.3.2; no anchor). */
+function whoLine(t) {
+  return el('p', { class: 'muted small finish-who' },
+    t.dimension ? dimIcon(t.dimension, { label: true }) : null, ' ', t.name);
 }
 
 /** S355 with the user's own numbers (5.3.2): Not yets of the last 5 that became a pass within a week. */
@@ -95,7 +90,7 @@ function notYetBecamePass(talentId, recordId) {
 
 /**
  * Then·Now (5.3.2): today's target of each practice from the start to now, an open dot with the
- * start on the left and a filled dot with the value now on the right.
+ * start number on the left and a filled dot on the right (its number is the hero above).
  */
 function thenNow(t) {
   if (t.start === null || t.start === undefined) return null;
@@ -104,9 +99,9 @@ function thenNow(t) {
     if (r.talentId === t.id && r.kind === 'practice' && typeof r.value === 'number') values.push(r.value);
   }
   values.push(t.target);
-  const w = 220;
-  const h = 40;
-  const pad = 5;
+  const w = 300;
+  const h = 56;
+  const pad = 6;
   const lo = Math.min(...values);
   const hi = Math.max(...values);
   const span = hi - lo || 1;
@@ -118,143 +113,283 @@ function thenNow(t) {
   const x = (i) => pad + ((w - 2 * pad) * i) / Math.max(1, values.length - 1);
   const pts = values.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
   const lastI = values.length - 1;
-  const art = svg(`<polyline points="${pts}" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>`
+  const art = svg(`<polyline class="then-now-path" pathLength="1" points="${pts}" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>`
     + `<circle cx="${x(0).toFixed(1)}" cy="${y(values[0]).toFixed(1)}" r="4" class="dot-open" stroke="currentColor" stroke-width="1.5"/>`
-    + `<circle cx="${x(lastI).toFixed(1)}" cy="${y(values[lastI]).toFixed(1)}" r="4" fill="currentColor"/>`, `0 0 ${w} ${h}`);
+    + `<circle class="then-now-end" cx="${x(lastI).toFixed(1)}" cy="${y(values[lastI]).toFixed(1)}" r="4" fill="currentColor"/>`, `0 0 ${w} ${h}`);
   art.classList.add('then-now-art');
   art.setAttribute('aria-hidden', 'true');
+  art.setAttribute('preserveAspectRatio', 'none');
   return el('div', { class: 'then-now', role: 'img', 'aria-label': `${fmtValue(t, t.start)} → ${fmtValue(t, t.target)}` },
     el('span', { class: 'muted small num' }, fmtNumber(t.start, t.wholeNumbers)),
-    art,
-    el('span', { class: 'small num' }, fmtValue(t, t.target)));
+    art);
 }
 
-/** The part's row: its name, ↑ when the Lv went up, and the small ring; S364 for a first Lv. */
-function dimensionRows(view) {
+const MANA_ICON = '<path d="M12 3l7 9-7 9-7-9z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>';
+
+/** A small tile: a picture, a bold value and a muted label (5.3.2). */
+function tile(pic, value, label, { cls = '' } = {}) {
+  return el('div', { class: `finish-tile seq ${cls}` },
+    el('span', { class: 'tile-pic' }, pic),
+    el('span', { class: 'tile-value num' }, value),
+    el('span', { class: 'tile-label muted small' }, label));
+}
+
+/**
+ * At most 3 tiles, in a fixed order (5.3.2): the part (its ring count grew), New best, Mana.
+ * The part tile first shows the ring as it was; the new segment lights when the animation starts.
+ */
+function tiles(view, t, { part = true, best = true, mana = true } = {}) {
   const out = [];
   const d = view.dimension;
-  if (!d) return out;
-  if (d.grew) {
-    out.push(row(dimLabel(d.dim), d.new > d.old ? el('span', { class: 'ring-up' }, '↑ ') : null, dimRing(d.dim, d.ring, { size: 26 })));
+  if (part && d && d.grew) {
+    const up = d.new > d.old;
+    const ringBox = el('span', { class: 'tile-ring' }, dimRing(d.dim, d.ringBefore || d.ring, { size: 28 }));
+    const node = tile(ringBox, up ? `↑ Lv ${d.new}` : `Lv ${d.new}`, dimLabel(d.dim));
+    node.go = () => ringBox.replaceChildren(dimRing(d.dim, d.ring, { size: 28 }));
+    out.push(node);
   }
-  for (const lv of view.firstLv || []) out.push(el('p', { class: 'result-line' }, text('S364', { dimension: dimLabel(d.dim), lv })));
-  if (view.slots) out.push(el('p', { class: 'result-line' }, text('S204', { dimension: dimLabel(view.slots.dimension), old: view.slots.old, new: view.slots.new })));
-  return out;
+  if (best && view.newBest !== undefined) {
+    out.push(tile('↑', fmtNumber(view.newBest, t.wholeNumbers), raw('L174')[0]));
+  }
+  if (mana && view.manaGained > 0) {
+    const pic = svg(MANA_ICON, '0 0 24 24');
+    pic.classList.add('mana-icon');
+    out.push(tile(pic, `+${view.manaGained}`, raw('L174')[1]));
+  }
+  return out.length ? el('div', { class: 'finish-tiles' }, out) : null;
 }
 
-function vaultRows(view) {
+/** Your ticket of a draw with the most matches, and how many matched. */
+function bestTicket(draw, numbers) {
+  let best = null;
+  let x = -1;
+  for (const tk of state.tickets) {
+    if (tk.draw !== draw || tk.owner !== 0) continue;
+    const m = tk.numbers.filter((n) => numbers.includes(n)).length;
+    if (m > x) {
+      x = m;
+      best = tk;
+    }
+  }
+  return best ? { ticket: best, x } : null;
+}
+
+/** The vault result lines of this practice (5.3.2 card 2): S481 · S42 and the balls, S41, S44; S45. */
+function vaultLines(view) {
   const out = [];
   for (const line of view.vaultLines || []) {
     if (line.label) {
-      out.push(row(text(line.label.key, line.label.vars), text(line.key, line.vars)));
-      if (line.numbers) out.push(el('p', { class: 'muted small num' }, line.numbers.join(' · ')));
+      out.push(el('div', { class: 'card-line card-split' },
+        el('span', { class: 'muted' }, text(line.label.key, line.label.vars)),
+        el('strong', { class: 'num' }, text(line.key, line.vars))));
+      const best = line.numbers ? bestTicket(line.label.vars.draw, line.numbers) : null;
+      if (line.numbers) {
+        const mine = best ? best.ticket.numbers : [];
+        const [a, b, c] = mine;
+        out.push(el('div', { class: 'card-line ball-line' },
+          el('span', { class: 'balls num', 'aria-hidden': 'true' }, line.numbers.map((n) => el('span', { class: `ball${mine.includes(n) ? ' on' : ''}` }, String(n)))),
+          best ? el('span', { class: 'muted small num' }, text('S359', {
+            x: best.x, a, b, c,
+          })) : null));
+      }
     } else {
-      out.push(el('p', { class: 'result-line' }, text(line.key, line.vars)));
+      out.push(el('p', { class: 'card-line' }, text(line.key, line.vars)));
     }
   }
+  if (view.jackpotLine) out.push(el('p', { class: 'card-line muted small' }, text(view.jackpotLine.key, view.jackpotLine.vars)));
   return out;
+}
+
+/** S204 (slots), S135 (new companions), S183 (vault unlocked, tappable): one line each. */
+function eventLines(view) {
+  const out = [];
+  if (view.slots) {
+    out.push(el('p', { class: 'card-line' }, text('S204', { ...view.slots, dimension: dimLabel(view.slots.dimension) })));
+  }
+  if (view.joined && companionsOn()) out.push(el('p', { class: 'card-line' }, text('S135', { count: view.joined })));
+  if (view.vaultUnlocked) {
+    out.push(el('button', {
+      type: 'button',
+      class: 'card-line line-tap',
+      onclick: (e) => {
+        e.stopPropagation();
+        stopFinish();
+        showVault();
+        app.tab('world');
+      },
+    }, text('S183')));
+  }
+  return out;
+}
+
+/** Companion congratulations (C1-C4) of this record, each "title / sentence". */
+function congratsNodes(view, recordId) {
+  return (view.congrats || []).map((c) => congratsBlock(c.kind, recordId, c.vars)).filter(Boolean);
+}
+
+/**
+ * The one card (5.3.2): the milestone card (a first Lv) with its congratulations and the other
+ * things of this time; else the vault result card; else S204 / S135 / S183 alone.
+ */
+export function finishCard(view, recordId, { withVault = true } = {}) {
+  const firsts = view.firstLv || [];
+  const events = eventLines(view);
+  const vault = withVault ? vaultLines(view) : [];
+  if (firsts.length && view.dimension) {
+    const dim = view.dimension.dim;
+    return el('div', { class: 'finish-card seq' },
+      ...firsts.map((lv) => el('p', { class: 'card-line' }, el('strong', {}, text('S364', { dimension: dimLabel(dim), lv })))),
+      ...congratsNodes(view, recordId),
+      ...events,
+      ...vault);
+  }
+  if (vault.length) return el('div', { class: 'finish-card seq' }, ...vault, ...events);
+  if (events.length) return el('div', { class: 'finish-card seq' }, ...events);
+  return null;
+}
+
+/** The bottom line (5.3.2): S357 with an identity (S358 waits for companion parts, docs). */
+function bottomLine(view, t) {
+  if (view.kind !== 'practice' || !t.identity) return null;
+  const n = state.sessions.filter((r) => r.talentId === t.id && r.kind !== 'quick' && r.kind !== 'checkIn').length;
+  return el('p', { class: 'muted small finish-foot seq' }, text('S357', { n, identity: t.identity }));
+}
+
+/** The preview (5.3.2): S178 on the left, ● ○ and S421 on the right; then S179 / S180 / S182. */
+function previewBlock(view, t) {
+  if (view.next === null || view.next === undefined) return null;
+  const after = view.talentAfter || t;
+  const atGoal = after.target === after.goal || !after.step;
+  const one = (after.passStreak || 0) >= 1;
+  return el('div', { class: 'finish-next seq' },
+    el('div', { class: 'next-row' },
+      el('span', { class: 'num' }, text('S178', { value: fmtValue(t, view.next) })),
+      atGoal ? null : el('span', { class: 'muted small num' },
+        el('span', { class: 'next-dots', 'aria-hidden': 'true' }, one ? '●' : '○', ' ○'),
+        ' ', text('S421', { value: fmtValue(t, stepToward(after, after.target)) }))),
+    view.preview ? el('p', { class: 'muted small' }, text(view.preview.key, view.preview.vars)) : null);
+}
+
+/** The hero number with its unit; `from` (muted "old →") when it changed. */
+function heroValue(t, value, { from = null } = {}) {
+  const num = el('span', { class: 'hero-num num' }, fmtNumber(value, t.wholeNumbers));
+  const node = el('div', { class: 'finish-hero' },
+    from !== null ? el('span', { class: 'hero-from muted num' }, `${fmtNumber(from, t.wholeNumbers)} →`) : null,
+    num,
+    t.unit ? el('span', { class: 'hero-unit muted' }, t.unit) : null);
+  node.num = num;
+  return node;
 }
 
 export function renderFinish(root, { view, snapshot, talent }) {
   clearTimeout(leaveTimer);
-  const L174 = raw('L174');
+  clearTimeout(goTimer);
   const t = talent || talentById(view.talentId);
   const now = new Date();
-  const passed = (view.kind === 'practice' && view.passed) || (view.kind === 'findStart' && view.awakened);
+  const passedLook = (view.kind === 'practice' && view.passed) || (view.kind === 'findStart' && view.awakened);
   const parts = [];
-  const rows = [];
+  const go = []; // what changes when the animation starts (1 s after the screen opens)
+  let tileRow = null;
+  let card = null;
+  let extraCard = null;
 
-  if (view.kind === 'practice' && view.passed) {
+  if (passedLook) {
     // The finish effect in use (spec 3.3; default Check) on the Passed screen only.
-    parts.push(el('span', { class: 'check-icon' }, effectSvg((state.player.equipped && state.player.equipped.finishEffect) || 'check')));
-    parts.push(el('p', { class: 'finish-big' }, raw('L111')));
-    parts.push(whoLine(t, now));
-    parts.push(targetChange(t, view.old, view.new, view.changed));
-    parts.push(el('p', { class: 'muted small' }, raw('L97')));
+    const effect = view.kind === 'practice'
+      ? effectSvg((state.player.equipped && state.player.equipped.finishEffect) || 'check')
+      : svg(CHECK_ICON);
+    parts.push(el('div', { class: 'finish-title' }, el('span', { class: 'check-icon' }, effect), el('p', { class: 'finish-big' }, raw('L111'))));
+    parts.push(whoLine(t));
+    // Before the animation the old target shows; then it jumps to the new one (3.3).
+    const hero = heroValue(t, view.changed ? view.old : view.new, { from: view.changed ? view.old : null });
+    if (view.changed) {
+      go.push(() => {
+        hero.num.textContent = fmtNumber(view.new, t.wholeNumbers);
+        hero.num.classList.add('bump');
+      });
+    }
+    parts.push(hero, el('p', { class: 'muted small hero-label' }, raw('L97')));
     const line = thenNow(view.talentAfter || t);
-    if (line) rows.push(line);
-    if (view.newBest !== undefined) rows.push(row(L174[0], text('S352', { value: fmtValue(t, view.newBest) })));
+    if (line) parts.push(line);
+    tileRow = tiles(view, t);
+    card = finishCard(view, snapshot.recordId);
   } else if (view.kind === 'practice') {
-    parts.push(el('p', { class: 'finish-big' }, raw('L118')));
-    parts.push(whoLine(t, now));
-    parts.push(el('p', { class: 'finish-target num' }, el('span', { class: 'finish-new' }, fmtValue(t, view.new))));
-    parts.push(el('p', { class: 'muted small' }, view.changed
+    parts.push(el('div', { class: 'finish-title' }, el('p', { class: 'finish-big' }, raw('L118'))));
+    parts.push(whoLine(t));
+    parts.push(heroValue(t, view.new));
+    parts.push(el('p', { class: 'muted small hero-label' }, view.changed
       ? text('S170', { old: fmtValue(t, view.old), new: fmtValue(t, view.new) })
-      : text('S171', { value: fmtValue(t, view.new) })));
-    parts.push(el('p', { class: 'muted small' }, text('S177')));
+      : text('S177')));
+    tileRow = tiles(view, t, { best: false });
     const x = notYetBecamePass(t.id, snapshot.recordId);
-    parts.push(el('div', { class: 'hint' }, el('span', { class: 'hint-lines' },
-      x >= 1 ? el('span', {}, text('S355', { x })) : null,
-      el('span', { class: 'muted small' }, text('S356')))));
+    card = el('div', { class: 'finish-card seq' },
+      x >= 1 ? el('p', { class: 'card-line' }, text('S355', { x })) : null,
+      el('p', { class: `card-line${x >= 1 ? ' muted small' : ''}` }, text('S356')));
+    // A vault result of this time comes as a second card (Not yet: at most two).
+    extraCard = finishCard(view, snapshot.recordId);
   } else if (view.kind === 'quick') {
-    parts.push(el('p', { class: 'finish-big' }, raw('L176')));
-    parts.push(whoLine(t, now, false));
-    if (view.safeUntil) parts.push(el('p', { class: 'finish-target' }, text('S353', { day: dayLabel(view.safeUntil, now) })));
+    parts.push(el('div', { class: 'finish-title' }, el('p', { class: 'finish-big' }, raw('L176'))));
+    parts.push(whoLine(t));
+    if (t.dimension) parts.push(el('div', { class: 'finish-ring' }, dimRing(t.dimension, ringOf(state, t.dimension, now), { size: 96 })));
+    if (view.safeUntil) parts.push(el('p', { class: 'finish-safe' }, text('S353', { day: dayLabel(view.safeUntil, now) })));
     parts.push(el('p', { class: 'muted small' }, text('S354')));
-  } else if (view.kind === 'findStart' && view.awakened) {
-    parts.push(el('span', { class: 'check-icon' }, svg(CHECK_ICON)));
-    parts.push(el('p', { class: 'finish-big' }, raw('L111')));
-    parts.push(whoLine(t, now));
-    parts.push(el('p', { class: 'finish-target num' }, view.changed
-      ? text('S170', { old: fmtValue(t, view.old), new: fmtValue(t, view.new) })
-      : text('S171', { value: fmtValue(t, view.new) })));
+    card = finishCard(view, snapshot.recordId);
   } else if (view.kind === 'findStart') {
-    parts.push(el('p', { class: 'finish-big' }, raw('L172')));
-    parts.push(whoLine(t, now));
-    parts.push(el('p', { class: 'finish-target num' }, el('span', { class: 'finish-new' }, fmtValue(t, view.startSet.value))));
-    parts.push(el('p', { class: 'muted small' }, text('S156', { n: view.startSet.n })));
-    if (t.rankValues) {
-      parts.push(el('div', { class: 'rank-values num' }, CONFIG.ranks.map((r) => el('span', { class: 'rank-value' },
-        el('span', { class: 'rank-letter' }, r), el('span', { class: 'small muted' }, fmtNumber(t.rankValues[r], t.wholeNumbers))))));
+    parts.push(el('div', { class: 'finish-title' }, el('p', { class: 'finish-big' }, raw('L172'))));
+    parts.push(whoLine(t));
+    parts.push(heroValue(t, view.startSet.value));
+    parts.push(el('p', { class: 'muted small hero-label' }, text('S156', { n: view.startSet.n })));
+    tileRow = tiles(view, t, { best: false, mana: false });
+    const after = view.talentAfter || t;
+    if (after.rankValues) {
+      card = el('div', { class: 'finish-card seq' }, el('div', { class: 'rank-values num' }, CONFIG.ranks.map((r) => el('span', { class: 'rank-value' },
+        el('span', { class: 'rank-letter' }, r), el('span', { class: 'small muted' }, fmtNumber(after.rankValues[r], t.wholeNumbers))))));
     }
+    extraCard = finishCard(view, snapshot.recordId);
   }
 
-  rows.push(...dimensionRows(view));
-  rows.push(...vaultRows(view));
-  if (view.manaGained > 0) {
-    rows.push(row(L174[1], text('S176', { m: view.manaGained, n: view.manaTotal })));
-    if (view.jackpotLine) rows.push(el('p', { class: 'muted small' }, text(view.jackpotLine.key, view.jackpotLine.vars)));
+  if (tileRow) {
+    parts.push(tileRow);
+    for (const node of tileRow.children) if (node.go) go.push(node.go);
   }
-  if (view.joined && companionsOn()) rows.push(el('p', { class: 'result-line' }, text('S135', { count: view.joined })));
-  if (rows.length) parts.push(el('div', { class: 'result-rows' }, rows));
-
-  for (const c of view.congrats || []) {
-    const node = congratsBlock(c.kind, snapshot.recordId, c.vars);
-    if (node) parts.push(node);
-  }
-
-  // I'm becoming: one more vote (5.3.2), on Passed and Not yet.
-  if (view.kind === 'practice' && t.identity) {
-    const n = state.sessions.filter((r) => r.talentId === t.id && r.kind !== 'quick').length;
-    parts.push(el('p', { class: 'muted small' }, text('S357', { n, identity: t.identity })));
+  if (card) parts.push(card);
+  if (extraCard && view.kind !== 'quick') parts.push(extraCard);
+  parts.push(el('div', { class: 'finish-space' }));
+  const foot = view.kind === 'quick' ? null : bottomLine(view, t);
+  if (foot) parts.push(foot);
+  if (view.kind !== 'quick') {
+    const preview = previewBlock(view, t);
+    if (preview) parts.push(preview);
   }
 
-  if (view.kind !== 'quick' && view.next !== null && view.next !== undefined) {
-    parts.push(el('div', { class: 'finish-next' },
-      el('p', { class: 'num' }, text('S178', { value: fmtValue(t, view.next) })),
-      view.preview ? el('p', { class: 'muted small' }, text(view.preview.key, view.preview.vars)) : null));
-  }
-
-  // Auto-close off (spec 3.3, 5.10): a Done button; the screen stays until Done or a tap.
-  const autoClose = !(state.settings && state.settings.finishAutoClose === false);
+  // Done by default; with Auto-close on there is no button and it closes by itself (3.3, 5.10).
+  const autoClose = Boolean(state.settings && state.settings.finishAutoClose === true);
   const done = autoClose ? null : el('div', { class: 'full-bottom' },
-    el('button', { type: 'button', class: 'btn btn-primary btn-main' }, raw('L02')));
-  const screen = el('section', { class: `finish fade-in${passed ? ' inverse' : ''}` }, el('div', { class: 'finish-body' }, parts), done);
-  screen.addEventListener('click', () => leave(snapshot));
+    el('button', { type: 'button', class: 'btn btn-primary btn-main', onclick: () => leave(snapshot) }, raw('L02')));
+  const screen = el('section', { class: `finish anim-wait fade-in${passedLook ? ' inverse' : ''}` }, el('div', { class: 'finish-body' }, parts), done);
+  if (autoClose) screen.addEventListener('click', () => leave(snapshot));
   mount(root, screen);
-  if (!autoClose) return;
-  leaveTimer = setTimeout(function tick() {
-    // Not while a text field is in use (spec 3.3).
-    const a = document.activeElement;
-    if (a && ['INPUT', 'TEXTAREA'].includes(a.tagName)) {
-      leaveTimer = setTimeout(tick, 500);
-      return;
-    }
-    leave(snapshot);
-  }, CONFIG.finishStayMs);
+  // Tiles fade in one after another once the animation starts.
+  screen.querySelectorAll('.seq').forEach((node, i) => { node.style.animationDelay = `${300 + i * 120}ms`; });
+  goTimer = setTimeout(() => {
+    screen.classList.remove('anim-wait');
+    for (const f of go) f();
+    if (!autoClose) return;
+    leaveTimer = setTimeout(function tick() {
+      // Not while a text field is in use (spec 3.3).
+      const a = document.activeElement;
+      if (a && ['INPUT', 'TEXTAREA'].includes(a.tagName)) {
+        leaveTimer = setTimeout(tick, 500);
+        return;
+      }
+      leave(snapshot);
+    }, CONFIG.finishStayMs + CONFIG.finishAnimMs);
+  }, CONFIG.animDelayMs);
 }
 
 export function stopFinish() {
   clearTimeout(leaveTimer);
+  clearTimeout(goTimer);
   leaveTimer = null;
+  goTimer = null;
 }

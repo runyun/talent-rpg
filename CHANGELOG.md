@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.13.0 (stage-15)
+
+See each talent's journey. No data schema change (new optional fields only: masterAsked, masteredAt, lastCheckIn, broughtBackAt; a new record kind `checkIn`).
+
+Changes to what was built in 0.10-0.12:
+- Rings (spec 6.1, 6.21): a ring now counts practices, not talent-days. Each practice, challenge or first practice of a talent counts, up to 2 a day for each talent, and the second only 3 hours or more after the one counted before it. Quick and Check-in do not count. The Lv thresholds stay the same. The lit part of the next segment is (count − least count of this Lv) / (least count of next Lv − least count of this Lv); nothing at Lv 0.
+- Easing warning (spec 6.16): the day before a talent eases (6 days since its last record), its big card starts with an inverted "Practice today to keep {value}", and today's target is inverted on its Today row and its Talents row.
+- The big card shows "Becoming {identity}" under the name when the talent has one.
+- Delete talent (spec 5.8): a sheet "Delete {talent}?" with what will be deleted (and how many practices), Delete, Dormant instead, and Cancel. The Talents long-press menu uses the same sheet. There is no Undo after Delete.
+- Finish screen (spec 5.3.2), redesigned: a title, the part icon and the talent name, one big number (Passed: "96 →" then the new target; Not yet: today's target; Start set: the start; Quick: the part's big ring with "Safe until"), the Then·Now line on Passed, up to 3 tiles (the part's ring and Lv when its count grew, New best, Mana as +m), at most one card (first Lv with the companions' congratulations, new slots, new companions, vault unlocked, the vault result with the number balls), the "Vote n for ..." line, and the preview "Next time: ..." with ● ○ → next value and the challenge line.
+- The finish screen now stays until Done. Auto-close is off by default; on the first open of 0.13.0 it is turned off once for everyone (it was on for everyone before). With Auto-close on there is no Done button and it closes about 2 s after its animation.
+- Animations that play when a screen opens start 1 s later (spec 3.3): the finish screen (it first shows the old target and the old ring), the rank-up letter, "Saved · Undo" after a finish, Today's scroll to the next talent, and a hint box the first time it shows.
+- Sleep: the note "Sleep reached Lv n" stays about 3 s.
+- App icon: rendered again from the new design at 180, 192 and 512 px.
+- Vault Rules is a short list of 4 rules (the draw check and its button are gone). The past draws list shows the 3 numbers and "Pool n".
+- Ring names for VoiceOver: "Mental, Lv 4 of 5".
+- Copy updated to the copy table (new, changed and removed entries).
+
+Stage 15:
+- Talent page (spec 5.8): back "‹ Talents"; the name and "part · Rank"; a target card (the start with a small rising line, today's target big, ● ○ → next value, the focus with ✎); the challenge hint; "Ranks": the journey chart (today's target over time since the talent was added, a dotted line for each rank with its letter, reached ones in the main color), the rank values, and small bars of practices per week; "Records": one card with Needs work, Challenges, Fixed and Log counts; Checks; Settings as a grid of cells (Target & step, Mon–Fri, Sat–Sun, Dimension, Role); Talent (Rename, I'm becoming, 2-minute version, Awaken, Delete talent).
+- Records page (spec 5.8.1): Needs work (Fixed, swipe or long-press to rename or delete, + Add), Challenges, Fixed (long-press to delete), Practice log (the last 3 with value, result, Easy / Hard and What clicked; "All n entries" opens the full list), Old recordings.
+- Target & step (spec 5.8.2, 6.3): ranks already reached keep their numbers. The ranks still to go are spread again between the highest reached rank and the goal in the same shares, on whole steps, at least 2 steps apart. The step slider stops at the largest step that leaves that room, with "Bigger steps would leave too little room before Rank S." A goal at or before the highest reached rank cannot be saved.
+- Rank-up screen (spec 5.7): the challenge line, the new letter large, "Rank X", the keepsake and Mana, more ranks, new slots; then "New rank, new focus?" with the focus in quotes and the oldest Needs work, the companions' congratulations, Keep focus / New focus (edit the focus in place) and Share card. A star shows "Rank S ★n" with Done and Share card. Passing S asks once: "Rank S. Keep going for stars, or master it?" with Keep going ★ and Master it.
+- Master it (spec 5.8.3): a sheet with the focus, the Then·Now line (start date and value → today and the goal, n days), what it does, Master it and Cancel. Also from Role at Rank S ("Active · can master"). A Mastered talent leaves Today, uses no slot and does not count for its part's ring.
+- Mastered page (spec 5.8.4): the journey chart with the point where each rank was reached, Then·Now, the weekly bars and "↺ Bring back" (Active when the part has a free slot, else Dormant with a note; today's target = the goal). The Talents tab's Mastered group opens it.
+- Check-in (spec 6.24): 28 days after mastering (or the last Check-in), the talent comes to Anytime today as a Check-in card ("★ Mastered · check-in every 4 weeks", the goal big). I practiced → Passed / Not yet saves a Check-in record (gives the day's vault ticket; does not change the target or the rings). Skip this time waits another 28 days.
+- Part page (spec 5.18): the big ring, the part's meaning, the ring count of each of the last 14 days as stacked squares, its Active talents ("Talents · n open", rank, name, target), "+ Add a {part} talent" (Add talent opens with that part picked), and its Mastered talents. Opened from the part's name on the Talents tab and from "{part} history ›" at the bottom of Today's part view.
+
 ## 0.12.0 (stage-14)
 
 Sleep is the fifth part of you. Data schema 9: a new `nights` store for the sleep records (spec 4.6); nothing else in the data changes. The update makes a backup copy first, as before.

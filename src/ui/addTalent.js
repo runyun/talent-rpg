@@ -64,15 +64,21 @@ export function stepFor(r, units) {
  * The step block of Add talent page 3 and Target & step (5.8.1): slider (or S296), S239, S311,
  * and the result card filled by `result(step, r)`. get(): { now, goal, wholeNumbers, unit, units }.
  * onUnits(units) stores a slider move. Returns { node, paint, ok() }.
+ * limit(range) (Target & step, 5.8.2): { ok, maxUnits } - a smaller top for the slider so the
+ * ranks still to go stay 2 steps apart; S383 shows at that top, and when ok is false.
  */
-export function stepBlock({ get, onUnits, result }) {
+export function stepBlock({
+  get, onUnits, result, limit = null,
+}) {
   const label = el('p', { class: 'small num' });
+  const capNote = el('p', { class: 'muted small', hidden: true }, text('S383'));
   const single = el('p', { class: 'muted small' }, text('S296'));
   const slider = el('input', { type: 'range', class: 'slider', step: '1' });
   const explain = el('p', { class: 'muted small' }, text('S311'));
   const card = el('div', { class: 'result-card' });
-  const box = el('div', { class: 'stack' }, label, slider, single, explain);
+  const box = el('div', { class: 'stack' }, label, slider, capNote, single, explain);
   let ok = false;
+  let shownStep = null; // the step on screen (after the Target & step cap)
   slider.addEventListener('input', () => {
     onUnits(Number(slider.value));
     paint();
@@ -80,8 +86,27 @@ export function stepBlock({ get, onUnits, result }) {
   function paint() {
     const v = get();
     const t = { unit: v.unit, wholeNumbers: v.wholeNumbers };
-    const r = stepRange(v.now, v.goal, v.wholeNumbers);
+    let r = stepRange(v.now, v.goal, v.wholeNumbers);
     ok = false;
+    capNote.hidden = true;
+    let capped = false;
+    if (r && !r.equal && r.possible && limit) {
+      const lim = limit(r);
+      if (!lim.ok) {
+        box.hidden = true;
+        card.hidden = false;
+        card.replaceChildren(el('p', {}, text('S383')));
+        return;
+      }
+      if (lim.maxUnits !== null && lim.maxUnits < r.max) {
+        capped = true;
+        const max = Math.max(1, lim.maxUnits);
+        const min = Math.min(r.min, max);
+        r = {
+          ...r, max, min, def: Math.min(r.def, max), kind: max === min ? 'single' : 'slider',
+        };
+      }
+    }
     if (!r) {
       box.hidden = true;
       card.hidden = true;
@@ -103,6 +128,7 @@ export function stepBlock({ get, onUnits, result }) {
     }
     box.hidden = false;
     const step = stepFor(r, v.units);
+    shownStep = step;
     const dir = v.goal >= v.now ? 1 : -1;
     label.textContent = text('S239', { step: fmtStep(t, step, dir) });
     slider.hidden = r.kind !== 'slider';
@@ -111,11 +137,12 @@ export function stepBlock({ get, onUnits, result }) {
     slider.max = String(r.max);
     slider.value = String(Math.round(step / r.unit));
     const n = totalSteps(v.now, v.goal, step);
+    capNote.hidden = !(capped && Math.round(step / r.unit) >= r.max);
     card.replaceChildren(...result(step, n, t));
-    ok = n >= CONFIG.stepSlider.minSteps;
+    ok = n >= CONFIG.stepSlider.minSteps || (capped && Boolean(step));
   }
   return {
-    node: el('div', { class: 'stack' }, box, card), paint, ok: () => ok,
+    node: el('div', { class: 'stack' }, box, card), paint, ok: () => ok, step: () => shownStep,
   };
 }
 
@@ -334,14 +361,14 @@ export function dimensionTiles(value, onPick, { exceptId = null, compact = false
  * setupId: Set up an existing talent (pages 3-5 only).
  */
 export function renderAddTalent(root, {
-  onboarding = false, setupId = null, onDone, onCancel,
+  onboarding = false, setupId = null, dimension = null, onDone, onCancel,
 }) {
   const setupTalent = setupId ? talentById(setupId) : null;
   const openedAt = Date.now();
   const f = {
     name: setupTalent ? setupTalent.name : '',
     identity: '',
-    dimension: setupTalent ? setupTalent.dimension : null,
+    dimension: setupTalent ? setupTalent.dimension : dimension, // a part page preselects its part (5.18)
     goal: setupTalent ? setupTalent.goal : null,
     unit: setupTalent ? setupTalent.unit || '' : '',
     focus: setupTalent ? setupTalent.focus || '' : '',
