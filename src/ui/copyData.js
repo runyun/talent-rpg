@@ -1,0 +1,144 @@
+// Settings -> Copy data for review (spec 10): plain text to the clipboard. No network.
+// Each section starts with its L70 name; then one line per week, named by the week's Sunday
+// ("Nov 29: 3/4"); "—" when there is nothing; percentages rounded to whole numbers.
+
+import { raw } from '../text.js';
+import {
+  addDays, fromDateKey, monthDay, sundayKey,
+} from '../time.js';
+import { fmtValue } from '../format.js';
+import { getAll } from '../db.js';
+import { state, talentById } from '../store.js';
+import { recordAt, recordDate, DAY_KINDS } from '../model/records.js';
+import { PRACTICE_DIMENSIONS, dimLabel } from '../model/dims.js';
+import { copyText } from './widgets.js';
+
+const NONE = '—';
+// The last section (spec 10, table end). Its name is not in the copy table yet (docs question).
+const OLD_DATA = 'Old data';
+
+const pct = (n, d) => (d ? `${Math.round((n / d) * 100)}%` : NONE);
+
+async function loadMetrics() {
+  try {
+    return await getAll(state.db, 'metrics');
+  } catch {
+    return [];
+  }
+}
+
+/** Sundays from the first open to now, newest first. */
+function weeks(now) {
+  const out = [];
+  const first = sundayKey(new Date(state.player.firstOpenedAt || now.getTime()));
+  for (let wk = sundayKey(now); wk >= first; wk = sundayKey(addDays(fromDateKey(wk), -7))) out.push(wk);
+  return out;
+}
+
+const weekOfMs = (ms) => sundayKey(new Date(ms));
+const weekOfRecord = (r) => sundayKey(fromDateKey(recordDate(r)));
+
+function sections(metrics, now) {
+  const L70 = raw('L70');
+  const L69 = raw('L69');
+  const wks = weeks(now);
+  const per = (fn) => wks.map((wk) => [monthDay(fromDateKey(wk)), fn(wk)]);
+  const recs = (wk) => state.sessions.filter((r) => weekOfRecord(r) === wk);
+  const nameOf = (id) => (talentById(id) || {}).name || NONE;
+
+  const talentDays = (wk) => {
+    const seen = new Set();
+    const n = {};
+    for (const r of recs(wk)) {
+      const t = talentById(r.talentId);
+      if (!t || !t.dimension || !DAY_KINDS.includes(r.kind)) continue;
+      const k = `${r.talentId}|${recordDate(r)}`;
+      if (seen.has(k)) continue;
+      seen.add(k);
+      n[t.dimension] = (n[t.dimension] || 0) + 1;
+    }
+    return PRACTICE_DIMENSIONS.map((d) => `${dimLabel(d)} ${n[d] || 0}`).join(' · ');
+  };
+
+  const challengeGroups = state.talents.map((t) => ({
+    name: t.name,
+    rows: [
+      ...state.trials.filter((r) => r.talentId === t.id && r.value !== null && r.value !== undefined && r.value !== '')
+        .map((r) => ({ at: r.at || 0, line: fmtValue(t, Number(r.value)) })),
+      ...state.sessions.filter((r) => r.talentId === t.id && (r.kind === 'challenge' || r.kind === 'checkpoint'))
+        .map((r) => ({
+          at: recordAt(r),
+          line: [r.kind === 'checkpoint' ? raw('L131') : (r.star ? 'S' : r.challengeRank), fmtValue(t, r.value), r.result ? raw(r.result === 'passed' ? 'L111' : 'L112') : null].filter(Boolean).join(' · '),
+        })),
+    ].sort((a, b) => a.at - b.at).map((x) => [monthDay(new Date(x.at)), x.line]),
+  })).filter((g) => g.rows.length);
+
+  return [
+    { title: L70[0], rows: per(talentDays) },
+    { title: L70[1], rows: [] }, // sleep comes in stage 14
+    {
+      title: L70[2],
+      rows: per((wk) => {
+        const p = recs(wk).filter((r) => r.kind === 'practice' && r.result);
+        return pct(p.filter((r) => r.result === 'passed').length, p.length);
+      }),
+    },
+    { title: L70[3], rows: per((wk) => pct(recs(wk).filter((r) => r.kind === 'quick').length, recs(wk).length)) },
+    {
+      title: L70[4],
+      rows: per((wk) => {
+        const r = recs(wk);
+        return ['easy', 'right', 'hard'].map((f) => r.filter((x) => x.feel === f).length).join('/');
+      }),
+    },
+    { title: L70[5], rows: metrics.filter((m) => m.type === 'addTalent').sort((a, b) => a.at - b.at).map((m) => [monthDay(new Date(m.at)), String(m.seconds)]) },
+    { title: L70[6], rows: per((wk) => String(metrics.filter((m) => (m.type === 'focusEdit' || m.type === 'stepEdit') && weekOfMs(m.at) === wk).length)) },
+    { title: L70[7], rows: per((wk) => String(metrics.filter((m) => m.type === 'open' && weekOfMs(m.openedAt) === wk && !m.practiced).length)) },
+    {
+      title: L70[8],
+      rows: per((wk) => {
+        const w = state.weeks.get(wk);
+        return w && typeof w.wantedTo === 'number' ? String(w.wantedTo) : NONE;
+      }),
+    },
+    {
+      title: L70[9],
+      rows: metrics.filter((m) => m.type === 'toggle').sort((a, b) => a.at - b.at)
+        .map((m) => [monthDay(new Date(m.at)), `${L69[m.what === 'vault' ? 1 : 0]} ${m.on ? '✓' : raw('L83')[1]}`]),
+    },
+    { title: L70[10], groups: challengeGroups },
+    {
+      title: L70[11],
+      rows: per((wk) => {
+        const n = {};
+        for (const r of recs(wk)) n[r.talentId] = (n[r.talentId] || 0) + 1;
+        return Object.entries(n).map(([id, c]) => `${nameOf(id)} ${c}`).join(' · ') || NONE;
+      }),
+    },
+    {
+      title: OLD_DATA,
+      groups: [
+        {
+          name: null, // stress scores of the weeks before data v8
+          rows: ((state.legacy && state.legacy.anxiety) || []).map((a) => [monthDay(fromDateKey(a.weekStart)), String(a.score)]),
+        },
+        ...state.logbooks.map((b) => ({
+          name: b.name,
+          rows: (b.entries || []).slice().sort((x, y) => x.date.localeCompare(y.date))
+            .map((e) => [monthDay(fromDateKey(e.date)), (e.values || []).filter(Boolean).join(' · ') || NONE]),
+        })),
+      ].filter((g) => g.rows.length),
+    },
+  ];
+}
+
+/** Copy everything (10.2). Returns true when it reached the clipboard. */
+export async function copyData() {
+  const metrics = await loadMetrics();
+  const lines = (rows) => (rows.length ? rows.map(([a, b]) => `${a}: ${b}`) : [NONE]);
+  const s = sections(metrics, new Date()).map((b) => {
+    if (!b.groups) return [b.title, ...lines(b.rows)].join('\n');
+    return [b.title, ...(b.groups.length ? b.groups.flatMap((g) => [g.name, ...lines(g.rows)].filter((x) => x !== null)) : [NONE])].join('\n');
+  }).join('\n\n');
+  return copyText(s);
+}

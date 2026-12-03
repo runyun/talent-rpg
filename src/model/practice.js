@@ -224,7 +224,6 @@ export function applySetup(t, {
 /**
  * Second line of the "Next time" preview on the finish screen (spec 5.3.2, 7.2):
  * S179 (the pass that opens the next challenge) or S182 at Rank S.
- * Challenges themselves come in stage 10B; until then nothing is shown once the pass is made.
  */
 export function rankPreview(t) {
   if (!t.rankValues || t.goal === null || t.goal === undefined) return null;

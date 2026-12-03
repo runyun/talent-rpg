@@ -5,14 +5,17 @@
 import { el, mount, svg } from '../dom.js';
 import { text, raw } from '../text.js';
 import { CONFIG } from '../config.js';
-import { fmtValue } from '../format.js';
+import { fmtNumber, fmtValue } from '../format.js';
+import { DAY, dayLabel, dayType } from '../time.js';
 import {
   state, talentById, newId, commitRecord, undoRecord, updateOpenMetric,
 } from '../store.js';
-import { finishRecord, levelProgress } from '../model/record.js';
-import { instanceForTalent } from '../model/schedule.js';
+import { finishRecord } from '../model/record.js';
+import { dimLabel } from '../model/dims.js';
+import { settingFor, settingName } from '../model/anchors.js';
 import { congratsBlock, companionsOn } from './companions.js';
 import { effectSvg } from './effects.js';
+import { dimIcon } from './icons.js';
 import { showNote, hideNote } from './widgets.js';
 import { clearExtra } from './today.js';
 import { app } from './app.js';
@@ -21,19 +24,16 @@ const CHECK_ICON = '<path class="check-path" d="M5 12.5l4.5 4.5L19 7.5"/>';
 
 /**
  * Save one practice and show the finish screen.
- * Returns false when it cannot be saved (Find your start: S243).
+ * Returns false when it cannot be saved (Find your start: S243, S297).
  */
 export async function completePractice({
-  kind, talentId, inst = null, result = null, value = null, checksMissed = [],
+  kind, talentId, result = null, value = null, checksMissed = [],
 }) {
   const now = new Date();
   const talent = talentById(talentId);
   if (!talent) return false;
-  // The card may be older than the data: use the instance only while it is still open.
-  let slot = inst;
-  if (slot && state.sessions.some((r) => r.slotInstance === slot.key)) slot = instanceForTalent(state, talentId, now);
   const out = finishRecord({
-    state, id: newId(), kind, talent, inst: slot, result, value, checksMissed, now,
+    state, id: newId(), kind, talent, result, value, checksMissed, now,
   });
   if (out.error) return false;
   const snapshot = await commitRecord(out);
@@ -67,76 +67,124 @@ function row(label, value, extra = null) {
     el('span', { class: 'result-value' }, value, extra));
 }
 
-function expBar(view) {
-  const before = levelProgress(view.expBefore);
-  const after = levelProgress(view.expAfter);
-  const fill = el('span', { class: 'bar-fill' });
-  // Grows from the old place to the new one; with a level up it fills first, then starts from 0.
-  fill.style.width = `${Math.round((before.into / before.need) * 100)}%`;
-  requestAnimationFrame(() => requestAnimationFrame(() => {
-    if (after.lv > before.lv) {
-      fill.style.width = '100%';
-      setTimeout(() => {
-        fill.style.transition = 'none';
-        fill.style.width = '0%';
-        requestAnimationFrame(() => {
-          fill.style.transition = '';
-          fill.style.width = `${Math.round((after.into / after.need) * 100)}%`;
-        });
-      }, 300);
+/** "Guitar · After dinner" and the part icon (the anchor of today's day type). */
+function whoLine(t, now, withAnchor = true) {
+  const afterLabel = (name) => text('L188', { talent: name }, 1);
+  const anchor = withAnchor ? settingName(state, settingFor(t, dayType(now)), afterLabel) : null;
+  return el('p', { class: 'muted small finish-who' }, [t.name, anchor].filter(Boolean).join(' · '), ' ',
+    t.dimension ? dimIcon(t.dimension, { label: true }) : null);
+}
+
+/** "96 → 100 BPM": the old value small, the new one big; one big value when it stayed. */
+function targetChange(t, old, now, changed) {
+  return el('p', { class: 'finish-target num' },
+    changed ? el('span', { class: 'finish-old muted' }, `${fmtNumber(old, t.wholeNumbers)} → `) : null,
+    el('span', { class: 'finish-new' }, fmtValue(t, now)));
+}
+
+/** S355 with the user's own numbers (5.3.2): Not yets of the last 5 that became a pass within a week. */
+function notYetBecamePass(talentId, recordId) {
+  const recs = state.sessions.filter((r) => r.talentId === talentId && r.kind === 'practice' && r.id !== recordId);
+  const misses = recs.filter((r) => r.result === 'notYet').slice(-5);
+  let x = 0;
+  for (const m of misses) {
+    if (recs.some((r) => r.result === 'passed' && r.at > m.at && r.at - m.at <= 7 * DAY)) x += 1;
+  }
+  return x;
+}
+
+function dimensionRows(view) {
+  const out = [];
+  const d = view.dimension;
+  if (!d) return out;
+  // A first Lv has its own line (S364); the ring itself comes in stage 13.
+  for (const lv of view.firstLv || []) out.push(el('p', { class: 'result-line' }, text('S364', { dimension: dimLabel(d.dim), lv })));
+  return out;
+}
+
+function vaultRows(view) {
+  const out = [];
+  for (const line of view.vaultLines || []) {
+    if (line.label) {
+      out.push(row(text(line.label.key, line.label.vars), text(line.key, line.vars)));
+      if (line.numbers) out.push(el('p', { class: 'muted small num' }, line.numbers.join(' · ')));
     } else {
-      fill.style.width = `${Math.round((after.into / after.need) * 100)}%`;
+      out.push(el('p', { class: 'result-line' }, text(line.key, line.vars)));
     }
-  }));
-  return el('span', { class: 'bar' }, fill);
+  }
+  return out;
 }
 
 export function renderFinish(root, { view, snapshot, talent }) {
   clearTimeout(leaveTimer);
-  const L117 = raw('L117');
+  const L174 = raw('L174');
   const t = talent || talentById(view.talentId);
-  const passed = view.kind === 'practice' && view.passed;
+  const now = new Date();
+  const passed = (view.kind === 'practice' && view.passed) || (view.kind === 'findStart' && view.awakened);
   const parts = [];
+  const rows = [];
 
-  if (view.kind === 'practice') {
+  if (view.kind === 'practice' && view.passed) {
     // The finish effect in use (spec 3.3; default Check) on the Passed screen only.
-    if (passed) parts.push(el('span', { class: 'check-icon' }, effectSvg((state.player.equipped && state.player.equipped.finishEffect) || 'check')));
-    parts.push(el('p', { class: 'finish-big' }, raw(passed ? 'L111' : 'L118')));
+    parts.push(el('span', { class: 'check-icon' }, effectSvg((state.player.equipped && state.player.equipped.finishEffect) || 'check')));
+    parts.push(el('p', { class: 'finish-big' }, raw('L111')));
+    parts.push(whoLine(t, now));
+    parts.push(targetChange(t, view.old, view.new, view.changed));
+    parts.push(el('p', { class: 'muted small' }, raw('L97')));
+    if (view.newBest !== undefined) rows.push(row(L174[0], text('S352', { value: fmtValue(t, view.newBest) })));
+  } else if (view.kind === 'practice') {
+    parts.push(el('p', { class: 'finish-big' }, raw('L118')));
+    parts.push(whoLine(t, now));
+    parts.push(el('p', { class: 'finish-target num' }, el('span', { class: 'finish-new' }, fmtValue(t, view.new))));
+    parts.push(el('p', { class: 'muted small' }, view.changed
+      ? text('S170', { old: fmtValue(t, view.old), new: fmtValue(t, view.new) })
+      : text('S171', { value: fmtValue(t, view.new) })));
+    parts.push(el('p', { class: 'muted small' }, text('S177')));
+    const x = notYetBecamePass(t.id, snapshot.recordId);
+    parts.push(el('div', { class: 'hint' }, el('span', { class: 'hint-lines' },
+      x >= 1 ? el('span', {}, text('S355', { x })) : null,
+      el('span', { class: 'muted small' }, text('S356')))));
+  } else if (view.kind === 'quick') {
+    parts.push(el('p', { class: 'finish-big' }, raw('L176')));
+    parts.push(whoLine(t, now, false));
+    if (view.safeUntil) parts.push(el('p', { class: 'finish-target' }, text('S353', { day: dayLabel(view.safeUntil, now) })));
+    parts.push(el('p', { class: 'muted small' }, text('S354')));
+  } else if (view.kind === 'findStart' && view.awakened) {
+    parts.push(el('span', { class: 'check-icon' }, svg(CHECK_ICON)));
+    parts.push(el('p', { class: 'finish-big' }, raw('L111')));
+    parts.push(whoLine(t, now));
     parts.push(el('p', { class: 'finish-target num' }, view.changed
       ? text('S170', { old: fmtValue(t, view.old), new: fmtValue(t, view.new) })
       : text('S171', { value: fmtValue(t, view.new) })));
-    if (!passed) parts.push(el('p', { class: 'muted small' }, text('S177')));
   } else if (view.kind === 'findStart') {
-    parts.push(el('span', { class: 'check-icon' }, svg(CHECK_ICON)));
-    // After awakening: Target {old} -> {new} (S170), or S171 when it stays (spec 6.17).
-    let line;
-    if (view.awakened) {
-      line = view.changed
-        ? text('S170', { old: fmtValue(t, view.old), new: fmtValue(t, view.new) })
-        : text('S171', { value: fmtValue(t, view.new) });
-    } else {
-      line = text('S156', { value: fmtValue(t, view.startSet.value), n: view.startSet.n });
+    parts.push(el('p', { class: 'finish-big' }, raw('L172')));
+    parts.push(whoLine(t, now));
+    parts.push(el('p', { class: 'finish-target num' }, el('span', { class: 'finish-new' }, fmtValue(t, view.startSet.value))));
+    parts.push(el('p', { class: 'muted small' }, text('S156', { n: view.startSet.n })));
+    if (t.rankValues) {
+      parts.push(el('div', { class: 'rank-values num' }, CONFIG.ranks.map((r) => el('span', { class: 'rank-value' },
+        el('span', { class: 'rank-letter' }, r), el('span', { class: 'small muted' }, fmtNumber(t.rankValues[r], t.wholeNumbers))))));
     }
-    parts.push(el('p', { class: 'finish-target num' }, line));
   }
 
-  const rows = [];
-  rows.push(row(L117[0], text('S172', { exp: view.exp }), view.gate ? el('span', { class: 'muted small' }, ` ${text('S173')}`) : null));
-  rows.push(el('div', { class: 'result-bar' }, expBar(view)));
-  if (view.firstExp) rows.push(el('p', { class: 'muted small' }, text('S60')));
-  rows.push(view.winNow
-    ? el('p', { class: 'result-line' }, text('S18', { done: view.weekDone, planned: view.weekPlanned, count: view.winCount }))
-    : row(L117[1], view.weekPlanned > 0 ? text('S174', { done: view.weekDone, planned: view.weekPlanned }) : String(view.weekDone)));
-  if (view.lvNew > view.lvOld) rows.push(el('p', { class: 'result-line' }, text('S17', { old: view.lvOld, new: view.lvNew })));
-  if (view.crit) rows.push(el('p', { class: 'result-line' }, text(view.crit)));
+  rows.push(...dimensionRows(view));
+  rows.push(...vaultRows(view));
+  if (view.manaGained > 0) {
+    rows.push(row(L174[1], text('S176', { m: view.manaGained, n: view.manaTotal })));
+    if (view.jackpotLine) rows.push(el('p', { class: 'muted small' }, text(view.jackpotLine.key, view.jackpotLine.vars)));
+  }
   if (view.joined && companionsOn()) rows.push(el('p', { class: 'result-line' }, text('S135', { count: view.joined })));
-  if (view.manaGained > 0) rows.push(row(L117[2], text('S176', { m: view.manaGained, n: view.manaTotal })));
-  for (const line of view.vaultLines || []) rows.push(row(L117[3], text(line.key, line.vars || {})));
-  parts.push(el('div', { class: 'result-rows' }, rows));
+  if (rows.length) parts.push(el('div', { class: 'result-rows' }, rows));
 
   for (const c of view.congrats || []) {
     const node = congratsBlock(c.kind, snapshot.recordId, c.vars);
     if (node) parts.push(node);
+  }
+
+  // I'm becoming: one more vote (5.3.2), on Passed and Not yet.
+  if (view.kind === 'practice' && t.identity) {
+    const n = state.sessions.filter((r) => r.talentId === t.id && r.kind !== 'quick').length;
+    parts.push(el('p', { class: 'muted small' }, text('S357', { n, identity: t.identity })));
   }
 
   if (view.kind !== 'quick' && view.next !== null && view.next !== undefined) {

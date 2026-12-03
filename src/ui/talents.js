@@ -1,172 +1,135 @@
-// Talents tab (spec 5.2): the week calendar, the active talents, Dormant.
+// Talents tab (spec 5.2): Mon–Fri | Sat–Sun, one group per practice part with its Active talents
+// in anchor order, Dormant and Mastered.
 
 import { el, mount } from '../dom.js';
 import { text, raw } from '../text.js';
-import {
-  addDays, dateKey, fromDateKey, isoWeekday, weekKey, weekdayLetter, weekdayLabel,
-} from '../time.js';
-import { fmtStep, fmtValue, shortNameOf } from '../format.js';
+import { dayType } from '../time.js';
+import { fmtNumber, fmtValue } from '../format.js';
 import { state } from '../store.js';
+import { shownTarget } from '../model/practice.js';
 import {
-  allInstancesForWeek, recordAt, recordsInWeek, weekStats,
-} from '../model/schedule.js';
-import { dirOf, shownTarget } from '../model/practice.js';
-import { slotUse } from '../model/roles.js';
-import {
-  challengeEntry, stepsToNextChallenge, nextRank, STAR,
+  STAR, challengeEntry, nextRank, openingValue, stepsToNextChallenge,
 } from '../model/challenge.js';
-import { rescheduleSheet } from './sheets.js';
-import { rankLadder, onLongPress } from './widgets.js';
+import { PRACTICE_DIMENSIONS, dimLabel, slotUse } from '../model/dims.js';
+import { anchorList, baseAnchor } from '../model/anchors.js';
+import { onLongPress, segmented } from './widgets.js';
+import { dimIcon } from './icons.js';
 import { rankText } from './today.js';
-import { talentMenu } from './talent.js';
+import { talentMenu, anchorText } from './talent.js';
 import { app } from './app.js';
 
-let dormantOpen = false;
+const ui = { type: null, dormantOpen: false, masteredOpen: false };
+
+/** Line 2 (5.2 item 3): anchor of the chosen day type · S215 (· Plateau). */
+function secondLine(t, type) {
+  if (t.needsSetup) return text('S157', { talent: t.name });
+  const parts = [];
+  const anchor = anchorText(t, type);
+  if (anchor) parts.push(anchor);
+  const value = fmtNumber(shownTarget(t), t.wholeNumbers);
+  if (value && t.goal !== null && t.goal !== undefined) parts.push(text('S215', { value, goal: fmtValue(t, t.goal) }));
+  let line = parts.join(' · ');
+  if (t.plateau && t.plateau.active) line += ` · ${text('S147', { step: null })}`; // "Plateau"
+  return line;
+}
 
 /**
- * Cells of the week calendar, one list per weekday (spec 5.2 item 2): first the practices of that
- * day (filled, by the time they were saved), then the practice days (by the order the talents were
- * added): to do (outlined, tap to move it), done on another day (gray "✓ {day}"), or added this
- * week after its day (gray "—"). A practice that did its own day's instance is one cell.
+ * Line 3 (5.2 item 3): challenge progress. Not open yet: one small circle per step still needed to
+ * open the next rank, counted from the current rank's value (filled = steps already made) → the
+ * next letter (gray). Open: the letter in a filled box and S482. At S: ★.
  */
-export function weekColumns(st, now) {
-  const wk = weekKey(now);
-  const running = new Set(st.talents.filter((t) => t.role !== 'dormant').map((t) => t.id));
-  const cols = [1, 2, 3, 4, 5, 6, 7].map(() => ({ practices: [], days: [] }));
-  const instances = allInstancesForWeek(wk, st);
-  const byKey = new Map(instances.map((i) => [i.key, i]));
-  const days = [0, 1, 2, 3, 4, 5, 6].map((i) => dateKey(addDays(fromDateKey(wk), i)));
-  const records = recordsInWeek(wk, st.sessions).filter((r) => running.has(r.talentId));
-  const doneSameDay = new Set();
-  for (const r of records) {
-    const col = days.indexOf(dateKey(new Date(recordAt(r))));
-    if (col === -1) continue;
-    const inst = r.slotInstance ? byKey.get(r.slotInstance) : null;
-    if (inst && days.indexOf(inst.day) === col) doneSameDay.add(inst.key);
-    const t = st.talents.find((x) => x.id === r.talentId);
-    cols[col].practices.push({ type: 'practice', talent: t, order: recordAt(r) });
+function progressLine(t) {
+  if (t.needsSetup || !t.rankValues) return null;
+  const entry = challengeEntry(state, t, new Date());
+  if (entry && entry.ready) {
+    return el('span', { class: 'chal-line small' },
+      el('span', { class: 'chal-box' }, entry.rank === STAR ? '★' : entry.rank), ' ', el('span', { class: 'muted' }, text('S482')));
   }
-  for (const i of instances) {
-    const col = days.indexOf(i.day);
-    if (col === -1 || doneSameDay.has(i.key)) continue;
-    const base = { talent: i.talent, order: i.talent.createdAt };
-    if (i.nextWeekOnly) {
-      cols[col].days.push({ ...base, type: 'nextWeek' });
-    } else if (i.done) {
-      const r = st.sessions.find((x) => x.slotInstance === i.key);
-      const d = r ? new Date(recordAt(r)) : i.date;
-      cols[col].days.push({ ...base, type: 'doneElsewhere', day: weekdayLabel(isoWeekday(d)) });
-    } else {
-      cols[col].days.push({ ...base, type: 'slot', inst: i });
+  const r = nextRank(t);
+  if (!r || r === STAR) return t.rank === 'S' ? el('span', { class: 'chal-line small' }, '★') : null;
+  const left = stepsToNextChallenge(t);
+  if (left === null) return null;
+  const from = t.rankValues[t.rank];
+  const total = t.step && from !== undefined
+    ? Math.max(left, Math.ceil(Math.abs(openingValue(t, r) - from) / t.step - 1e-9))
+    : left;
+  const shown = Math.min(total, 20);
+  const filled = Math.max(0, Math.min(shown, total - left));
+  const dots = Array.from({ length: shown }, (_, i) => (i < filled ? '●' : '○')).join('');
+  return el('span', { class: 'chal-line small num' },
+    el('span', { class: 'chal-dots', 'aria-hidden': 'true' }, dots), ' → ', el('span', { class: 'muted' }, r));
+}
+
+function talentRow(t, type, rerender) {
+  const row = el('div', { class: 'row row-tap row-talent', role: 'button', tabindex: '0' },
+    el('span', { class: 'row-main' },
+      el('span', { class: 'row-label' }, el('span', { class: 'talent-name' }, t.name)),
+      el('span', { class: 'row-sub muted small num' }, secondLine(t, type)),
+      progressLine(t)),
+    el('span', { class: 'rank-big' }, t.rank));
+  onLongPress(row, () => talentMenu(t, rerender), () => app.talent(t.id));
+  row.addEventListener('keydown', (e) => { if (e.key === 'Enter') app.talent(t.id); });
+  return row;
+}
+
+/** Active talents of a part in anchor order (the chosen day type), then the order they were added. */
+function inAnchorOrder(list, type) {
+  const order = new Map(anchorList(state, type).map((a, i) => [a.id, i]));
+  const pos = (t) => {
+    const id = baseAnchor(state, t, type);
+    return id === null ? 1e6 : (order.has(id) ? order.get(id) : 1e5);
+  };
+  return list.slice().sort((a, b) => pos(a) - pos(b) || a.createdAt - b.createdAt);
+}
+
+function dimGroup(dim, type, rerender) {
+  const use = slotUse(state, dim);
+  const talents = inAnchorOrder(state.talents.filter((t) => t.dimension === dim && t.role === 'active'), type);
+  return el('section', { class: 'group' },
+    el('div', { class: 'group-title-row dim-head' },
+      el('h2', { class: 'group-title' }, dimIcon(dim), ' ', dimLabel(dim)),
+      use.open > 0 ? el('span', { class: 'muted small' }, text('S378', { n: use.open })) : null),
+    talents.length ? el('div', { class: 'group-card' }, talents.map((t) => talentRow(t, type, rerender))) : null,
+    use.open === 0 ? el('p', { class: 'muted small group-note' }, text('S379', { dimension: dimLabel(dim) })) : null);
+}
+
+function foldGroup(key, label, list, onRow, { mark = '' } = {}) {
+  if (!list.length) return null;
+  const rows = [el('button', {
+    type: 'button',
+    class: 'row row-tap',
+    'aria-expanded': ui[key] ? 'true' : 'false',
+    onclick: () => {
+      ui[key] = !ui[key];
+      app.refresh({ force: true });
+    },
+  }, el('span', { class: 'row-label' }, mark, label), el('span', { class: 'row-value muted' }, String(list.length)), el('span', { class: 'chev muted' }, '›'))];
+  if (ui[key]) {
+    for (const t of list) {
+      rows.push(el('button', { type: 'button', class: 'row row-tap', onclick: () => onRow(t) },
+        el('span', { class: 'row-label' }, `${t.name} · ${rankText(t)}`)));
     }
   }
-  const out = cols.map((c) => [
-    ...c.practices.sort((a, b) => a.order - b.order),
-    ...c.days.sort((a, b) => a.order - b.order),
-  ]);
-  return { cols: out, hasNextWeek: instances.some((i) => i.nextWeekOnly), any: out.some((c) => c.length) };
-}
-
-function weekCalendar(now) {
-  const wk = weekKey(now);
-  const week = weekStats(wk, state, now);
-  const { cols, hasNextWeek, any } = weekColumns(state, now);
-  const today = dateKey(now);
-  const count = week.planned > 0 ? text('S139', { done: week.done, planned: week.planned }) : String(week.done);
-  const dates = [1, 2, 3, 4, 5, 6, 7].map((d) => {
-    const day = addDays(fromDateKey(wk), d - 1);
-    return el('span', { class: `cal-date${dateKey(day) === today ? ' is-today' : ''}` },
-      el('span', {}, weekdayLetter(d)), el('span', { class: 'num' }, String(day.getDate())));
-  });
-  const cell = (c) => {
-    const name = el('span', { class: 'cal-name' }, shortNameOf(c.talent));
-    if (c.type === 'practice') return el('span', { class: 'cal-cell filled' }, name, el('span', { class: 'num' }, '✓'));
-    if (c.type === 'doneElsewhere') return el('span', { class: 'cal-cell gray' }, name, el('span', { class: 'num' }, text('S301', { day: c.day })));
-    if (c.type === 'nextWeek') return el('span', { class: 'cal-cell gray' }, name, el('span', { class: 'num' }, '—'));
-    return el('button', {
-      type: 'button', class: 'cal-cell outlined', onclick: () => rescheduleSheet(c.inst, () => app.refresh()),
-    }, name, el('span', {}, raw('L167')));
-  };
-  const foot = [];
-  if (week.planned > 0) {
-    foot.push(el('p', { class: 'muted small' }, week.won ? text('S175') : text('S298', { n: Math.max(0, week.required - week.done) })));
-  }
-  foot.push(el('p', { class: 'muted small' }, text('S299')));
-  if (hasNextWeek) foot.push(el('p', { class: 'muted small' }, text('S300')));
-  return el('section', { class: 'card cal' },
-    el('div', { class: 'week-head' }, el('span', { class: 'small muted' }, raw('L95')), el('span', { class: 'num small' }, count)),
-    el('div', { class: 'cal-grid' }, dates),
-    any ? el('div', { class: 'cal-grid cal-cols' }, cols.map((c) => el('div', { class: 'cal-col' }, c.map(cell))))
-      : el('p', { class: 'muted small' }, text('S315')),
-    el('hr', { class: 'rule' }),
-    ...foot);
-}
-
-/** Third line of a talent row (5.2 item 3). */
-function statusLine(t) {
-  if (t.needsSetup) return text('S157', { talent: t.name });
-  const value = fmtValue(t, shownTarget(t));
-  const parts = [];
-  if (value && t.goal !== null && t.goal !== undefined) parts.push(text('S215', { value, goal: fmtValue(t, t.goal) }));
-  const entry = challengeEntry(state, t, new Date());
-  if (entry) parts.push(entry.rank === STAR ? text('S211') : text('S144', { rank: entry.rank }));
-  else if (t.plateau && t.plateau.active) parts.push(text('S147', { step: fmtStep(t, t.step, dirOf(t)) }));
-  else {
-    const n = stepsToNextChallenge(t);
-    const r = nextRank(t);
-    if (n !== null && r && r !== STAR) parts.push(text('S216', { rank: r, n }));
-  }
-  return parts.join(' · ');
+  return el('section', { class: 'group' }, el('div', { class: 'group-card' }, rows));
 }
 
 export function renderTalentsTab(root) {
-  const now = new Date();
-  const rerender = () => app.refresh();
-  const running = state.talents
-    .filter((t) => t.role !== 'dormant')
-    .sort((a, b) => a.createdAt - b.createdAt);
-  const rows = running.map((t) => {
-    const third = statusLine(t);
-    const row = el('div', { class: 'row row-tap row-talent', role: 'button', tabindex: '0' },
-      el('span', { class: 'row-main' },
-        el('span', { class: 'row-label' }, el('span', { class: 'talent-name' }, t.name)),
-        rankLadder(t.rank),
-        third ? el('span', { class: 'row-sub muted small num' }, third) : null),
-      el('span', { class: 'chev muted', 'aria-hidden': 'true' }, '›'));
-    onLongPress(row, () => talentMenu(t, rerender), () => app.talent(t.id));
-    return row;
+  const rerender = () => app.refresh({ force: true });
+  if (!ui.type) ui.type = dayType(new Date());
+  const seg = segmented([{ value: 'weekday', label: raw('L183')[0] }, { value: 'weekend', label: raw('L183')[1] }], ui.type, (v) => {
+    ui.type = v;
+    rerender();
   });
-  const use = slotUse(state);
-
   const dormant = state.talents.filter((t) => t.role === 'dormant');
-  const dormantRows = [];
-  if (dormant.length) {
-    dormantRows.push(el('button', {
-      type: 'button',
-      class: 'row row-tap',
-      onclick: () => {
-        dormantOpen = !dormantOpen;
-        rerender();
-      },
-    }, el('span', { class: 'row-label' }, raw('L91')), el('span', { class: 'row-value muted' }, String(dormant.length)), el('span', { class: 'chev muted' }, '›')));
-    if (dormantOpen) {
-      for (const t of dormant) {
-        dormantRows.push(el('button', { type: 'button', class: 'row row-tap', onclick: () => app.talent(t.id) },
-          el('span', { class: 'row-label' }, `${t.name} · ${rankText(t)}`)));
-      }
-    }
-  }
-
+  const mastered = state.talents.filter((t) => t.role === 'mastered');
   mount(root, el('div', { class: 'tab-page fade-in' },
     el('header', { class: 'page-head-tab' },
       el('h1', { class: 'big-title' }, raw('L81')[1]),
       el('button', {
         type: 'button', class: 'icon-btn plus', 'aria-label': raw('L20'), onclick: () => app.addTalent(),
       }, '+')),
-    weekCalendar(now),
-    el('section', { class: 'group' },
-      el('h2', { class: 'group-title' }, text('S212', { used: use.used, slots: use.slots })),
-      rows.length ? el('div', { class: 'group-card' }, rows) : null,
-      use.used >= use.slots ? el('p', { class: 'muted small' }, text('S213')) : null),
-    dormantRows.length ? el('section', { class: 'group' }, el('div', { class: 'group-card' }, dormantRows)) : null));
+    seg.node,
+    ...PRACTICE_DIMENSIONS.map((dim) => dimGroup(dim, ui.type, rerender)),
+    foldGroup('dormantOpen', raw('L91'), dormant, (t) => app.talent(t.id)),
+    foldGroup('masteredOpen', raw('L181')[3], mastered, (t) => app.talent(t.id), { mark: '✓ ' })));
 }

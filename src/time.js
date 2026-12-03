@@ -1,5 +1,7 @@
 // Local-time helpers. Everything uses the phone's local time; days switch at local midnight.
-// Fixed formats (spec section 2): time 'HH:MM' (24 h), weekday Mon-Sun, weeks start on Monday.
+// Fixed formats (spec section 2): time 'HH:MM' (24 h), weekday Sun-Sat, dates 'Nov 19'.
+// weekKey() is the Monday of the week (vault and old records); sundayKey() is the Sunday that
+// starts a week of the week records (spec 4.7, 6.1).
 
 import { raw } from './text.js';
 
@@ -40,6 +42,17 @@ export function isoWeekday(d) {
 /** Date key of the Monday that starts the week containing d. */
 export function weekKey(d) {
   return dateKey(addDays(startOfDay(d), 1 - isoWeekday(d)));
+}
+
+/** Date key of the Sunday that starts the week containing d (spec 6.1). */
+export function sundayKey(d) {
+  return dateKey(addDays(startOfDay(d), -d.getDay()));
+}
+
+/** 'weekday' (Mon-Fri) or 'weekend' (Sat, Sun) (spec 6.8). */
+export function dayType(d) {
+  const w = d.getDay();
+  return w === 0 || w === 6 ? 'weekend' : 'weekday';
 }
 
 export function addWeeks(key, n) {
@@ -116,12 +129,17 @@ export function dayLabel(d, now) {
   return weekdayLabel(isoWeekday(d));
 }
 
-/** Mon-Sun label for weekday 1-7. */
+/** Mon-Sun label for ISO weekday 1-7 (L55 lists Sun ... Sat after Today, Tomorrow, Yesterday). */
 export function weekdayLabel(weekday) {
-  return raw('L55')[weekday + 2];
+  return raw('L55')[3 + (weekday % 7)];
 }
 
-/** One-letter weekday (M T W T F S S), from L55. */
+/** 'Wed, Dec 2' (spec 5.1 header). */
+export function weekdayDate(d) {
+  return `${weekdayLabel(isoWeekday(d))}, ${monthDay(d)}`;
+}
+
+/** One-letter weekday (S M T W T F S), from L55. */
 export function weekdayLetter(weekday) {
   return weekdayLabel(weekday).charAt(0);
 }

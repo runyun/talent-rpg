@@ -59,6 +59,7 @@ export function openSheet(nodes, { onClose = null } = {}) {
   let dy = 0;
   panel.addEventListener('touchstart', (e) => {
     if (body.scrollTop > 0 && !handle.contains(e.target)) return;
+    if (e.target.closest && e.target.closest('.drag-handle')) return; // reordering a list
     y0 = e.touches[0].clientY;
     dy = 0;
   }, { passive: true });

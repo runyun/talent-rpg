@@ -1,13 +1,14 @@
-// Talent page and its pages (spec 5.8; part of the Talents tab): target and step, challenge entry,
-// focus, checks, records (Needs work, Challenges, Fixed, Old recordings), schedule, role,
-// rename (with short name), awaken and delete. Target & step (5.8.1).
+// Talent page and its pages (spec 5.8; part of the Talents tab). Stage 12: target, challenge
+// entry, focus, records, checks, Settings (Target & step, Mon–Fri and Sat–Sun anchors, part,
+// role) and Talent (rename, I'm becoming, 2-minute version, awaken, delete). The journey chart,
+// the Records page and Master it come in stage 15. Target & step (5.8.2).
 
 import { el, mount } from '../dom.js';
 import { text, raw } from '../text.js';
 import { CONFIG } from '../config.js';
-import { dateKey, fmtDateKey, monthDay, weekdayLabel } from '../time.js';
+import { dateKey, fmtDateKey, monthDay } from '../time.js';
 import {
-  fmtNumber, fmtStep, fmtValue, parseNumber, shortNameOf,
+  fmtNumber, fmtStep, fmtValue, parseNumber,
 } from '../format.js';
 import {
   state, talentById, saveTalent, deleteTalent, applyUpdates, deleteMedia, addMetric, newId,
@@ -16,17 +17,20 @@ import {
   computeRankValues, dirOf, roundValue, shownTarget,
 } from '../model/practice.js';
 import {
-  roleAllowed, roleChange, slotUse,
+  roleAllowed, roleChange, changeDimension,
 } from '../model/roles.js';
+import { dimLabel } from '../model/dims.js';
+import { relinkAfter, settingFor, settingName } from '../model/anchors.js';
 import { STAR, challengeEntry } from '../model/challenge.js';
 import {
-  backButton, group, navRow, rankLadder, segmented, confirmDeleteButton, swipeRow,
+  backButton, group, navRow, rankLadder, confirmDeleteButton, swipeRow,
   onLongPress, openSheet, closeSheet, textInput, numberInput, field, toggle, showNote,
 } from './widgets.js';
+import { textSheet } from './sheets.js';
+import { anchorSheet } from './anchors.js';
 import {
-  slotGroups, slotGroupSheet, addSlotsSheet, textSheet,
-} from './sheets.js';
-import { stepBlock, stepRange, stepFor } from './addTalent.js';
+  stepBlock, stepRange, stepFor, dimensionTiles,
+} from './addTalent.js';
 import { app } from './app.js';
 
 const isNum = (v) => v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v));
@@ -46,6 +50,11 @@ function challengeRecords(talentId) {
 
 function oldRecordings(talentId) {
   return state.media.filter((m) => m.talentId === talentId);
+}
+
+/** Delete a talent; talents set to come right after it take its place (spec 6.8). */
+export async function removeTalent(talentId) {
+  await deleteTalent(talentId, relinkAfter(state, talentId));
 }
 
 // ---- Role changes (6.13, 6.18) ----
@@ -90,28 +99,65 @@ function dormantSheet(t, onDone) {
   ], { onClose: () => { if (!changed) onDone({ soft: true }); } });
 }
 
-/** Rename: the name and the short name for the week calendar (5.8 item 8). */
-export function renameSheet(t, onDone) {
-  const name = textInput(t.name, { maxlength: 60 });
-  const short = textInput(t.shortName || shortNameOf(t), { maxlength: 6 });
+/** The role sheet (5.8 item 7): Active (gray when the part's slots are full, S379), Dormant. */
+function roleSheet(t, onDone) {
+  const canWake = roleAllowed(state, t.id, 'active');
+  const note = el('p', { class: 'muted small', hidden: true }, text('S379', { dimension: dimLabel(t.dimension) }));
+  const pick = (role) => {
+    if (role === 'active' && !canWake) {
+      note.hidden = false;
+      return;
+    }
+    closeSheet({ instant: true });
+    changeRole(talentById(t.id), role, onDone);
+  };
+  const row = (role, label) => el('button', {
+    type: 'button',
+    class: `row row-tap${role === 'active' && !canWake && t.role !== 'active' ? ' off' : ''}`,
+    onclick: () => pick(role),
+  }, el('span', { class: 'row-label' }, label), el('span', { class: 'row-value' }, t.role === role ? '✓' : ''));
   openSheet([
-    el('h2', { class: 'sheet-title' }, raw('L18')),
-    name,
-    field(raw('L165'), short, el('p', { class: 'muted small' }, text('S316'))),
-    el('button', {
-      type: 'button',
-      class: 'btn btn-primary',
-      onclick: async () => {
-        const v = name.value.trim();
-        if (!v) return;
-        const s = [...short.value.trim()].slice(0, 6).join('');
-        await saveTalent({ ...talentById(t.id), name: v, shortName: s || null });
-        closeSheet();
-        onDone();
-      },
-    }, raw('L21')),
+    el('h2', { class: 'sheet-title' }, raw('L128')[5]),
+    el('div', { class: 'group-card' }, row('active', raw('L166')), row('dormant', raw('L47'))),
+    note,
     el('button', { type: 'button', class: 'btn btn-text-wide', onclick: () => closeSheet() }, raw('L03')),
   ]);
+}
+
+/** The part sheet (5.8 item 7): a full part makes the talent dormant (S389 first). */
+function dimensionSheet(t, onDone) {
+  let dim = t.dimension;
+  const save = el('button', {
+    type: 'button',
+    class: 'btn btn-primary btn-main',
+    onclick: async () => {
+      if (!dim) return;
+      save.disabled = true;
+      await saveTalent(changeDimension(state, talentById(t.id), dim));
+      closeSheet();
+      onDone();
+    },
+  }, raw('L21'));
+  const tiles = dimensionTiles(dim, (d) => { dim = d; }, { exceptId: t.id, compact: true });
+  openSheet([
+    el('h2', { class: 'sheet-title' }, raw('L128')[4]),
+    tiles.node,
+    save,
+    el('button', { type: 'button', class: 'btn btn-text-wide', onclick: () => closeSheet() }, raw('L03')),
+  ]);
+}
+
+/** Rename (5.8 item 8). */
+export function renameSheet(t, onDone) {
+  textSheet({
+    title: raw('L18'),
+    value: t.name,
+    maxlength: 60,
+    onSave: async (v) => {
+      await saveTalent({ ...talentById(t.id), name: v });
+      onDone();
+    },
+  });
 }
 
 /** Long-press menu on a Talents row (5.2 item 3): Rename, Dormant (asks first), Delete. */
@@ -128,7 +174,7 @@ export function talentMenu(t, onDone) {
       },
     }, raw('L47')),
     confirmDeleteButton(async () => {
-      await deleteTalent(t.id);
+      await removeTalent(t.id);
       closeSheet();
       onDone();
     }),
@@ -136,11 +182,18 @@ export function talentMenu(t, onDone) {
   ].filter(Boolean));
 }
 
+/** The anchor of a day type for a Settings cell or a Talents row: name, Off (S380 / S381) or null. */
+export function anchorText(t, type) {
+  const s = settingFor(t, type);
+  if (s && s.kind === 'off') return text(type === 'weekend' ? 'S380' : 'S381');
+  return settingName(state, s, (name) => text('L188', { talent: name }, 1));
+}
+
 // ---- Talent page ----
 
 /**
- * The values under the ladder (5.8 item 1): the stored rank values after Find your start; before
- * it, cut from the estimate on the spot (not saved) with S337 under the ladder. None for Set up.
+ * The values under the ladder: the stored rank values after Find your start; before it, cut
+ * from the estimate on the spot (not saved) with S337 under the ladder. None for Set up.
  */
 function ladderValues(t) {
   if (t.needsSetup) return null;
@@ -164,11 +217,7 @@ export function renderTalent(root, talentId, { openChecks = false } = {}) {
   const L128 = raw('L128');
   const rerender = () => app.refresh();
   const ladder = ladderValues(t);
-
   const target = fmtValue(t, shownTarget(t));
-  const goalStep = t.goal !== null && t.goal !== undefined && t.step
-    ? text('S217', { goal: fmtValue(t, t.goal), step: fmtStep(t, t.step, dirOf(t)) })
-    : null;
 
   // Challenge entry (same as the Today card), and the plateau note once (5.8 item 3).
   const top = [];
@@ -185,88 +234,122 @@ export function renderTalent(root, talentId, { openChecks = false } = {}) {
     saveTalent({ ...t, plateau: { ...t.plateau, noteShown: true } });
   }
 
-  const practice = [
-    t.needsSetup ? navRow(raw('L105'), null, () => app.setup(t.id)) : null,
-    navRow(L128[0], t.focus, () => textSheet({
-      title: L128[0],
-      value: t.focus,
-      maxlength: 80,
+  const focus = navRow(L128[0], t.focus || '—', () => textSheet({
+    title: L128[0],
+    value: t.focus,
+    maxlength: 80,
+    onSave: async (v) => {
+      await saveTalent({ ...talentById(t.id), focus: v });
+      addMetric({ type: 'focusEdit', at: Date.now(), talentId: t.id });
+      rerender();
+    },
+  }));
+
+  const records = [
+    navRow(L128[8], String((t.needsWork || []).length), () => app.needsWork(t.id)),
+    navRow(L128[9], String(oldTrials(t.id).length + challengeRecords(t.id).length), () => app.talentPage(t.id, 'challenges')),
+    navRow(L128[10], String((t.fixed || []).length), () => app.talentPage(t.id, 'fixed')),
+    oldRecordings(t.id).length ? navRow(L128[12], String(oldRecordings(t.id).length), () => app.talentPage(t.id, 'recordings')) : null,
+  ];
+
+  const checks = (t.checks || []).filter(Boolean).map((c) => navRow(c, null, () => checksSheet(t, rerender)));
+  if (checks.length < 3) {
+    checks.push(el('button', { type: 'button', class: 'row row-tap', onclick: () => checksSheet(t, rerender) },
+      el('span', { class: 'row-label' }, raw('L130'))));
+  }
+
+  // Settings (5.8 item 7).
+  const dir = dirOf(t);
+  const start = t.start !== null && t.start !== undefined ? t.start : t.estimate;
+  const settings = [
+    t.needsSetup ? navRow(raw('L105'), null, () => app.setup(t.id))
+      : navRow(L128[1], t.step ? text('S382', {
+        start: fmtNumber(start, t.wholeNumbers), goal: fmtValue(t, t.goal), step: fmtStep(t, t.step, dir),
+      }) : null, () => app.targetStep(t.id)),
+    navRow(L128[2], anchorText(t, 'weekday'), () => anchorSheet(t, rerender, { type: 'weekday' })),
+    navRow(L128[3], anchorText(t, 'weekend'), () => anchorSheet(t, rerender, { type: 'weekend' })),
+    navRow(L128[4], t.dimension ? dimLabel(t.dimension) : '—', () => dimensionSheet(t, rerender)),
+    navRow(L128[5], raw(t.role === 'dormant' ? 'L47' : 'L166'), () => roleSheet(t, (o) => {
+      if (o && o.soft) app.refresh();
+      else rerender();
+    })),
+  ];
+
+  // Talent (5.8 item 8).
+  const talentRows = [
+    navRow(raw('L18'), null, () => renameSheet(t, rerender)),
+    navRow(L128[6], t.identity || null, () => textSheet({
+      title: L128[6],
+      value: t.identity || '',
+      maxlength: 60,
       onSave: async (v) => {
-        await saveTalent({ ...talentById(t.id), focus: v });
-        addMetric({ type: 'focusEdit', at: Date.now(), talentId: t.id });
+        await saveTalent({ ...talentById(t.id), identity: v });
         rerender();
       },
     })),
-    t.needsSetup ? null : navRow(L128[1], null, () => app.targetStep(t.id)),
-    navRow(L128[2], String((t.checks || []).length), () => checksSheet(t, rerender)),
+    navRow(L128[7], t.quickPlan || null, () => textSheet({
+      title: L128[7],
+      value: t.quickPlan || '',
+      maxlength: 80,
+      help: text('S397'),
+      onSave: async (v) => {
+        await saveTalent({ ...talentById(t.id), quickPlan: v });
+        rerender();
+      },
+    })),
+    t.role === 'dormant' ? el('button', {
+      type: 'button',
+      class: 'row row-tap',
+      onclick: () => {
+        if (!roleAllowed(state, t.id, 'active')) {
+          showNote(text('S379', { dimension: dimLabel(t.dimension) }));
+          return;
+        }
+        changeRole(talentById(t.id), 'active', rerender);
+      },
+    }, el('span', { class: 'row-label' }, raw('L19'))) : null,
+    deleteRow(t),
   ];
 
-  const records = [
-    navRow(L128[3], String((t.needsWork || []).length), () => app.needsWork(t.id)),
-    navRow(L128[4], String(oldTrials(t.id).length + challengeRecords(t.id).length), () => app.talentPage(t.id, 'challenges')),
-    navRow(L128[5], String((t.fixed || []).length), () => app.talentPage(t.id, 'fixed')),
-    oldRecordings(t.id).length ? navRow(L128[6], String(oldRecordings(t.id).length), () => app.talentPage(t.id, 'recordings')) : null,
-  ];
-
-  // Schedule (5.8 item 6): "Mon, Wed" with the anchor on the right; the same anchor is one row.
-  const schedule = slotGroups(t.id).map((slots) => {
-    const days = slots.map((s) => weekdayLabel(s.weekday)).join(', ');
-    return navRow(days, slots[0].anchor || null, () => slotGroupSheet(slots, rerender));
-  });
-  schedule.push(el('button', { type: 'button', class: 'row row-tap', onclick: () => addSlotsSheet(t, rerender) },
-    el('span', { class: 'row-label' }, raw('L75'))));
-
-  // Role (spec 5.8 item 7): Active / Dormant. Active is gray while the slots are full (L56).
-  const limitNote = el('p', { class: 'muted small', hidden: true });
-  const isDormant = t.role === 'dormant';
-  const canWake = roleAllowed(state, t.id, 'active');
-  const showLimit = () => {
-    limitNote.textContent = text('L56', { count: slotUse(state, t.id).slots });
-    limitNote.hidden = false;
-  };
-  const roleSeg = segmented([
-    { value: 'active', label: raw('L166'), disabled: isDormant && !canWake },
-    { value: 'dormant', label: raw('L47') },
-  ], isDormant ? 'dormant' : 'active', (role) => changeRole(talentById(t.id), role, (o) => {
-    // Cancelled: nothing changed, so the page is drawn again with the old choice.
-    if (o && o.soft) app.refresh();
-    else rerender();
-  }), { onDisabled: showLimit });
-
-  // Awaken (6.18): the same as choosing Active.
-  const awaken = isDormant ? el('button', {
-    type: 'button',
-    class: `btn${canWake ? '' : ' off'}`,
-    onclick: () => {
-      if (!canWake) {
-        showLimit();
-        return;
-      }
-      changeRole(talentById(t.id), 'active', rerender);
-    },
-  }, raw('L19')) : null;
-
+  const sub = [t.dimension ? dimLabel(t.dimension) : null, rankLabelOf(t)].filter(Boolean).join(' · ');
   mount(root, el('section', { class: 'page fade-in' },
     pageTop(),
-    el('div', { class: 'page-head' }, el('h1', { class: 'page-title' }, t.name)),
+    el('div', { class: 'page-head' }, el('h1', { class: 'page-title' }, t.name), el('p', { class: 'muted small' }, sub)),
     rankLadder(t.rank, ladder),
     ladder && ladder.estimated ? el('p', { class: 'muted small' }, text('S337')) : null,
     el('div', { class: 'target-row' },
-      el('div', {}, el('span', { class: 'part-label small muted' }, raw('L97')), el('span', { class: 'target-mid num' }, target || '')),
-      goalStep ? el('span', { class: 'muted small num' }, goalStep) : null),
+      el('div', {}, el('span', { class: 'part-label small muted' }, raw('L97')), el('span', { class: 'target-mid num' }, target || ''))),
     ...top,
-    group(L127[0], practice),
+    el('section', { class: 'group' }, el('div', { class: 'group-card' }, focus)),
     group(L127[1], records),
-    group(L127[2], schedule),
-    el('section', { class: 'group' }, el('h2', { class: 'group-title' }, L127[3]), roleSeg.node, limitNote),
-    el('div', { class: 'stack page-end' },
-      el('button', { type: 'button', class: 'btn', onclick: () => renameSheet(t, rerender) }, raw('L18')),
-      awaken,
-      confirmDeleteButton(async () => {
-        await deleteTalent(t.id);
-        app.tab('talents');
-      }))));
+    group(L127[2], checks),
+    group(L127[3], settings),
+    group(L127[4], talentRows)));
   if (openChecks) checksSheet(t, rerender);
+}
+
+function rankLabelOf(t) {
+  return t.rank === 'S' && t.stars ? text('S277', { count: t.stars }) : text('L48', { rank: t.rank });
+}
+
+/** "Delete talent ›" that asks once more (L17), then deletes. */
+function deleteRow(t) {
+  let armed = false;
+  const label = el('span', { class: 'row-label' }, raw('L128')[13]);
+  return el('button', {
+    type: 'button',
+    class: 'row row-tap',
+    onclick: async (e) => {
+      if (!armed) {
+        armed = true;
+        label.textContent = raw('L17');
+        return;
+      }
+      e.currentTarget.disabled = true;
+      await removeTalent(t.id);
+      app.tab('talents');
+    },
+  }, label, el('span', { class: 'chev muted', 'aria-hidden': 'true' }, '›'));
 }
 
 // ---- Target & step (5.8.1) ----
@@ -365,7 +448,7 @@ function checksSheet(t, onSaved) {
   const current = (t.checks || []).slice();
   const inputs = [0, 1, 2].map((i) => textInput(current[i] || '', { maxlength: 80 }));
   openSheet([
-    el('h2', { class: 'sheet-title' }, raw('L128')[2]),
+    el('h2', { class: 'sheet-title' }, raw('L127')[2]),
     ...inputs,
     el('button', {
       type: 'button',
@@ -468,7 +551,7 @@ export function renderTalentPage(root, talentId, which) {
   let title;
   let body;
   if (which === 'challenges') {
-    title = L128[4];
+    title = L128[9];
     const resultWord = (r) => raw(r.result === 'passed' ? 'L111' : 'L112');
     const items = [
       ...oldTrials(t.id).map((r) => ({ at: r.at || 0, line: text('S283', { date: fmtDateKey(r.date), value: fmtValue(t, r.value) }) })),
@@ -484,7 +567,7 @@ export function renderTalentPage(root, talentId, which) {
     const rows = items.sort((a, b) => b.at - a.at).map((x) => el('div', { class: 'row' }, el('span', { class: 'row-label num' }, x.line)));
     body = [el('section', { class: 'group' }, rows.length ? el('div', { class: 'group-card' }, rows) : null)];
   } else if (which === 'fixed') {
-    title = L128[5];
+    title = L128[10];
     const rows = (t.fixed || []).map((f, i) => {
       const row = el('div', { class: 'row' }, el('span', { class: 'row-label' }, f.text), el('span', { class: 'row-value muted small num' }, fmtDateKey(f.fixedAt)));
       onLongPress(row, () => openSheet([
@@ -501,7 +584,7 @@ export function renderTalentPage(root, talentId, which) {
     }).reverse();
     body = [el('section', { class: 'group' }, rows.length ? el('div', { class: 'group-card' }, rows) : null)];
   } else {
-    title = L128[6];
+    title = L128[12];
     const rows = oldRecordings(t.id).slice().reverse().map((m) => el('div', { class: 'row row-media' },
       el('span', { class: 'row-label small muted num' }, monthDay(new Date(m.createdAt))),
       mediaNode(m),

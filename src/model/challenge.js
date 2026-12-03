@@ -1,11 +1,11 @@
-// Rank challenges, Checkpoint, plateau, return and Gate (spec 6.13, 6.14, 6.16, 7.1-7.4).
+// Rank challenges and plateau (spec 7.1-7.4).
 
 import { CONFIG } from '../config.js';
-import { DAY, dateKey } from '../time.js';
+import { dateKey } from '../time.js';
 import {
-  atLeast, dirOf, rankIndex, roundValue, stepBack, stepToward,
+  atLeast, dirOf, rankIndex, roundValue, stepToward,
 } from './practice.js';
-import { recordAt } from './schedule.js';
+import { recordDate } from './records.js';
 
 const RANKS = CONFIG.ranks;
 export const STAR = 'STAR'; // openRank of a star challenge after Rank S
@@ -63,7 +63,7 @@ export function openAfterPass(t, value, goalPasses) {
 /** Records of this talent today. */
 export function practicedTodayTalent(state, talentId, now) {
   const today = dateKey(now);
-  return state.sessions.some((r) => r.talentId === talentId && dateKey(new Date(recordAt(r))) === today);
+  return state.sessions.some((r) => r.talentId === talentId && recordDate(r) === today);
 }
 
 /**
@@ -72,7 +72,7 @@ export function practicedTodayTalent(state, talentId, now) {
  */
 export function challengeEntry(state, t, now) {
   const c = ch(t);
-  if (!c.openRank || t.role === 'dormant' || !t.rankValues) return null;
+  if (!c.openRank || t.role !== 'active' || !t.rankValues) return null;
   let ready = !practicedTodayTalent(state, t.id, now);
   if (c.failedAt && (c.failedAt >= dateKey(now) || !c.practicedSinceFail)) ready = false;
   return { rank: c.openRank, value: challengeValue(t, c.openRank), ready };
@@ -110,7 +110,7 @@ export function maybeStartPlateau(t, bouncedValue, today) {
     ...t,
     step: halvedStep(t),
     plateau: {
-      active: true, since: today, value: bouncedValue, checkpointOffered: false, noteShown: false,
+      active: true, since: today, value: bouncedValue, noteShown: false, checkChanged: false,
     },
   };
 }
@@ -121,37 +121,4 @@ export function maybeEndPlateau(t) {
   const bounces = { ...(t.bounces || {}) };
   delete bounces[String(t.plateau.value)];
   return { talent: { ...t, bounces, plateau: { ...t.plateau, active: false } }, ended: true };
-}
-
-// ---- Return after 7 days (6.16) ----
-
-/** At open: every running talent's target one step easier, once per absence. */
-export function returnUpdates(state, now) {
-  const p = state.player;
-  if (!p.lastPracticedAt || now.getTime() - p.lastPracticedAt < CONFIG.returnAfterDays * DAY) return null;
-  if (p.returnHandledFor === p.lastPracticedAt) return null;
-  const talents = state.talents
-    .filter((t) => t.role !== 'dormant' && t.target !== null && t.target !== undefined && t.start !== null && t.start !== undefined)
-    .map((t) => ({
-      ...t, target: stepBack(t, t.target), passStreak: 0, missStreak: 0,
-    }));
-  return { talents, player: { ...p, returnHandledFor: p.lastPracticedAt, returnActive: true } };
-}
-
-// ---- Gate (6.14) ----
-
-/**
- * The Gate talent id of a week (spec 6.14): the one picked on the Sunday card; otherwise (or when
- * it is now dormant or deleted) the first Active talent in the order they were added; else none.
- */
-export function gateFor(state, weekStart) {
-  const picked = (state.player.gate || []).find((g) => g.weekStart === weekStart);
-  const ok = (id) => state.talents.some((t) => t.id === id && t.role !== 'dormant');
-  if (picked && ok(picked.talentId)) return picked.talentId;
-  const first = state.talents.filter((t) => t.role !== 'dormant').sort((a, b) => a.createdAt - b.createdAt)[0];
-  return first ? first.id : null;
-}
-
-export function gateExp(exp) {
-  return Math.round(exp * CONFIG.gateMultiplier);
 }

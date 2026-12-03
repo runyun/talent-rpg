@@ -1,5 +1,5 @@
-// Appearance (spec 5.13, 7.6): themes, finish effects and legendary titles (badges were retired
-// in data v6, title frames in v7). The price is written once, next to the group title (S334).
+// Appearance (spec 5.13, 7.6): themes and finish effects. The price is written once, next to the
+// group title (S334). Legendary titles became titles in data v8 (spec 4.13 item 6).
 // Tap a tile for a full-screen preview with Buy / Use.
 // A theme preview is the whole Today, drawn by Today's own code with the sample data (X01-X10)
 // inside a small frame that carries the app's CSS and that theme, so it looks exactly like Today
@@ -11,6 +11,8 @@ import { ITEMS } from '../strings.js';
 import { CONFIG } from '../config.js';
 import { state, savePlayer } from '../store.js';
 import { DEFAULT_THEME, THEME_IDS } from '../themes.js';
+
+const LATER_THEMES = ['metro', 'chapter', 'orbit', 'gauge'];
 import { FINISH_EFFECTS } from '../data/room.js';
 import { effectSvg } from './effects.js';
 import { backButton } from './widgets.js';
@@ -22,12 +24,6 @@ export function applyTheme(code) {
   document.documentElement.dataset.theme = THEME_IDS.includes(code) ? code : DEFAULT_THEME;
 }
 
-/** The legendary title in use (Today's title row, in place of Lv): text only, no frame. */
-export function titleNode(player) {
-  const title = player.equipped && player.equipped.title;
-  if (!title) return null;
-  return el('span', { class: 'legend-title' }, title);
-}
 
 function owned(kind) {
   return (state.player.owned && state.player.owned[kind]) || [];
@@ -115,10 +111,6 @@ function effectDemo(code) {
     play);
 }
 
-/** A legendary title as Today's title row shows it (gray, no frame). */
-function titleShot(title) {
-  return el('span', { class: 'title-shot' }, el('span', { class: 'today-lv muted' }, title));
-}
 
 // ---- Items ----
 
@@ -228,6 +220,7 @@ export function renderAppearance(root) {
   const L68 = raw('L68');
   const prices = CONFIG.prices;
 
+  // Metro, Chapter, Orbit and Gauge are drawn in stage 17; until then they are not offered.
   const themes = THEME_IDS.map((code, i) => ({
     kind: 'themes',
     slot: 'theme',
@@ -237,19 +230,15 @@ export function renderAppearance(root) {
     swipe: true,
     tile: () => themeShot(code),
     big: () => themeShot(code, { ...screenSize(), lazy: false }),
-  }));
+  })).filter((x) => !LATER_THEMES.includes(x.code));
   const effects = FINISH_EFFECTS.map((f) => ({
     kind: 'finishEffects', slot: 'finishEffect', code: f.code, name: f.name, price: f.price, tile: () => effectTile(f.code), big: () => effectDemo(f.code),
-  }));
-  const legendary = owned('legendaryTitles').map((title) => ({
-    kind: 'legendaryTitles', slot: 'title', code: title, name: title, price: 0, tile: () => titleShot(title), big: () => titleShot(title),
   }));
 
   mount(root, el('section', { class: 'page fade-in' },
     el('div', { class: 'page-top' }, backButton(() => app.back())),
-    el('h1', { class: 'page-title' }, raw('L82')[2]),
+    el('h1', { class: 'page-title' }, raw('L82')[4]),
     el('p', { class: 'muted' }, text('S267', { n: state.player.mana || 0 })),
     itemGroup(L68[0], prices.theme, themes, 2),
-    itemGroup(L68[1], prices.finishEffect, effects, 3),
-    itemGroup(L68[2], null, legendary, 2)));
+    itemGroup(L68[1], prices.finishEffect, effects, 3)));
 }

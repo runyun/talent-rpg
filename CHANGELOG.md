@@ -1,5 +1,40 @@
 # Changelog
 
+## 0.10.0 (stage-12-v8)
+
+Five parts of you. Data schema v8 with a migration from v7.
+
+- Data v8 and migration (all or nothing; nothing is lost). Before the upgrade, every store is copied to a backup database. If the upgrade fails, IndexedDB rolls it back, the old data and the backup stay, and the next open tries again.
+  - Talents get a part of you (picked once after the update), weekday and weekend anchors (from the old practice days: the most common anchor of the weekdays and of the weekend; no days there = Off; same = Same), a 2-minute version, "I'm becoming" and their best value. Short names and the Checkpoint flag are dropped.
+  - Anchors are a new store: the five default anchors plus every old anchor text. An old text that matches a default name, ignoring case, uses the default.
+  - Slots per part: max(1 + talents there that reached Rank C (up to 3), Active talents there). No Active talent is made dormant.
+  - Each part's Lv comes from the last 14 days. It is recorded without Mana, companions or congratulations.
+  - Legendary titles become titles (with the date they were won). Retired themes (Message, Folder, Dial, Stack) return 30 Mana each, and Mono is used. The pending jackpot moves to the new payout.
+  - Weeks start on Sunday. Old stress scores are kept for Copy data. Logbooks stay read-only. Practice days, slot instances, EXP, crits, Gate and weekly wins are removed.
+- After the update, before Today: "Pick a part of you for each talent." (Done once all are picked), then the bedtime page.
+- First use: Registration complete with the five parts, then the bedtime page, then the first talent.
+- Removed: EXP and Lv, weekly wins and streaks, the Sunday card, Gate, practice days and time slots, reschedule, critical hits, Checkpoint, Logbooks (screens only), legendary titles, and the Check group with its rules and screens.
+- Today, simple form for this stage: the date and title in use, then the day's talents grouped by anchor (Anytime today last). The next talent is the big card, the others are rows (tap one to bring it up), and the talents done today fold into "✓ {n} done today". I practiced, Quick and More act on the big card.
+- Report sheet: checks start on (tap the ones you missed), Passed / Not yet, and + Needs work. Find your start uses a -/+ stepper. Quick shows the 2-minute version (or the old choices) and how long the part stays safe.
+- Finish screens: Passed (with new best), Not yet (with your own Not-yet-to-pass count), Quick ✓ with "Safe until", and Start set with the rank values. They also show a first new Lv of a part, Mana, vault lines and the jackpot payout.
+- Talents tab: Mon–Fri | Sat–Sun, one group per part with its open slots, rows with rank, anchor, "{value} of {goal}" and challenge progress dots, a "slots full" note, Dormant and Mastered.
+- Add talent in 6 pages:
+  - 1: name, goal and I'm becoming.
+  - 2: part of you, with open slots or "Full · starts dormant".
+  - 3: focus and 2-minute version.
+  - 4: now, goal and step.
+  - 5: checks.
+  - 6: anchors, with weekends the same or different.
+- Ask AI also reads Part / Dimension. When it reads enough, the talent is saved and one page asks for the part and the anchors.
+- Anchor sheet: Mon–Fri | Sat–Sun. Drag ≡ to set each day type's order, + New anchor, "After {talent}" (no loops), and Not on weekdays / weekends. Long-press an anchor to rename or delete it. Deleting a talent moves the talents that came right after it to its place.
+- Talent page: Settings (Target & step, Mon–Fri, Sat–Sun, Dimension, Role) and Talent (Rename, I'm becoming, 2-minute version, Awaken, Delete talent).
+- Slots per part: a part's first talent at Rank C opens one more slot there (up to 3). Each rank gives 15 Mana, and a part's first new Lv gives 10.
+- System Vault: a jackpot pays 50 Mana now and 10 on each later practice day. A prize line is "Draw #{n} · Prize · +10 Mana". Legendary titles are no longer won.
+- Settings: Practice, World, Data. Copy data for review uses the new sections, by week starting on Sunday.
+- Guide: Practice, Growth, Records, World and Rewards. A tag shows only when a feature is Locked or Off, and Five rings lists the five parts.
+- Appearance: Themes and Finish effects. Metro, Chapter, Orbit and Gauge come in a later stage.
+- Copy: follows the new copy sheet; deleted codes are removed from the copy file and the code.
+
 ## 0.9.1-b (stage-12-fix)
 
 - World: Feed | Companions | Vault (no Vault before it unlocks; only the Vault when companions are off). Companions lists the companions who have joined, earliest first, with "{n} companions" on top and "{talent} · Rank {rank}" under each name; tap one for the profile. Companions who have not joined are not shown, and nothing is ranked.

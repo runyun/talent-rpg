@@ -11,8 +11,6 @@
 // Everything is reproducible: numbers come from SHA-256 of the draw date and its tickets.
 
 import { CONFIG } from '../config.js';
-import { ITEMS } from '../strings.js';
-import { text } from '../text.js';
 import { makeRng } from '../rng.js';
 import {
   at, dateKey, fromDateKey, addDays, isoWeekday,
@@ -163,53 +161,50 @@ export async function computeDraw(k, tickets, carry) {
   return { record, carry: poolAfter };
 }
 
-/** The legendary title for your next jackpot (in order, starting over after the last). */
-export function nextLegendary(owned) {
-  const list = ITEMS.legendaryTitles;
-  return list[(owned || []).length % list.length];
-}
-
 /**
- * Apply unrevealed draws to the player at reveal time (spec 7.8): prizes and jackpots.
- * Returns { player, lines: [{ key, vars }], drawKeys }.
+ * Apply unrevealed draws to the player at reveal time (spec 7.8): prizes (Mana x10 for each
+ * ticket with 2 numbers) and jackpots (50 now, the rest later; the jackpot screen waits in
+ * pendingJackpotScreen). Returns { player, lines: [{ label, key, vars, balls }], jackpotNow }.
+ * One draw: its line (S481 with S42, or S41). Two or more: one line S44. Never "almost".
  */
 export function revealDraws(player, draws) {
   const p = {
     ...player,
-    owned: { ...player.owned, legendaryTitles: [...(player.owned.legendaryTitles || [])] },
-    pendingPrize: { ...(player.pendingPrize || { total: 0, remaining: 0 }) },
+    jackpotPayout: { ...(player.jackpotPayout || { remaining: 0, lastPaidDate: null }) },
+    pendingJackpotScreen: [...(player.pendingJackpotScreen || [])],
   };
-  const lines = [];
   let prizeCount = 0;
-  let jackpotCount = 0;
-  const detail = [];
+  let jackpotNow = 0;
+  const single = [];
   for (const d of draws) {
-    const dLines = [];
-    for (let j = 0; j < d.you.jackpots; j += 1) {
-      const title = nextLegendary(p.owned.legendaryTitles);
-      p.owned.legendaryTitles.push(title);
-      p.pendingPrize.total += d.share;
-      p.pendingPrize.remaining += d.share;
-      jackpotCount += 1;
-      dLines.push({ key: 'S43', vars: { draw: d.draw, pool: d.share, title } });
+    const share = d.you.jackpots * (d.share || 0);
+    if (share > 0) {
+      const now = Math.min(V.jackpotNow, share);
+      p.mana = (p.mana || 0) + now;
+      jackpotNow += now;
+      p.jackpotPayout.remaining += share - now;
+      p.pendingJackpotScreen.push({ draw: d.draw, amount: share });
     }
-    // Every prize is Mana x10, also for draws computed before data v7 (spec 7.8).
-    for (let j = 0; j < d.you.prizes.length; j += 1) {
-      p.mana = (p.mana || 0) + V.prizeMana;
-      const label = text('L73', { n: V.prizeMana });
-      prizeCount += 1;
-      dLines.push({ key: 'S42', vars: { draw: d.draw, prize: label } });
+    const prizes = d.you.prizes.length;
+    if (prizes) {
+      p.mana = (p.mana || 0) + prizes * V.prizeMana;
+      prizeCount += prizes;
     }
-    if (!dLines.length) {
-      const [a, b, c] = d.numbers;
-      dLines.push({ key: 'S41', vars: { draw: d.draw, a, b, c, count: d.you.tickets } });
+    if (draws.length === 1) {
+      if (prizes) {
+        single.push({
+          label: { key: 'S481', vars: { draw: d.draw } },
+          key: 'S42',
+          vars: { m: prizes * V.prizeMana },
+          numbers: d.numbers,
+        });
+      } else if (!share) {
+        single.push({ key: 'S41', vars: { draw: d.draw } });
+      }
     }
-    detail.push(...dLines);
   }
-  // One draw: its own lines. Two or more: one summary line (spec 7.8). Never "almost".
-  if (draws.length === 1) lines.push(...detail);
-  else if (draws.length > 1) lines.push({ key: 'S44', vars: { count: draws.length, x: prizeCount, y: jackpotCount } });
-  return { player: p, lines, drawKeys: draws.map((d) => d.draw) };
+  const lines = draws.length > 1 ? [{ key: 'S44', vars: { count: draws.length, x: prizeCount } }] : single;
+  return { player: p, lines, jackpotNow };
 }
 
 /**
@@ -273,17 +268,20 @@ export function currentPool(vault, tickets, now) {
   return vault.carry + tickets.filter((t) => t.draw === next && t.createdAt <= now.getTime()).length;
 }
 
-/** Release 1/5 of the pending jackpot after a practice (spec 7.8). */
-export function releasePending(player) {
-  const pend = player.pendingPrize || { total: 0, remaining: 0 };
-  if (!pend.remaining) return null;
-  const m = Math.min(pend.remaining, Math.ceil(pend.total * V.pendingReleaseRatio));
-  const remaining = pend.remaining - m;
+/**
+ * The jackpot share still to pay (spec 7.8): 10 on each practice day (the first practice of the
+ * day that is not Quick). Returns null, or { player, line: S45 }.
+ */
+export function releasePending(player, today) {
+  const pay = player.jackpotPayout || { remaining: 0, lastPaidDate: null };
+  if (!pay.remaining || pay.lastPaidDate === today) return null;
+  const m = Math.min(pay.remaining, V.jackpotPerDay);
+  const remaining = pay.remaining - m;
   return {
     player: {
       ...player,
       mana: (player.mana || 0) + m,
-      pendingPrize: { total: remaining ? pend.total : 0, remaining },
+      jackpotPayout: { remaining, lastPaidDate: today },
     },
     line: { key: 'S45', vars: { m, r: remaining } },
   };

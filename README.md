@@ -17,9 +17,9 @@ An offline web app for iPhone that tells you what to reach today, lets you repor
 | `src/text.js` | Fills `{variables}` in copy, drops parts with missing values, singular/plural |
 | `src/config.js` | All tunable numbers |
 | `src/db.js` | IndexedDB schema and step-by-step migrations |
-| `src/migrateV5.js`, `migrateV6.js`, `migrateV7.js` | Data v4 (or v3) to v5, v5 to v6, v6 to v7 |
+| `src/migrateV5.js` ... `migrateV8.js` | Data v4 (or v3) to v5, v5 to v6, v6 to v7, v7 to v8 (a backup copy is made before each upgrade) |
 | `src/format.js` | Number and value display |
-| `src/model/` | Rules: practice, schedule, records, Today cards, roles, vault, companions |
+| `src/model/` | Rules: parts of you, anchors, practice, records, Today, roles, vault, companions |
 | `src/ui/` | Screens |
 
 ## Releasing a version

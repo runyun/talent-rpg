@@ -1,11 +1,11 @@
 // In-memory app state loaded from IndexedDB, plus write-through save helpers.
-// The data set is small (a few talents, slots and records), so everything is kept in memory.
+// The data set is small (a few talents, anchors and records), so everything is kept in memory.
 
 import {
-  getAll, get, put, transact, PLAYER_ID,
+  getAll, get, put, transact, PLAYER_ID, deleteBackups,
 } from './db.js';
-import { dateKey, weekKey } from './time.js';
-import { recordAt } from './model/schedule.js';
+import { dateKey } from './time.js';
+import { recordAt } from './model/records.js';
 import { setDrawSchedule } from './model/vault.js';
 
 export const state = {
@@ -13,7 +13,7 @@ export const state = {
   player: null,
   settings: null,
   talents: [],
-  slots: [],
+  anchors: [], // anchors of the day (spec 4.4)
   sessions: [], // practice records (spec 4.5), oldest first
   weeks: new Map(), // weekStart -> week record
   trials: [], // trial records from before data v5 (read only, spec 4.6)
@@ -23,18 +23,19 @@ export const state = {
   vault: null, // { id: 'state', startDraw, lastDraw, carry, ticketedThrough }
   tickets: [],
   draws: [],
-  logbooks: [],
+  logbooks: [], // read only, for Copy data (spec 4.9)
+  legacy: null, // meta 'legacy': stress scores from before v8 (Copy data)
   openMetricId: null,
   openedAt: 0,
 };
 
 export async function loadState(db) {
   state.db = db;
-  const [player, settings, talents, slots, sessions, weeks, trials, media] = await Promise.all([
+  const [player, settings, talents, anchors, sessions, weeks, trials, media] = await Promise.all([
     get(db, 'player', PLAYER_ID),
     get(db, 'settings', 'main'),
     getAll(db, 'talents'),
-    getAll(db, 'slots'),
+    getAll(db, 'anchors'),
     getAll(db, 'sessions'),
     getAll(db, 'weeks'),
     getAll(db, 'trials'),
@@ -43,7 +44,7 @@ export async function loadState(db) {
   state.player = player;
   state.settings = settings;
   state.talents = talents.sort((a, b) => a.createdAt - b.createdAt);
-  state.slots = slots.sort((a, b) => a.createdAt - b.createdAt);
+  state.anchors = anchors;
   state.sessions = sessions.sort((a, b) => recordAt(a) - recordAt(b));
   state.weeks = new Map(weeks.map((w) => [w.weekStart, w]));
   state.trials = trials.sort((a, b) => (a.at || 0) - (b.at || 0));
@@ -55,6 +56,7 @@ export async function loadState(db) {
   state.tickets = tickets;
   state.draws = draws.sort((a, b) => a.draw - b.draw);
   state.logbooks = db.objectStoreNames.contains('logbooks') ? (await getAll(db, 'logbooks')).sort((a, b) => a.createdAt - b.createdAt) : [];
+  state.legacy = (await get(db, 'meta', 'legacy')) || null;
 }
 
 export function newId() {
@@ -64,10 +66,6 @@ export function newId() {
 
 export function talentById(id) {
   return state.talents.find((t) => t.id === id);
-}
-
-export function slotsOf(talentId) {
-  return state.slots.filter((s) => s.talentId === talentId);
 }
 
 export function recordsOf(talentId) {
@@ -92,46 +90,60 @@ export async function saveTalent(talent) {
   replaceIn(state.talents, talent);
 }
 
-export async function saveSlot(slot) {
-  await put(state.db, 'slots', slot);
-  replaceIn(state.slots, slot);
-}
-
-export async function deleteSlot(slotId) {
-  await transact(state.db, ['slots'], (tx) => tx.objectStore('slots').delete(slotId));
-  state.slots = state.slots.filter((s) => s.id !== slotId);
-}
-
 export async function saveWeek(week) {
   await put(state.db, 'weeks', week);
   state.weeks.set(week.weekStart, week);
 }
 
+/** A week record (spec 4.7): weekStart is the Sunday that starts it. */
 export function weekRecord(wk) {
   return state.weeks.get(wk) || {
-    weekStart: wk, planned: 0, done: 0, passes: 0, won: false, nextWeekConfirmed: false, anxiety: null,
+    weekStart: wk, oneThing: null, wantedTo: null, restUsed: [], schema: 8,
   };
 }
 
-/** Add a talent with its slots in one transaction. */
-export async function addTalent(talent, slots) {
-  await transact(state.db, ['talents', 'slots'], (tx) => {
+/** Add a talent, with a new anchor made on page 6 when there is one, in one transaction. */
+export async function addTalent(talent, anchors = []) {
+  await transact(state.db, ['talents', 'anchors'], (tx) => {
     tx.objectStore('talents').put(talent);
-    for (const s of slots) tx.objectStore('slots').put(s);
+    for (const a of anchors) tx.objectStore('anchors').put(a);
   });
   state.talents.push(talent);
-  state.slots.push(...slots);
+  for (const a of anchors) replaceIn(state.anchors, a);
 }
 
-/** Delete a talent and everything that belongs to it (records, trials, recordings, slots). */
-export async function deleteTalent(talentId) {
-  const byTalent = ['sessions', 'trials', 'media', 'attributes', 'slots'];
+/** Save anchors (new, renamed or reordered) and talents together. */
+export async function saveAnchors(anchors, talents = []) {
+  await transact(state.db, ['anchors', 'talents'], (tx) => {
+    for (const a of anchors) tx.objectStore('anchors').put(a);
+    for (const t of talents) tx.objectStore('talents').put(t);
+  });
+  for (const a of anchors) replaceIn(state.anchors, a);
+  for (const t of talents) replaceIn(state.talents, t);
+}
+
+/** Delete an anchor; talents that used it (changed by the caller) are saved with it. */
+export async function deleteAnchor(anchorId, talents = []) {
+  await transact(state.db, ['anchors', 'talents'], (tx) => {
+    tx.objectStore('anchors').delete(anchorId);
+    for (const t of talents) tx.objectStore('talents').put(t);
+  });
+  state.anchors = state.anchors.filter((a) => a.id !== anchorId);
+  for (const t of talents) replaceIn(state.talents, t);
+}
+
+/**
+ * Delete a talent and everything that belongs to it (records, trials, recordings, keepsakes).
+ * Logbooks stay as they are (spec 4.9). Talents that came right after it are changed by the
+ * caller (relinked) and saved in the same transaction.
+ */
+export async function deleteTalent(talentId, relinked = []) {
+  const byTalent = ['sessions', 'trials', 'media', 'attributes'];
   const keys = {};
   for (const store of byTalent) {
     // eslint-disable-next-line no-await-in-loop
     keys[store] = (await getAll(state.db, store, 'talentId', talentId)).map((r) => (store === 'attributes' ? [r.talentId, r.index] : r.id));
   }
-  const books = state.logbooks.filter((b) => b.talentId === talentId).map((b) => ({ ...b, talentId: null }));
   const p = state.player;
   const gone = new Set((p.keepsakes || []).filter((k) => k.talentId === talentId).map((k) => k.id));
   const player = {
@@ -140,32 +152,28 @@ export async function deleteTalent(talentId) {
     owned: { ...p.owned, keepsakes: ((p.owned && p.owned.keepsakes) || []).filter((id) => !gone.has(id)) },
   };
   const stores = ['talents', 'player', ...byTalent];
-  if (books.length) stores.push('logbooks');
   await transact(state.db, stores, (tx) => {
     tx.objectStore('talents').delete(talentId);
     for (const store of byTalent) for (const k of keys[store]) tx.objectStore(store).delete(k);
     tx.objectStore('player').put(player);
-    for (const b of books) tx.objectStore('logbooks').put(b);
+    for (const t of relinked) tx.objectStore('talents').put(t);
   });
   state.player = player;
-  for (const b of books) replaceIn(state.logbooks, b);
   state.talents = state.talents.filter((t) => t.id !== talentId);
-  state.slots = state.slots.filter((s) => s.talentId !== talentId);
+  for (const t of relinked) replaceIn(state.talents, t);
   state.sessions = state.sessions.filter((s) => s.talentId !== talentId);
   state.trials = state.trials.filter((t) => t.talentId !== talentId);
   state.media = state.media.filter((m) => m.talentId !== talentId);
 }
 
-/** Save changed talents, slots and the player together. */
-export async function applyUpdates({ talents = [], slots = [], player = null }) {
-  if (!talents.length && !slots.length && !player) return;
-  await transact(state.db, ['talents', 'slots', 'player'], (tx) => {
+/** Save changed talents and the player together. */
+export async function applyUpdates({ talents = [], player = null }) {
+  if (!talents.length && !player) return;
+  await transact(state.db, ['talents', 'player'], (tx) => {
     for (const t of talents) tx.objectStore('talents').put(t);
-    for (const s of slots) tx.objectStore('slots').put(s);
     if (player) tx.objectStore('player').put(player);
   });
   for (const t of talents) replaceIn(state.talents, t);
-  for (const s of slots) replaceIn(state.slots, s);
   if (player) state.player = player;
 }
 
@@ -242,44 +250,16 @@ export async function undoRecord(snapshot) {
   state.feed = state.feed.filter((x) => !feedGone.has(x.id));
 }
 
-// ---- Delete one practice from History (spec 5.16) ----
+// ---- Delete one practice from History (spec 5.15) ----
 
 /**
- * Delete a practice record. That week's done and passes change (the week record too) and its slot
- * instance is undone again. EXP, Mana, tickets, targets, ranks, keepsakes, a weekly win already
- * made, companions, practice days and lastPracticedAt stay (so deleting never starts a return, 6.16).
+ * Delete a practice record. Mana, tickets, targets, ranks, keepsakes, titles, companions and
+ * lastPracticedAt stay (spec 5.15).
  */
 export async function deleteRecord(recordId) {
-  const rec = state.sessions.find((r) => r.id === recordId);
-  if (!rec) return;
-  const left = state.sessions.filter((r) => r.id !== recordId);
-  const wk = weekKey(new Date(recordAt(rec)));
-  const inWeek = left.filter((r) => weekKey(new Date(recordAt(r))) === wk);
-  const old = state.weeks.get(wk);
-  const week = old ? { ...old, done: inWeek.length, passes: inWeek.filter((r) => r.result === 'passed').length } : null;
-  await transact(state.db, ['sessions', 'weeks'], (tx) => {
-    tx.objectStore('sessions').delete(recordId);
-    if (week) tx.objectStore('weeks').put(week);
-  });
-  state.sessions = left;
-  if (week) state.weeks.set(wk, week);
-}
-
-// ---- Logbooks (spec 4.7, 5.15) ----
-
-/** Save a logbook, and the player too when given (Mana for a new one). */
-export async function saveLogbook(book, player = null) {
-  await transact(state.db, player ? ['logbooks', 'player'] : ['logbooks'], (tx) => {
-    tx.objectStore('logbooks').put(book);
-    if (player) tx.objectStore('player').put(player);
-  });
-  replaceIn(state.logbooks, book);
-  if (player) state.player = player;
-}
-
-export async function deleteLogbook(id) {
-  await transact(state.db, ['logbooks'], (tx) => tx.objectStore('logbooks').delete(id));
-  state.logbooks = state.logbooks.filter((b) => b.id !== id);
+  if (!state.sessions.some((r) => r.id === recordId)) return;
+  await transact(state.db, ['sessions'], (tx) => tx.objectStore('sessions').delete(recordId));
+  state.sessions = state.sessions.filter((r) => r.id !== recordId);
 }
 
 // ---- Old recordings (spec 4.8) ----
@@ -366,6 +346,7 @@ export async function resetAllData() {
     for (const name of stores) tx.objectStore(name).clear();
     if (stores.includes('meta')) tx.objectStore('meta').put({ key: 'schemaVersion', value: db.version, migratedAt: Date.now() });
   });
+  await deleteBackups(); // the backups made before updates are app data too
 }
 
 // ---- Validation metrics (spec 4.12) ----

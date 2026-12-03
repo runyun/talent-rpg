@@ -2066,3 +2066,305 @@ html:has(.inverse) body {
   flex-direction: column;
   gap: 6px;
 }
+
+/* ---- Stage 12: parts of you, anchors, the simple Today timeline ---- */
+
+.dim-icon {
+  width: 20px;
+  height: 20px;
+  flex: 0 0 auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vertical-align: -4px;
+}
+
+.dim-icon-wrap {
+  display: inline-flex;
+  align-items: center;
+  color: var(--muted);
+}
+
+/* Today: header, then only the timeline scrolls, then the buttons. */
+.today-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.today-title {
+  font-weight: 600;
+}
+
+.timeline {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-bottom: 4px;
+}
+
+.tl-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.tl-name {
+  margin: 0;
+}
+
+.tl-now > .tl-name {
+  color: var(--fg);
+  font-weight: 600;
+}
+
+.tl-fold {
+  min-height: 44px;
+  text-align: left;
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--muted);
+  font: inherit;
+}
+
+.tl-done .row-label {
+  color: var(--muted);
+}
+
+.card-big .card-name {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.target-line {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.card-next {
+  margin: 0;
+}
+
+.next-dots {
+  letter-spacing: 2px;
+}
+
+.link-line {
+  justify-content: flex-start;
+  text-align: left;
+}
+
+/* Sheets */
+.sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.stepper {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.stepper-btn {
+  flex: 0 0 56px;
+  min-height: 56px;
+  font-size: 1.5rem;
+}
+
+.stepper-value {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+.stepper-input {
+  font-size: 2rem;
+  text-align: center;
+}
+
+.quick-plan-text {
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+/* Talents tab */
+.dim-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.rank-big {
+  font-size: 1.75rem;
+  font-weight: 700;
+  min-width: 1.5em;
+  text-align: right;
+}
+
+.chal-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.chal-dots {
+  letter-spacing: 1px;
+}
+
+.chal-box {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.6em;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--fg);
+  color: var(--bg);
+  font-weight: 700;
+}
+
+/* Parts as tiles (Add talent page 2, the part sheet) */
+.dim-tiles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.dim-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-height: 44px;
+  padding: 12px;
+  text-align: left;
+  font: inherit;
+  color: var(--fg);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.dim-tile.on {
+  border: 2px solid var(--fg);
+  padding: 11px;
+}
+
+.dim-tile .dim-icon {
+  width: 26px;
+  height: 26px;
+}
+
+.dim-tile-name {
+  font-weight: 600;
+}
+
+.flow-who {
+  margin: 0;
+}
+
+/* Anchors */
+.anchor-row.on .row-label {
+  font-weight: 600;
+}
+
+.anchor-row.off {
+  color: var(--muted);
+}
+
+.drag-handle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  margin: -10px 0 -10px -14px;
+  touch-action: none;
+  cursor: grab;
+}
+
+.dragging {
+  opacity: 0.6;
+}
+
+.anchor-menu {
+  padding: 6px 14px 10px;
+}
+
+.row-input {
+  gap: 8px;
+}
+
+.row-input input {
+  flex: 1 1 auto;
+}
+
+/* After the update: a part for each talent, then the bedtime */
+.dim-pick-row {
+  justify-content: space-between;
+}
+
+.dim-pick-set {
+  display: flex;
+  gap: 2px;
+  flex: 0 0 auto;
+}
+
+.dim-pick {
+  color: var(--muted);
+  border: 1px solid transparent;
+  border-radius: 8px;
+}
+
+.dim-pick.on {
+  color: var(--fg);
+  border-color: var(--fg);
+}
+
+.dim-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+}
+
+.time-wheel {
+  font-size: 2.5rem;
+  min-height: 72px;
+  text-align: center;
+  text-align-last: center;
+}
+
+.rank-values {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.rank-value {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.finish-who {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}

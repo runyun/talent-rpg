@@ -7,7 +7,7 @@
 // - Count 1 uses the singular of the following plural noun; any other count uses the plural.
 
 import {
-  S, E, C, L, G, H, X, ITEMS,
+  S, E, C, L, G, H, X, D, TI, W, ITEMS,
 } from './strings.js';
 
 const TABLES = [S, E, L, X];
@@ -140,7 +140,7 @@ export function text(key, vars = {}, index) {
   return fill(markTags(entry), vars);
 }
 
-/** The tag of a copy entry without its symbols, e.g. tagOf('S01') -> 'TRAINING'. */
+/** The tag of a copy entry without its symbols, e.g. tagOf('S157') -> 'SET UP'. */
 export function tagOf(key) {
   const m = String(raw(key)).match(/\[([A-Z][A-Z ]*[A-Z])\]/);
   return m ? m[1] : '';
@@ -159,6 +159,23 @@ export function how(key) {
 }
 
 export const HOW_KEYS = Object.keys(H);
+
+/** A part of you (D series): { name, meaning, examples }. */
+export function dimension(key) {
+  return D[key];
+}
+
+/** A title (TI series): { group, name, condition, progress }. */
+export function title(key) {
+  return TI[key];
+}
+
+export const TITLE_KEYS = Object.keys(TI);
+
+/** Week start companion line (W series) by situation key and tone. */
+export function weekLine(key, tone, vars = {}) {
+  return fill(W[key][tone], vars);
+}
 
 /** Congratulation line by tone: 'gentle' | 'brief' | 'firedUp'. */
 export function congrats(key, tone, vars = {}) {

@@ -6,11 +6,10 @@ import { APP_VERSION } from '../version.js';
 import { ITEMS } from '../strings.js';
 import { THEME_IDS, DEFAULT_THEME } from '../themes.js';
 import { roomCard } from './room.js';
-import { loadMetrics, checkList, copyValidation } from './validation.js';
+import { copyData } from './copyData.js';
 import {
   state, saveSettings, addMetric, resetAllData,
 } from '../store.js';
-import { levelProgress } from '../model/record.js';
 import { renderFeedSection, renderCompanionsSection, companionsOn } from './companions.js';
 import {
   renderVaultSection, luckyLabel, luckyNumbersSheet, vaultVisible,
@@ -55,26 +54,18 @@ export function showVault() {
 export function renderMe(root) {
   const L82 = raw('L82');
   const p = state.player;
-  const lv = levelProgress(p.totalExp);
-  const fill = el('span', { class: 'bar-fill' });
-  fill.style.width = `${Math.round((lv.into / lv.need) * 100)}%`;
   mount(root, el('div', { class: 'tab-page fade-in' },
     el('header', { class: 'page-head-tab' }, el('h1', { class: 'big-title' }, raw('L81')[3])),
     el('section', { class: 'card level-card' },
-      el('p', { class: 'level-big num' }, text('S276', { lv: lv.lv })),
-      el('span', { class: 'bar' }, fill),
-      el('p', { class: 'muted small num' }, text('L92', { x: lv.into, y: lv.need, lv: lv.lv + 1 })),
-      el('hr', { class: 'rule' }),
       el('div', { class: 'mana-line' }, el('span', {}, raw('L141')), el('span', { class: 'mana-num num' }, String(p.mana || 0)))),
     roomCard(),
     group(raw('L142')[1], [
       navRow(L82[0], null, () => app.history()),
-      navRow(L82[1], String(state.logbooks.length), () => app.logbooks()),
     ]),
     group(raw('L142')[2], [
-      navRow(L82[2], themeName(), () => app.appearance()),
-      navRow(L82[3], null, () => app.guide()),
-      navRow(L82[4], null, () => app.settings()),
+      navRow(L82[4], themeName(), () => app.appearance()),
+      navRow(L82[5], null, () => app.guide()),
+      navRow(L82[6], null, () => app.settings()),
     ])));
 }
 
@@ -118,14 +109,6 @@ function resetSheet() {
 // ---- Settings ----
 
 export async function renderSettings(root) {
-  const metrics = await loadMetrics();
-  const check = checkList(metrics);
-  const L79 = raw('L79');
-  const checkRowsNodes = check
-    ? check.rows.map((r) => el('div', { class: 'row row-check' },
-      el('span', { class: 'row-main' }, el('span', { class: 'row-label small num' }, r.fact), r.tip ? el('span', { class: 'row-sub muted small' }, r.tip) : null),
-      r.status ? el('span', { class: 'row-value small' }, r.status) : null))
-    : [infoRow(L79[2])];
   const copied = el('p', { class: 'muted small', hidden: true }, text('S90'));
   const items = raw('L69');
   const vaultOn = !(state.settings && state.settings.vaultOn === false);
@@ -145,11 +128,11 @@ export async function renderSettings(root) {
     ? navRow(items[2], luckyLabel(), () => luckyNumbersSheet(() => app.refresh()))
     : el('button', { type: 'button', class: 'row row-tap row-off', onclick: () => { lockedNote.hidden = false; } },
       el('span', { class: 'row-label muted' }, items[2]),
-      el('span', { class: 'row-value muted' }, raw('L83')[1]));
+      el('span', { class: 'row-value muted' }, raw('L83')[0]));
 
   mount(root, el('section', { class: 'page fade-in' },
     el('div', { class: 'page-top' }, backButton(() => app.back())),
-    el('h1', { class: 'page-title' }, raw('L82')[4]),
+    el('h1', { class: 'page-title' }, raw('L82')[6]),
     // Practice (5.10): Auto-close finish screen, on by default (4.2).
     group(raw('L170')[0], [
       el('label', { class: 'row' },
@@ -159,16 +142,15 @@ export async function renderSettings(root) {
           app.refresh();
         }, raw('L170')[1])),
     ], { note: text('S331') }),
-    group(raw('L93')[3], [
+    group(raw('L93')[4], [
       setting(items[0], companionsOn(), 'companionsOn', 'companions'),
       setting(items[1], vaultOn, 'vaultOn', 'vault'),
       lucky,
     ], { note: null }),
     lockedNote,
-    group(check ? text('S284', { n: check.weekNo }) : text('S284', {}), [...checkRowsNodes, navRow(items[5], null, () => app.validation())]),
     group(raw('L157'), [
       infoRow(items[4]),
-      el('button', { type: 'button', class: 'row row-tap', onclick: async () => { if (await copyValidation()) copied.hidden = false; } }, el('span', { class: 'row-label' }, raw('L78'))),
+      el('button', { type: 'button', class: 'row row-tap', onclick: async () => { if (await copyData()) copied.hidden = false; } }, el('span', { class: 'row-label' }, raw('L78'))),
       navRow(raw('L163'), null, resetSheet),
     ], { note: text('S54') }),
     copied,

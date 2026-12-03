@@ -1,35 +1,25 @@
-// Active / Dormant and talent slots (spec 6.13, 6.18).
-// Active talents may not exceed player.talentSlots; dormant ones do not count.
+// Active / Dormant and the talent slots of each part (spec 6.13, 6.18).
+// Active talents of a part may not exceed that part's slots; dormant ones do not count.
 
 import { CONFIG } from '../config.js';
 import { dateKey, daysBetween, fromDateKey } from '../time.js';
+import { slotUse } from './dims.js';
 
-export const isRunning = (t) => t.role !== 'dormant';
+export const isRunning = (t) => t.role === 'active';
 
-export function talentSlots(player) {
-  return player.talentSlots || CONFIG.talentSlotsStart;
-}
-
-/** { used, slots } of active talents, leaving out one talent (the one being changed). */
-export function slotUse(state, exceptId = null) {
-  return {
-    used: state.talents.filter((t) => t.id !== exceptId && isRunning(t)).length,
-    slots: talentSlots(state.player),
-  };
-}
-
-/** Can this talent become (or stay) Active? Dormant is always allowed. */
-export function roleAllowed(state, talentId, role) {
-  if (role === 'dormant') return true;
+/** Can this talent become (or stay) Active in its part (or in `dim`)? Dormant is always allowed. */
+export function roleAllowed(state, talentId, role, dim = null) {
+  if (role !== 'active') return true;
   const talent = state.talents.find((t) => t.id === talentId);
-  if (talent && isRunning(talent)) return true;
-  const { used, slots } = slotUse(state, talentId);
+  const part = dim || (talent && talent.dimension);
+  if (talent && isRunning(talent) && part === talent.dimension) return true;
+  const { used, slots } = slotUse(state, part, talentId);
   return used < slots;
 }
 
-/** The role of a new talent (spec 5.6 page 5, 6.13): Active with a free slot, else Dormant. */
-export function newTalentRole(state) {
-  const { used, slots } = slotUse(state);
+/** The role of a new talent in a part (spec 5.6 page 6, 6.13): Active with a free slot, else Dormant. */
+export function newTalentRole(state, dim, exceptId = null) {
+  const { used, slots } = slotUse(state, dim, exceptId);
   return used < slots ? 'active' : 'dormant';
 }
 
@@ -54,4 +44,15 @@ export function roleChange(t, role, now = new Date()) {
     return { talent: out, awaken: 'findStart', days };
   }
   return { talent: out, awaken: t.role === 'dormant' ? 'back' : null, days };
+}
+
+/**
+ * Move a talent to another part (spec 5.8 item 7, 6.13): with no free slot there it becomes Dormant.
+ */
+export function changeDimension(state, t, dim, now = new Date()) {
+  if (t.dimension === dim) return t;
+  const moved = { ...t, dimension: dim };
+  if (t.role !== 'active') return moved;
+  const { used, slots } = slotUse(state, dim, t.id);
+  return used < slots ? moved : { ...moved, role: 'dormant', roleSince: dateKey(now) };
 }

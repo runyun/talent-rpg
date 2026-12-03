@@ -1,13 +1,21 @@
 // All tunable numbers in one place (spec section 9). Adjust after the trial period.
 
 export const CONFIG = Object.freeze({
-  exp: {
-    practice: 40, challenge: 40, checkpoint: 40, findStart: 40, quick: 6,
-  },
-  gateMultiplier: 1.5,
+  // The five parts of you (spec 6.1); the last four are the practice parts with talents.
+  dimensions: ['sleep', 'physical', 'mental', 'social', 'spiritual'],
+  practiceDimensions: ['physical', 'mental', 'social', 'spiritual'],
 
-  // EXP needed to go from Lv L to L+1 = round(base * growth^(L-1))
-  levelCurve: { base: 100, growth: 1.1 },
+  // Ring Lv (spec 6.21): talent-days in the last 14 days (practice parts), on-time nights (sleep).
+  // lvFrom[lv - 1] = the least count for that Lv.
+  dimLv: {
+    days: 14,
+    practiceFrom: [1, 3, 5, 7, 10],
+    sleepFrom: [1, 5, 8, 11, 13],
+    graceDays: 2, // 2 counted days after the last practice (spec 6.21)
+  },
+
+  // Talent slots per practice part (spec 6.13): 1 at first, +1 when a talent there first reaches C.
+  talentSlots: { start: 1, max: 3 },
 
   // Today's target (spec 6.4): 2 passes in a row = one step toward the goal, 2 misses = one step back.
   target: { passesToStepUp: 2, missesToStepDown: 2 },
@@ -19,26 +27,16 @@ export const CONFIG = Object.freeze({
   ranks: ['E', 'D', 'C', 'B', 'A', 'S'],
   rankShares: [0, 1 / 12, 3 / 12, 6 / 12, 9 / 12, 1],
 
-  crit: {
-    chance: 1 / 5, manaAmount: 5, ticketAmount: 1, manaShareAfterUnlock: 0.5,
-  },
-
-  // Practice days (spec 4.4, 6.8): a slot is a weekday with an optional anchor, no time.
-  slots: {
-    weeklyWarnLimit: 5,
-    warnWeeks: 4,
-    recommendedDays: 3, // S121 on Add talent page 5
-  },
-  talentSlotsStart: 2,
-
-  sundayCardHour: 18,
   awakenFindStartDays: 7, // dormant this long or longer: Find your start again (spec 6.18)
 
   returnAfterDays: 7,
 
   plateau: { bounces: 3 }, // same value eased 3 times (spec 7.4)
 
-  mana: { weeklyWin: 5, perRank: 10 },
+  mana: { perRank: 15, firstLv: 10 },
+
+  // Bedtime (spec 6.20): minutes from 00:00 (after midnight: 24:00 and later), 15-minute wheel.
+  sleep: { defaultTarget: 23 * 60 + 30, onTimeWithin: 30, wheelStep: 15 },
 
   vault: {
     // Before data v7 (spec 7.7): draw k at 00:00 on epoch + 3k days (draw 1 = 2026-01-04).
@@ -49,13 +47,15 @@ export const CONFIG = Object.freeze({
     numberMax: 14,
     numbersPerTicket: 3,
     prizeMana: 10,
-    pendingReleaseRatio: 1 / 5,
+    // Your jackpot share (spec 7.8): 50 now, then 10 on each practice day.
+    jackpotNow: 50,
+    jackpotPerDay: 10,
     jackpotOdds: '1/364',
     prizeOdds: '33/364',
   },
 
   prices: {
-    theme: 30, finishEffect: 20, logbook: 15, keepsake: 20,
+    theme: 30, finishEffect: 20, keepsake: 20,
   },
 
   companions: {
@@ -80,17 +80,6 @@ export const CONFIG = Object.freeze({
   },
 
   feed: { perDay: 10 },
-  trialPeriodWeeks: 8,
-
-  // Goals of the validation Check (spec 10.1); the copy (S74-S80, S269) states the same numbers.
-  check: {
-    passRate: { min: 0.7, max: 0.85 },
-    rankDByWeek: 4,
-    stress: 2.5,
-    edits: 2,
-    editsFromWeek: 3,
-    addTalentSec: 90,
-  },
 
   undoMs: 3000, // Saved · Undo note (spec 5.3.2)
   finishStayMs: 2000, // finish screen stays about 2 s

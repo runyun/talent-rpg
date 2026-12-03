@@ -1,5 +1,5 @@
-// Add talent: 5 pages, one question each (spec 5.6), the optional Ask AI page (5.6.1),
-// and Set up for talents from before data v5 (6.19: pages 2-4, prefilled, Save on page 4).
+// Add talent: 6 pages, one question each (spec 5.6), the optional Ask AI page (5.6.1),
+// and Set up for talents from before data v5 (6.19: pages 3-5, prefilled, Save on page 5).
 
 import { el, mount, svg } from '../dom.js';
 import { text, raw } from '../text.js';
@@ -9,16 +9,21 @@ import {
   fmtNumber, fmtStep, fmtValue, parseNumber,
 } from '../format.js';
 import {
-  state, newId, addTalent, saveTalent, addMetric, talentById, applyUpdates,
+  state, newId, addTalent, saveTalent, addMetric, talentById, saveAnchors,
 } from '../store.js';
 import {
   applySetup, normalizeStep, roundValue, totalSteps,
 } from '../model/practice.js';
-import { newTalentRole, slotUse } from '../model/roles.js';
+import { newTalentRole } from '../model/roles.js';
+import {
+  PRACTICE_DIMENSIONS, dimKey, dimLabel, slotUse,
+} from '../model/dims.js';
+import { dimension as dimensionText } from '../text.js';
 import {
   backButton, exampleBox, field, textInput, numberInput, toggle, copyText,
 } from './widgets.js';
-import { slotFields } from './sheets.js';
+import { dimIcon } from './icons.js';
+import { anchorChooser, newDraft } from './anchors.js';
 
 const EPS = 1e-9;
 const CHECK_ICON = '<path d="M5 12.5l4.5 4.5L19 7.5"/>';
@@ -117,6 +122,7 @@ export function stepBlock({ get, onUnits, result }) {
 // ---- Ask AI answer (5.6.1) ----
 
 const LABELS = [
+  ['part', 'part|dimension'],
   ['wholeNumbers', 'whole numbers?'],
   ['focus', 'focus'],
   ['unit', 'units?'],
@@ -169,6 +175,10 @@ export function parseAiAnswer(answer) {
     });
   }
   const out = {};
+  if (found.part) {
+    const dim = PRACTICE_DIMENSIONS.find((d) => new RegExp(`^${d}\\b`, 'i').test(found.part));
+    if (dim) out.part = dim;
+  }
   if (found.focus) out.focus = found.focus;
   if (found.unit) out.unit = found.unit;
   for (const k of ['now', 'goal', 'step']) {
@@ -220,6 +230,7 @@ export function aiPrompt(name, goal, unit, now = null) {
  */
 export function mergeAiAnswer(f, got, userNow) {
   const out = { ...f };
+  if (got.part && !f.dimension) out.dimension = got.part;
   const userGoal = f.goal !== null && f.goal !== undefined;
   const userUnit = (f.unit || '').trim();
   if (got.focus) out.focus = got.focus;
@@ -243,16 +254,19 @@ function newTalentRecord(f, step, now) {
   const whole = f.wholeNumbers;
   return {
     id: newId(),
-    schema: 5,
+    schema: 8,
     name: f.name.trim(),
-    shortName: null,
-    role: f.role || newTalentRole(state),
+    dimension: f.dimension || null,
+    role: f.role || 'active',
     roleSince: dateKey(new Date(now)),
     createdAt: now,
     rank: 'E',
     stars: 0,
     reachedCAt: null,
-    focus: f.focus.trim(),
+    identity: (f.identity || '').trim(),
+    focus: (f.focus || '').trim(),
+    quickPlan: (f.quickPlan || '').trim(),
+    anchors: f.anchors || { weekday: null, weekend: 'same' },
     unit: (f.unit || '').trim(),
     wholeNumbers: whole,
     estimate: roundValue(whole, f.now),
@@ -260,12 +274,13 @@ function newTalentRecord(f, step, now) {
     goal: roundValue(whole, f.goal),
     step,
     target: null,
+    bestValue: null,
     rankValues: null,
     passStreak: 0,
     missStreak: 0,
     lastPass: null,
     bounces: {},
-    plateau: { active: false, since: null, checkpointOffered: false },
+    plateau: { active: false, since: null },
     challenge: {
       openRank: null, lastAttemptDate: null, failedAt: null, practicedSinceFail: false, askedFirst: [],
     },
@@ -275,14 +290,48 @@ function newTalentRecord(f, step, now) {
     fixed: [],
     needsSetup: false,
     findStart: null,
+    masterAsked: false,
+    masteredAt: null,
+    lastCheckIn: null,
+    awayEasedAt: null,
   };
+}
+
+/**
+ * The 4 parts as 2x2 tiles (Add talent page 2 and the page after Ask AI): icon, name, examples
+ * (D02-D05) and S378 "{n} open" or S390 "Full · starts dormant". exceptId: a talent already saved.
+ */
+export function dimensionTiles(value, onPick, { exceptId = null, compact = false } = {}) {
+  const node = el('div', { class: `dim-tiles${compact ? ' compact' : ''}` });
+  const note = el('p', { class: 'muted small', hidden: true });
+  function paint(cur) {
+    node.replaceChildren(...PRACTICE_DIMENSIONS.map((dim) => {
+      const use = slotUse(state, dim, exceptId);
+      const d = dimensionText(dimKey(dim));
+      return el('button', {
+        type: 'button',
+        class: `dim-tile${cur === dim ? ' on' : ''}`,
+        'aria-pressed': cur === dim ? 'true' : 'false',
+        onclick: () => { onPick(dim); paint(dim); },
+      },
+      dimIcon(dim),
+      el('span', { class: 'dim-tile-name' }, dimLabel(dim)),
+      compact ? null : el('span', { class: 'muted small' }, d ? d.examples : ''),
+      el('span', { class: 'muted small' }, use.open > 0 ? text('S378', { n: use.open }) : text('S390')));
+    }));
+    const full = cur && slotUse(state, cur, exceptId).open === 0;
+    note.hidden = !full;
+    if (full) note.textContent = text('S389', { dimension: dimLabel(cur) });
+  }
+  paint(value);
+  return { node: el('div', { class: 'stack' }, node, note), paint };
 }
 
 // ---- The flow ----
 
 /**
  * renderAddTalent(root, { onboarding, setupId, onDone(talent), onCancel })
- * setupId: Set up an existing talent (pages 2-4 only).
+ * setupId: Set up an existing talent (pages 3-5 only).
  */
 export function renderAddTalent(root, {
   onboarding = false, setupId = null, onDone, onCancel,
@@ -291,22 +340,23 @@ export function renderAddTalent(root, {
   const openedAt = Date.now();
   const f = {
     name: setupTalent ? setupTalent.name : '',
+    identity: '',
+    dimension: setupTalent ? setupTalent.dimension : null,
     goal: setupTalent ? setupTalent.goal : null,
     unit: setupTalent ? setupTalent.unit || '' : '',
     focus: setupTalent ? setupTalent.focus || '' : '',
+    quickPlan: setupTalent ? setupTalent.quickPlan || '' : '',
     now: setupTalent ? (setupTalent.start !== null && setupTalent.start !== undefined ? setupTalent.start : setupTalent.estimate) : null,
     wholeNumbers: setupTalent ? setupTalent.wholeNumbers !== false : true,
     stepUnits: null, // chosen step in slider units; null = default
     checks: setupTalent ? (setupTalent.checks || []).slice() : [],
-    role: null,
-    days: [],
-    anchor: '',
   };
+  const anchors = anchorChooser(newDraft(null)); // page 6 keeps its choices when going back
   let aiNow = null; // Now typed on the Ask AI page
-  const pages = setupTalent ? [2, 3, 4] : [1, 2, 3, 4, 5];
+  const pages = setupTalent ? [3, 4, 5] : [1, 2, 3, 4, 5, 6];
   let at = 0;
   let saving = false;
-  let added = null; // the talent saved straight from Ask AI (page 5 only)
+  let added = null; // the talent saved straight from Ask AI (the last page only)
 
   // Keep the bottom button right above the keyboard (spec 5.6).
   const vv = window.visualViewport;
@@ -331,15 +381,18 @@ export function renderAddTalent(root, {
   const currentStep = () => stepFor(range(), f.stepUnits);
 
   function show() {
-    const page = pages[at];
+    const page = added ? 'added' : pages[at];
     const built = PAGE[page]();
     const top = el('div', { class: 'flow-top' },
       at > 0 && !added ? backButton(() => { at -= 1; show(); }) : el('span'),
       !onboarding && !added ? el('button', {
         type: 'button', class: 'btn-text', onclick: () => { cleanup(); onCancel(); },
       }, raw('L03')) : el('span'));
-    const progress = el('div', { class: 'flow-progress' }, el('span', { style: `width:${Math.round(((at + 1) / pages.length) * 100)}%` }));
-    mount(root, el('section', { class: 'flow fade-in' }, top, progress,
+    const share = added ? 1 : (at + 1) / pages.length;
+    const progress = el('div', { class: 'flow-progress' }, el('span', { style: `width:${Math.round(share * 100)}%` }));
+    // From page 2 on: the talent's name under the progress bar.
+    const who = page !== 1 && f.name.trim() ? el('p', { class: 'muted small flow-who' }, el('b', {}, f.name.trim())) : null;
+    mount(root, el('section', { class: 'flow fade-in' }, top, progress, who,
       el('div', { class: 'flow-body' }, built.body),
       built.bottom ? el('div', { class: 'flow-bottom' }, built.bottom) : null));
     onViewport();
@@ -360,14 +413,15 @@ export function renderAddTalent(root, {
   const question = (key) => el('h1', { class: 'flow-q' }, text(key));
   const help = (key) => el('p', { class: 'muted' }, text(key));
 
-  // Page 1: name and goal.
+  // Page 1: name, goal and I'm becoming.
   function page1() {
     const name = textInput(f.name, { maxlength: 60 });
     const goal = numberInput(f.goal === null ? '' : f.goal);
     const unit = textInput(f.unit, { maxlength: 20, autocapitalize: 'none' });
+    const identity = textInput(f.identity, { maxlength: 60, placeholder: text('S386') });
     const L137 = raw('L137');
     const go = nextButton(Boolean(f.name.trim()));
-    const ai = el('button', { type: 'button', class: 'btn', disabled: !f.name.trim() || undefined, onclick: () => askAi() }, raw('L133'));
+    const ai = el('button', { type: 'button', class: 'btn btn-outline', disabled: !f.name.trim() || undefined, onclick: () => askAi() }, raw('L133'));
     name.addEventListener('input', () => {
       f.name = name.value;
       go.disabled = !f.name.trim();
@@ -375,32 +429,43 @@ export function renderAddTalent(root, {
     });
     goal.addEventListener('input', () => { f.goal = parseNumber(goal.value); f.stepUnits = null; });
     unit.addEventListener('input', () => { f.unit = unit.value.trim(); });
+    identity.addEventListener('input', () => { f.identity = identity.value; });
     return {
       body: [question('S106'), name, question('S227'),
         el('div', { class: 'pair' }, field(L137[1], goal), field(L137[2], unit)),
+        field(text('S385'), identity),
         exampleBox('S126', text), ai],
       bottom: go,
       focus: name,
     };
   }
 
-  // Page 2: focus.
+  // Page 2: the part of you it grows (full part: it starts dormant, S389).
   function page2() {
-    const input = textInput(f.focus, { maxlength: 80 });
-    const go = nextButton(Boolean(f.focus.trim()));
-    input.addEventListener('input', () => {
-      f.focus = input.value;
-      go.disabled = !f.focus.trim();
+    const go = nextButton(Boolean(f.dimension));
+    const tiles = dimensionTiles(f.dimension, (dim) => {
+      f.dimension = dim;
+      go.disabled = false;
     });
+    return { body: [question('S387'), help('S388'), tiles.node], bottom: go };
+  }
+
+  // Page 3: focus and the 2-minute version (both optional).
+  function page3() {
+    const input = textInput(f.focus, { maxlength: 80 });
+    const quick = textInput(f.quickPlan, { maxlength: 80 });
+    input.addEventListener('input', () => { f.focus = input.value; });
+    quick.addEventListener('input', () => { f.quickPlan = quick.value; });
     return {
-      body: [question('S234'), help('S235'), input, exampleBox('S236', text), el('p', { class: 'muted small' }, text('S237'))],
-      bottom: go,
+      body: [question('S234'), help('S235'), input, exampleBox('S236', text),
+        field(text('S396'), quick), el('p', { class: 'muted small' }, text('S397'))],
+      bottom: nextButton(true),
       focus: input,
     };
   }
 
-  // Page 3: now, goal, unit, whole numbers, step (5.6.2).
-  function page3() {
+  // Page 4: now, goal, unit, whole numbers, step (5.6.2).
+  function page4() {
     const L137 = raw('L137');
     const now = numberInput(f.now === null ? '' : f.now);
     const goal = numberInput(f.goal === null ? '' : f.goal);
@@ -436,8 +501,8 @@ export function renderAddTalent(root, {
     };
   }
 
-  // Page 4: up to 3 checks (optional).
-  function page4() {
+  // Page 5: up to 3 checks (optional).
+  function page5() {
     const box = el('div', { class: 'stack' });
     const inputs = [];
     const bottom = el('div');
@@ -469,71 +534,79 @@ export function renderAddTalent(root, {
     };
   }
 
-  // Page 5: practice days and anchor, no time. The role comes by itself (spec 6.13): Active
-  // with a free slot, otherwise Dormant (S250 above the question). After Ask AI saved the
-  // talent, the page starts with a result card.
-  function page5() {
-    const form = slotFields({ days: f.days, anchor: f.anchor });
-    const role = added ? added.role : newTalentRole(state);
-    const keep = () => {
-      f.days = form.days();
-      f.anchor = form.anchor();
+  // Page 6: anchors (optional). The role comes by itself (spec 6.13).
+  function page6() {
+    const saveBtn = nextButton(true, () => save(true), raw('L21'));
+    const skip = el('button', { type: 'button', class: 'btn-text', onclick: () => save(false) }, raw('L15'));
+    return {
+      body: [question('S251'), help('S398'), anchors.node],
+      bottom: el('div', { class: 'stack' }, saveBtn, skip),
     };
-    form.node.addEventListener('click', keep);
-    form.node.addEventListener('change', keep);
-    form.node.addEventListener('input', keep);
-    const saveBtn = nextButton(true, () => { keep(); (added ? saveSlotsOnly : save)(form); }, raw('L21'));
-    const skip = el('button', { type: 'button', class: 'btn-text', onclick: () => (added ? saveSlotsOnly(null) : save(null)) }, raw('L15'));
-    const days = form.node.firstChild;
-    days.after(el('p', { class: 'muted small' }, text('S121', { count: CONFIG.slots.recommendedDays })));
-    const body = [];
-    if (added) body.push(addedCard(added));
-    if (role === 'dormant') {
-      const use = slotUse(state, added ? added.id : null);
-      body.push(el('p', { class: 'muted small' }, text('S250', { used: use.used, slots: use.slots })));
-    }
-    body.push(question('S251'), form.node, exampleBox('S134', text), el('p', { class: 'muted small' }, text('S252')));
-    return { body, bottom: el('div', { class: 'stack' }, saveBtn, skip) };
   }
 
-  /** What Ask AI filled in (S289-S292). */
-  function addedCard(t) {
+  /** After Ask AI saved the talent: S289 card, S399, the part (S400) and the anchors. */
+  function pageAdded() {
+    const t = added;
     const dir = t.goal >= t.estimate ? 1 : -1;
     const checks = (t.checks || []).length;
-    return el('div', { class: 'result-card added-card' },
+    const card = el('div', { class: 'result-card added-card' },
       el('div', { class: 'added-head' }, el('span', { class: 'check-icon small-check' }, svg(CHECK_ICON)),
         el('p', { class: 'talent-name' }, text('S289', { talent: t.name }))),
-      el('p', {}, t.focus),
+      t.focus ? el('p', {}, t.focus) : null,
       el('p', { class: 'muted small num' }, text('S290', {
-        role: raw(t.role === 'dormant' ? 'L47' : 'L166'), value: fmtValue(t, t.estimate), goal: fmtValue(t, t.goal),
-      })),
-      el('p', { class: 'muted small num' }, text('S291', { step: fmtStep(t, t.step, dir), n: checks || null })),
-      el('p', { class: 'muted small' }, text('S292')));
+        value: fmtValue(t, t.estimate), goal: fmtValue(t, t.goal), step: fmtStep(t, t.step, dir), n: checks || null,
+      })));
+    const saveBtn = nextButton(Boolean(f.dimension), saveAdded, raw('L21'));
+    const tiles = dimensionTiles(f.dimension, (dim) => {
+      f.dimension = dim;
+      saveBtn.disabled = false;
+    }, { exceptId: t.id, compact: true });
+    return {
+      body: [card, el('h1', { class: 'flow-q' }, text('S399')),
+        el('p', { class: 'small' }, text('S400', { dimension: f.aiPart ? dimLabel(f.aiPart) : null })),
+        tiles.node,
+        el('p', { class: 'small muted' }, text('S251')),
+        anchors.node],
+      bottom: saveBtn,
+    };
   }
 
   const PAGE = {
-    1: page1, 2: page2, 3: page3, 4: page4, 5: page5,
+    1: page1, 2: page2, 3: page3, 4: page4, 5: page5, 6: page6, added: pageAdded,
   };
 
-  async function save(form = null) {
+  async function save(withAnchors) {
     if (saving) return;
     saving = true;
     const now = Date.now();
-    const talent = newTalentRecord({ ...f, role: newTalentRole(state) }, currentStep(), now);
-    const slots = form ? form.build(talent.id, now) : [];
-    await addTalent(talent, slots);
+    const draft = anchors.draft;
+    const talent = newTalentRecord({
+      ...f,
+      role: newTalentRole(state, f.dimension),
+      anchors: withAnchors ? draft.result() : { weekday: null, weekend: 'same' },
+    }, currentStep(), now);
+    await addTalent(talent, withAnchors ? draft.changedAnchors() : []);
     addMetric({ type: 'addTalent', at: now, seconds: Math.round((now - openedAt) / 1000) });
     cleanup();
     onDone(talent);
   }
 
-  async function saveSlotsOnly(form) {
-    if (saving) return;
+  async function saveAdded() {
+    if (saving || !f.dimension) return;
     saving = true;
-    const slots = form ? form.build(added.id, Date.now()) : [];
-    if (slots.length) await applyUpdates({ slots });
+    const now = Date.now();
+    const draft = anchors.draft;
+    const t = {
+      ...talentById(added.id),
+      dimension: f.dimension,
+      role: newTalentRole(state, f.dimension, added.id),
+      roleSince: dateKey(new Date(now)),
+      anchors: draft.result(),
+    };
+    await saveAnchors(draft.changedAnchors(), [t]);
+    addMetric({ type: 'addTalent', at: now, seconds: Math.round((now - openedAt) / 1000) });
     cleanup();
-    onDone(added);
+    onDone(t);
   }
 
   async function saveSetup() {
@@ -549,6 +622,7 @@ export function renderAddTalent(root, {
       wholeNumbers: f.wholeNumbers,
       checks: f.checks.map((c) => (c || '').trim()).filter(Boolean).slice(0, 3),
     });
+    next5.quickPlan = f.quickPlan.trim();
     await saveTalent(next5);
     cleanup();
     onDone(next5);
@@ -570,7 +644,7 @@ export function renderAddTalent(root, {
       aiNow = parseNumber(nowInput.value);
       paintPrompt();
     });
-    const copyBtn = el('button', { type: 'button', class: 'btn' }, raw('L135'));
+    const copyBtn = el('button', { type: 'button', class: 'btn btn-outline' }, raw('L135'));
     copyBtn.addEventListener('click', async () => {
       if (await copyText(prompt)) {
         copyBtn.textContent = text('S90');
@@ -591,34 +665,33 @@ export function renderAddTalent(root, {
           return;
         }
         Object.assign(f, merged.f);
+        if (got.part) f.aiPart = got.part;
         f.stepUnits = null;
         const r = range();
         if (merged.step !== null && r && !r.equal && r.possible) f.stepUnits = Math.round(merged.step / r.unit);
         const cuts = r && !r.equal && r.possible;
-        if (f.focus && f.now !== null && f.goal !== null && cuts) {
-          // Everything needed: save the talent right away; only page 5 (practice days) is left.
+        if (f.now !== null && f.goal !== null && cuts) {
+          // Now and Goal read and 5 ranks fit: save the talent right away (dormant until the
+          // part is picked on the next page, so a closed app never goes over a part's slots).
           if (saving) return;
           saving = true;
           const now = Date.now();
-          f.role = newTalentRole(state);
-          const talent = newTalentRecord(f, currentStep(), now);
+          const talent = newTalentRecord({ ...f, dimension: null, role: 'dormant' }, currentStep(), now);
           await addTalent(talent, []);
-          addMetric({ type: 'addTalent', at: now, seconds: Math.round((now - openedAt) / 1000) });
           saving = false;
           added = talent;
-          at = pages.indexOf(5);
           show();
           return;
         }
         const L162 = raw('L162');
         const missing = [];
-        if (!f.focus) missing.push(L162[0]);
-        if (f.now === null) missing.push(L162[1]);
-        if (f.goal === null || !cuts) missing.push(L162[2]);
+        if (!f.dimension) missing.push(L162[0]);
+        if (f.now === null) missing.push(L162[2]);
+        if (f.goal === null || !cuts) missing.push(L162[3]);
         message.textContent = text('S293', { fields: missing.join(', ') });
         message.hidden = false;
         setTimeout(() => {
-          at = pages.indexOf(f.focus ? 3 : 2);
+          at = pages.indexOf(f.dimension ? 4 : 2);
           show();
         }, 1500);
       },

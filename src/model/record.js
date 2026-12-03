@@ -1,43 +1,24 @@
-// Finishing a practice (spec 5.3, 5.7, 6.4-6.17, 7.2-7.8).
+// Finishing a practice (spec 5.3, 5.7, 6.4-6.21, 7.2-7.10).
 // finishRecord() computes everything a finished practice changes. Nothing is saved here.
 
 import { CONFIG } from '../config.js';
-import { dateKey, hm, weekKey } from '../time.js';
-import { makeRng } from '../rng.js';
+import { DAY, dateKey, hm } from '../time.js';
 import { fmtValue } from '../format.js';
 import { joinNext } from './companionSim.js';
-import { weekStats } from './schedule.js';
 import {
-  applyFindStart, applyPractice, rankIndex, rankPreview,
+  applyFindStart, applyPractice, atLeast, rankIndex, rankPreview,
 } from './practice.js';
 import {
-  STAR, challengeValue, emptyChallenge, gateExp, gateFor, maybeEndPlateau, maybeStartPlateau,
+  STAR, challengeValue, emptyChallenge, maybeEndPlateau, maybeStartPlateau,
   openAfterPass, ranksGained,
 } from './challenge.js';
 import {
   autoNumbers, drawFor, releasePending, revealDraws,
 } from './vault.js';
-
-/** EXP needed to go from Lv L to L+1 (spec 6.15). */
-export function expForLevel(lv) {
-  const { base, growth } = CONFIG.levelCurve;
-  return Math.round(base * growth ** (lv - 1));
-}
-
-export function levelFromExp(totalExp) {
-  return levelProgress(totalExp).lv;
-}
-
-/** { lv, into, need }: EXP gained inside the current level and EXP needed for the next. */
-export function levelProgress(totalExp) {
-  let lv = 1;
-  let left = totalExp || 0;
-  while (left >= expForLevel(lv)) {
-    left -= expForLevel(lv);
-    lv += 1;
-  }
-  return { lv, into: left, need: expForLevel(lv) };
-}
+import { recordDate } from './records.js';
+import {
+  dimLabel, practiceLv, safeUntil, slotsOf,
+} from './dims.js';
 
 export function vaultActive(state) {
   return Boolean(state.player.vaultUnlocked) && !(state.settings && state.settings.vaultOn === false);
@@ -48,14 +29,16 @@ export function rankLabel(talent) {
   return talent.rank === 'S' && talent.stars ? `S ★${talent.stars}` : talent.rank;
 }
 
+// Kinds that give the day's vault ticket and the jackpot share (not Quick, spec 7.7, 7.8).
+const TICKET_KINDS = ['practice', 'challenge', 'findStart', 'checkIn'];
+
 /**
- * kind: 'practice' | 'quick' | 'findStart' | 'challenge' | 'checkpoint'
- * result: 'passed' | 'notYet' (practice, challenge, checkpoint). value: the measured start (findStart).
- * inst: the slot instance it counts for, or null (extra practice).
- * Returns { error } or { record, talent, player, week, tickets, revealed, feedItems, view }.
+ * kind: 'practice' | 'quick' | 'findStart' | 'challenge'
+ * result: 'passed' | 'notYet' (practice, challenge). value: the measured start (findStart).
+ * Returns { error } or { record, talent, player, tickets, revealed, feedItems, companions, view }.
  */
 export function finishRecord({
-  state, id, kind, talent, inst, result = null, value = null, checksMissed = [], now,
+  state, id, kind, talent, result = null, value = null, checksMissed = [], now,
 }) {
   const at = now.getTime();
   const today = dateKey(now);
@@ -79,6 +62,10 @@ export function finishRecord({
       old: r.old, new: r.new, changed: r.changed, eased: r.eased,
     });
     if (passed) {
+      if (t.bestValue === null || t.bestValue === undefined || (atLeast(t, talent.target, t.bestValue) && talent.target !== t.bestValue)) {
+        if (t.bestValue !== null && t.bestValue !== undefined) view.newBest = talent.target;
+        t.bestValue = talent.target;
+      }
       const atGoal = talent.target === talent.goal;
       t.starPassesAtGoal = atGoal ? (talent.starPassesAtGoal || 0) + 1 : 0;
       const before = t.challenge.openRank;
@@ -109,7 +96,9 @@ export function finishRecord({
     view.startSet = { value: r.talent.target, n: r.n };
     if (r.awakened) {
       // After awakening: Target {old} -> {new} (S170), or S171 when it is the same (spec 6.17).
-      Object.assign(view, { awakened: true, old: r.old, new: r.talent.target, changed: r.old !== r.talent.target });
+      Object.assign(view, {
+        awakened: true, old: r.old, new: r.talent.target, changed: r.old !== r.talent.target,
+      });
     }
   } else if (kind === 'challenge') {
     challengeRank = t.challenge.openRank;
@@ -128,14 +117,20 @@ export function finishRecord({
       t.challenge = emptyChallenge();
       t.starPassesAtGoal = 0;
       player.mana = (player.mana || 0) + CONFIG.mana.perRank * gained.length;
+      view.rankMana = CONFIG.mana.perRank * gained.length;
       // A keepsake for each rank or star (spec 7.3, 5.14).
-      player.keepsakes = [...(p.keepsakes || []), ...gained.map((r) => ({
-        id: `${id}-${r}`, talentId: t.id, rank: r === STAR ? 'S' : r, stars: r === STAR ? t.stars : 0, date: today, placed: false,
+      player.keepsakes = [...(p.keepsakes || []), ...gained.map((rk) => ({
+        id: `${id}-${rk}`, talentId: t.id, rank: rk === STAR ? 'S' : rk, stars: rk === STAR ? t.stars : 0, date: today, placed: false,
       }))];
+      // The first time a talent reaches C: one more slot in its part, up to 3 (spec 6.13).
       if (rankIndex(t.rank) >= rankIndex('C') && !t.reachedCAt) {
         t.reachedCAt = today;
-        player.talentSlots = (p.talentSlots || CONFIG.talentSlotsStart) + 1;
-        view.slots = { old: p.talentSlots || CONFIG.talentSlotsStart, new: player.talentSlots };
+        const dim = t.dimension;
+        const old = slotsOf(p, dim);
+        if (dim && old < CONFIG.talentSlots.max) {
+          player.slots = { ...(p.slots || {}), [dim]: old + 1 };
+          view.slots = { dimension: dim, old, new: old + 1 };
+        }
       }
       if (!p.vaultUnlocked && rankIndex(t.rank) >= rankIndex('D')) {
         player.vaultUnlocked = true;
@@ -149,111 +144,102 @@ export function finishRecord({
       };
     }
     if (result === 'passed') t.challenge.lastAttemptDate = today;
-  } else if (kind === 'checkpoint') {
-    recordValue = t.target;
-    t.plateau = { ...(t.plateau || {}), checkpointOffered: true };
   }
   view.talentAfter = t;
   view.next = t.target;
-  view.preview = ['quick', 'checkpoint'].includes(kind) ? null : rankPreview(t);
+  view.preview = kind === 'quick' ? null : rankPreview(t);
   if (t.challenge && t.challenge.openRank && kind !== 'challenge') {
     view.preview = { key: t.challenge.openRank === STAR ? 'S211' : 'S180', vars: { rank: t.challenge.openRank } };
   }
 
-  // EXP and Lv (spec 6.15), Gate x1.5 (6.14).
-  const wk = weekKey(now);
-  const gate = gateFor(state, wk) === talent.id;
-  const exp = gate ? gateExp(CONFIG.exp[kind]) : CONFIG.exp[kind];
-  view.gate = gate;
   const record = {
     id,
+    schema: 8,
     talentId: talent.id,
     kind,
-    slotInstance: inst ? inst.key : null,
     at,
-    afterSlotEnd: inst ? today > inst.day : true, // done after its planned day (spec 6.8)
+    date: today,
     value: recordValue,
-    result: ['practice', 'challenge', 'checkpoint'].includes(kind) ? result : null,
+    result: ['practice', 'challenge'].includes(kind) ? result : null,
+    feel: null,
+    note: '',
     checksMissed,
-    gate,
-    expGained: exp,
-    crit: null,
+    eased: false,
   };
   if (kind === 'challenge') {
     record.challengeRank = challengeRank === STAR ? 'S' : challengeRank;
     record.star = challengeRank === STAR;
-    record.ranksGained = gained ? gained.map((r) => (r === STAR ? 'S' : r)) : [];
+    record.ranksGained = gained ? gained.map((rk) => (rk === STAR ? 'S' : rk)) : [];
   }
-  const seen = new Set(p.seenExplanations || []);
-  view.firstExp = !seen.has('S60');
-  seen.add('S60');
-  const newDay = !p.lastPracticedAt || dateKey(new Date(p.lastPracticedAt)) !== today;
-  Object.assign(player, {
-    totalExp: (p.totalExp || 0) + exp,
-    lastPracticedAt: at,
-    practiceDays: (p.practiceDays || 0) + (newDay ? 1 : 0),
-    seenExplanations: [...seen],
-  });
-  view.exp = exp;
-  view.expBefore = p.totalExp || 0;
-  view.expAfter = player.totalExp;
-  view.lvOld = levelFromExp(p.totalExp || 0);
-  view.lvNew = levelFromExp(player.totalExp);
 
-  // The first practice after a return ends it (C3, spec 6.16).
-  if (p.returnActive) {
-    player.returnActive = false;
+  // Back after 7 days or more without any practice: C3 (spec 6.16).
+  if (p.lastPracticedAt && at - p.lastPracticedAt >= CONFIG.returnAfterDays * DAY) {
     view.congrats.push({ kind: 'C3', vars: { talent: talent.name } });
   }
+  player.lastPracticedAt = at;
 
-  const vault = Boolean(player.vaultUnlocked) && !(state.settings && state.settings.vaultOn === false);
-  const counted = kind !== 'quick'; // Quick: no ticket, no critical hit, no release (spec 6.5)
-
-  // Critical hit (spec 7.5): 1 in 5, seeded by the record.
-  if (counted) {
-    const r = makeRng(`${id}|${at}`);
-    if (r() < CONFIG.crit.chance) {
-      const ticket = player.vaultUnlocked && vault && r() >= CONFIG.crit.manaShareAfterUnlock;
-      if (ticket) {
-        record.crit = { type: 'ticket', n: CONFIG.crit.ticketAmount };
-        view.crit = 'S15';
-      } else {
-        record.crit = { type: 'mana', n: CONFIG.crit.manaAmount };
-        player.mana = (player.mana || 0) + CONFIG.crit.manaAmount;
-        view.crit = 'S14';
+  // The talent's part: Quick keeps it safe (S353); a new Lv for the first time (spec 6.21).
+  const dim = t.dimension;
+  const after = { ...state, talents: state.talents.map((x) => (x.id === t.id ? t : x)), sessions: [...state.sessions, record] };
+  if (dim) {
+    if (kind === 'quick') view.safeUntil = safeUntil(after, dim, now);
+    const lvBefore = practiceLv(state, dim, now);
+    const lvAfter = practiceLv(after, dim, now);
+    view.dimension = { dim, old: lvBefore, new: lvAfter };
+    const first = { ...((p.dimFirstLv || {})[dim] || {}) };
+    const reached = [];
+    for (let lv = 1; lv <= lvAfter; lv += 1) {
+      if (!first[lv]) {
+        first[lv] = today;
+        reached.push(lv);
+      }
+    }
+    if (reached.length) {
+      player.dimFirstLv = { ...(p.dimFirstLv || {}), [dim]: first };
+      player.dimBestLv = { ...(p.dimBestLv || {}), [dim]: Math.max(((p.dimBestLv || {})[dim]) || 0, lvAfter) };
+      player.mana = (player.mana || 0) + CONFIG.mana.firstLv * reached.length;
+      view.firstLv = reached;
+      for (const lv of reached) {
+        view.congrats.push({ kind: 'C1', vars: { dimension: dimLabel(dim), lv } });
+        feedItems.push({
+          date: today, time: hm(now), type: 'you', companionId: null, key: 'S365', vars: { dimension: dimLabel(dim), lv },
+        });
+      }
+      // 5 more companions join each time a ring first reaches a new Lv (spec 7.9.1).
+      if (state.world) {
+        const world = structuredClone(state.world);
+        const start = world.global.startDay || dateKey(new Date(p.firstOpenedAt || at));
+        let ids = [];
+        for (let i = 0; i < reached.length; i += 1) ids = ids.concat(joinNext(world, start, today));
+        if (ids.length) {
+          view.joined = ids.length;
+          companions = world.companions.filter((c) => ids.includes(c.id));
+          feedItems.push({
+            date: today, time: hm(now), type: 'you', companionId: null, key: 'S135', vars: { count: ids.length },
+          });
+        }
       }
     }
   }
 
-  // Your vault tickets (spec 7.7): 1 on each practice day (the first practice of the day that
-  // is not Quick; an undone one gives it back), plus a critical-hit ticket.
+  // Your vault ticket (spec 7.7): one on each practice day (not Quick); an undone one gives it back.
+  const vault = vaultActive({ ...state, player });
+  const counted = TICKET_KINDS.includes(kind);
   const tickets = [];
+  const firstToday = !state.sessions.some((r) => TICKET_KINDS.includes(r.kind) && recordDate(r) === today);
   if (vault && counted) {
     const lucky = state.settings && state.settings.luckyNumbers;
-    const numbers = (seq) => (lucky && lucky.length === 3 ? lucky.slice().sort((a, b) => a - b) : autoNumbers(`ticket|${id}|${seq}`));
+    const numbers = lucky && lucky.length === 3 ? lucky.slice().sort((a, b) => a - b) : autoNumbers(`ticket|${id}|0`);
     const dayTicket = (state.tickets || []).some((x) => x.owner === 0 && (x.seq || 0) === 0 && dateKey(new Date(x.createdAt)) === today);
     if (!dayTicket) {
       tickets.push({
-        draw: drawFor(at), owner: 0, numbers: numbers(0), createdAt: at, seq: 0,
-      });
-    }
-    if (record.crit && record.crit.type === 'ticket') {
-      tickets.push({
-        draw: drawFor(at), owner: 0, numbers: numbers(1), createdAt: at, seq: 1,
+        draw: drawFor(at), owner: 0, numbers, createdAt: at, seq: 0,
       });
     }
   }
 
-  // Pending jackpot release (practice, challenge, Checkpoint), then draws revealed now (spec 7.8).
+  // Draws revealed now (spec 7.8), then the jackpot share of the day.
   view.vaultLines = [];
-  let releaseLine = null;
-  if (['practice', 'challenge', 'checkpoint'].includes(kind)) {
-    const rel = releasePending(player);
-    if (rel) {
-      Object.assign(player, rel.player);
-      releaseLine = rel.line;
-    }
-  }
   let revealed = [];
   if (counted) {
     const unrevealed = (state.draws || []).filter((d) => !d.revealed).sort((a, b) => a.draw - b.draw);
@@ -263,43 +249,15 @@ export function finishRecord({
       view.vaultLines.push(...rv.lines);
       revealed = unrevealed.map((d) => ({ ...d, revealed: true }));
     }
-  }
-  if (releaseLine) view.vaultLines.push(releaseLine);
-
-  // Week (spec 6.12): the win counts at the moment it happens, with Mana 5.
-  const before = weekStats(wk, state, now);
-  const after = weekStats(wk, { ...state, sessions: [...state.sessions, record] }, now);
-  const prevRec = state.weeks.get(wk) || {
-    weekStart: wk, nextWeekConfirmed: false, anxiety: null,
-  };
-  const week = {
-    ...prevRec, planned: after.planned, done: after.done, passes: after.passes, won: Boolean(prevRec.won || after.won),
-  };
-  view.weekDone = after.done;
-  view.weekPlanned = after.planned;
-  view.winNow = after.won && !before.won && !prevRec.won;
-  if (view.winNow) {
-    player.weeklyWins = (p.weeklyWins || 0) + 1;
-    player.mana = (player.mana || 0) + CONFIG.mana.weeklyWin;
-    view.winCount = player.weeklyWins;
-    view.congrats.unshift({ kind: 'C1', vars: { done: after.done, count: player.weeklyWins } });
-    feedItems.push({
-      date: today, time: hm(now), type: 'you', companionId: null, key: 'S18', vars: { done: after.done, planned: after.planned, count: player.weeklyWins },
-    });
-    // 5 more companions join with each weekly win (spec 7.9.1), even when companions are off.
-    if (state.world) {
-      const world = structuredClone(state.world);
-      const start = world.global.startDay || dateKey(new Date(p.firstOpenedAt || at));
-      const ids = joinNext(world, start, today);
-      if (ids.length) {
-        view.joined = ids.length;
-        companions = world.companions.filter((c) => ids.includes(c.id));
-        feedItems.push({
-          date: today, time: hm(now), type: 'you', companionId: null, key: 'S135', vars: { count: ids.length },
-        });
+    if (firstToday) {
+      const rel = releasePending(player, today);
+      if (rel) {
+        Object.assign(player, rel.player);
+        view.jackpotLine = rel.line;
       }
     }
   }
+
   if (gained && gained.length) {
     feedItems.push({
       date: today, time: hm(now), type: 'you', companionId: null, key: 'S25', vars: { talent: t.name, rank: rankLabel(t), value: fmtValue(t, recordValue) },
@@ -309,6 +267,6 @@ export function finishRecord({
   view.manaTotal = player.mana || 0;
 
   return {
-    record, talent: t, player, week, tickets, revealed, feedItems, companions, view,
+    record, talent: t, player, tickets, revealed, feedItems, companions, view,
   };
 }

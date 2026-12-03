@@ -4,7 +4,7 @@ import { openDb, requestPersistence, touchOpen, put } from './db.js';
 import { mount } from './dom.js';
 import { raw } from './text.js';
 import {
-  state, loadState, savePlayer, saveWorld, practicesSince, saveVaultCatchUp, applyUpdates,
+  state, loadState, savePlayer, saveWorld, practicesSince, saveVaultCatchUp,
 } from './store.js';
 import {
   renderCompanion, renderGreeting, needsGreeting, companionsOn,
@@ -24,11 +24,12 @@ import {
   renderTalent, renderNeedsWork, renderTalentPage, renderTargetStep,
 } from './ui/talent.js';
 import { renderChallengeIntro, renderChallengeRun, renderChallengeResult } from './ui/challenge.js';
-import { returnUpdates } from './model/challenge.js';
 import { renderWorld, renderMe, renderSettings } from './ui/tabs.js';
 import { renderGuide, renderHowItWorks } from './ui/guide.js';
-import { renderValidation } from './ui/validation.js';
-import { renderHistory, renderLogbooks, renderLogbook } from './ui/records.js';
+import { renderHistory } from './ui/records.js';
+import {
+  needsDimensions, needsBedtime, renderDimensionPick, renderBedtime,
+} from './ui/setupV8.js';
 import { renderRoom, renderKeepsakes } from './ui/room.js';
 import { renderAddTalent } from './ui/addTalent.js';
 import { renderFinish, stopFinish } from './ui/finish.js';
@@ -169,9 +170,6 @@ function show(next, withTabs = null) {
 /** Daily catch-up at every open: companion days and vault draws (spec 7.8, 7.9). */
 async function dailyChecks() {
   const now = new Date();
-  // Back after 7 days or more: every target one step easier, once (spec 6.16).
-  const back = returnUpdates(state, now);
-  if (back) await applyUpdates(back);
   await companionCatchUp(now);
   await vaultCatchUpNow(now);
 }
@@ -198,7 +196,8 @@ async function companionCatchUp(now) {
   const today = dateKey(now);
   const startDay = dateKey(new Date(state.player.firstOpenedAt));
   const world = state.world ? structuredClone(state.world) : initialWorld(startDay);
-  const joinedNow = ensureJoined(world, startDay, state.player.weeklyWins);
+  // The first companions (spec 7.9.1); later ones join when a ring first reaches a new Lv.
+  const joinedNow = ensureJoined(world, startDay, 0);
   if (world.global.simulatedThrough >= today && !joinedNow) return;
   const items = catchUp(world, today);
   await saveWorld(world, items);
@@ -249,10 +248,7 @@ const PAGES = {
   guide: () => renderGuide(root),
   howItWorks: () => renderHowItWorks(root),
   settings: () => renderSettings(root),
-  validation: () => renderValidation(root),
   history: () => renderHistory(root),
-  logbooks: () => renderLogbooks(root),
-  logbook: (r) => renderLogbook(root, r.arg),
   room: () => renderRoom(root),
   keepsakes: () => renderKeepsakes(root),
 };
@@ -285,10 +281,7 @@ app.appearance = () => openPage({ name: 'appearance' });
 app.guide = () => openPage({ name: 'guide' });
 app.howItWorks = () => openPage({ name: 'howItWorks' });
 app.settings = () => openPage({ name: 'settings' });
-app.validation = () => openPage({ name: 'validation' });
 app.history = () => openPage({ name: 'history' });
-app.logbooks = () => openPage({ name: 'logbooks' });
-app.logbook = (id) => openPage({ name: 'logbook', arg: id });
 app.room = () => openPage({ name: 'room' });
 app.keepsakes = () => openPage({ name: 'keepsakes' });
 
@@ -296,7 +289,13 @@ app.keepsakes = () => openPage({ name: 'keepsakes' });
 
 app.welcome = () => {
   show({ name: 'welcome' })();
-  mount(root, renderWelcome({ onContinue: () => app.addTalent({ onboarding: true }) }));
+  mount(root, renderWelcome({
+    onContinue: () => {
+      // Bedtime (5.17 step 3), then the first talent.
+      show({ name: 'bedtime' })();
+      renderBedtime(root, () => app.addTalent({ onboarding: true }));
+    },
+  }));
 };
 
 app.addTalent = ({ onboarding = false } = {}) => {
@@ -326,7 +325,7 @@ app.setup = (talentId) => {
   });
 };
 
-// Challenge and Checkpoint (spec 5.7): full screen.
+// Challenge (spec 5.7): full screen.
 let challengeFrom = null;
 /** Back from a challenge intro: the page or tab it was opened from. */
 app.challengeBack = () => {
@@ -336,11 +335,7 @@ app.challengeBack = () => {
 app.challenge = (talentId) => {
   if (route && route.name !== 'challengeRun') challengeFrom = route;
   show({ name: 'challenge', arg: talentId })();
-  renderChallengeIntro(root, talentId, 'challenge');
-};
-app.checkpoint = (talentId) => {
-  show({ name: 'checkpoint', arg: talentId })();
-  renderChallengeIntro(root, talentId, 'checkpoint');
+  renderChallengeIntro(root, talentId);
 };
 app.challengeRun = (talentId) => {
   show({ name: 'challengeRun', arg: talentId })();
@@ -357,8 +352,8 @@ app.finish = (data) => {
   renderFinish(root, data);
 };
 
-// Keep Today current (slot windows open and close with the clock). Only what changed is
-// redrawn (renderToday compares). Not while a sheet is open or a text field is in use.
+// Keep Today current (a new day starts at midnight). Only what changed is redrawn
+// (renderToday compares). Not while a sheet is open or a text field is in use.
 const canRefresh = () => screen === 'tab:today'
   && !sheetIsOpen()
   && !(document.activeElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName));
@@ -376,7 +371,17 @@ async function boot() {
   registerWorker();
   watchForUpdate();
 
-  const db = await openDb();
+  let db;
+  try {
+    db = await openDb();
+  } catch (err) {
+    // The update of the data failed: IndexedDB rolled it back, the old data and its backup copy
+    // stay as they were, and the next open tries again (spec 2, 4.13). Nothing else runs.
+    console.error(err);
+    screen = 'dataError';
+    mount(root, el('section', { class: 'full' }));
+    return;
+  }
   requestPersistence();
   await touchOpen(db);
   await loadState(db);
@@ -395,6 +400,21 @@ async function boot() {
     } else {
       app.welcome();
     }
+    return;
+  }
+  startApp();
+}
+
+/** After the update to data v8: the parts of the talents, then the bedtime (spec 4.13). */
+function startApp() {
+  if (needsDimensions()) {
+    show({ name: 'dimensionPick' })();
+    renderDimensionPick(root, startApp);
+    return;
+  }
+  if (needsBedtime()) {
+    show({ name: 'bedtime' })();
+    renderBedtime(root, startApp);
     return;
   }
   app.home();

@@ -149,13 +149,13 @@ export function renderCompanion(root, id) {
     el('p', { class: 'muted small' }, text('S53')),
     el('h1', { class: 'page-title' }, c.title),
     el('p', { class: 'muted' }, `${c.talent} · ${text('L48', { rank: s.rank })}`),
-    el('div', { class: 'card' }, el('span', { class: 'part-label small muted' }, L65[2]), el('p', {}, c.personality)),
+    el('div', { class: 'card' }, el('span', { class: 'part-label small muted' }, L65[0]), el('p', {}, c.personality)),
     el('section', { class: 'group' },
       el('div', { class: 'page-head-split group-title-row' }, el('h2', { class: 'group-title' }, L161[0]), el('span', { class: 'muted small' }, text('S335'))),
       el('div', { class: 'group-card' }, chapters),
       el('p', { class: 'muted small' }, text('S267', { n: mana }))),
     el('section', { class: 'group' },
-      el('h2', { class: 'group-title' }, L65[3]),
+      el('h2', { class: 'group-title' }, L65[1]),
       recent.length || ranks.length ? el('div', { class: 'group-card' }, [...recent, ...ranks]) : null)));
 }
 
@@ -185,8 +185,9 @@ export function renderGreeting(root) {
       el('span', {}, congrats('C5', c.tone, { companionTalent: c.talent })));
   });
   const node = el('section', { class: 'finish fade-in' },
+    el('p', { class: 'finish-big' }, text('S466')),
     el('div', { class: 'stack' }, ...lines),
-    el('p', { class: 'muted small' }, text('S49')));
+    el('p', { class: 'muted small' }, text('S467')));
   node.addEventListener('click', async () => {
     await savePlayer({ ...state.player, companionsGreeted: true });
     app.home();

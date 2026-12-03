@@ -1,24 +1,28 @@
-// Sheets opened from Today: report after practice (5.3.1), Quick (6.5), More (5.1.4), Other talent.
+// Sheets opened from Today: report after practice (5.3.1), Challenge first? (5.3.3), first practice
+// (5.3.4), Quick (6.5), More and Other talent (5.1.4).
+// Stage 12: Easy / Right / Hard, What clicked and Rest today come in stage 13.
 
 import { el } from '../dom.js';
 import { text, raw } from '../text.js';
-import { fmtValue } from '../format.js';
+import { fmtNumber, fmtValue, parseNumber } from '../format.js';
+import { dayLabel } from '../time.js';
 import {
   state, talentById, savePlayer, saveTalent, newId,
 } from '../store.js';
-import { shownTarget } from '../model/practice.js';
-import { todayCards } from '../model/today.js';
+import {
+  dirOf, roundValue, shownTarget, tooCloseToGoal,
+} from '../model/practice.js';
 import { STAR, challengeEntry } from '../model/challenge.js';
+import { dimLabel, safeUntil } from '../model/dims.js';
+import { talentsOfDay } from '../model/anchors.js';
+import { dateKey } from '../time.js';
 import {
   openSheet, closeSheet, textInput, toggle,
 } from './widgets.js';
-import { rescheduleSheet } from './sheets.js';
-import { newEntrySheet } from './records.js';
+import { dimIcon } from './icons.js';
 import { completePractice } from './finish.js';
 import { focusTalent } from './today.js';
 import { app } from './app.js';
-
-const roleLabel = (role) => raw(role === 'dormant' ? 'L47' : 'L166');
 
 /** A one-time line (S186, S187); marks it seen. */
 function firstTime(key) {
@@ -26,6 +30,13 @@ function firstTime(key) {
   if (seen.includes(key)) return null;
   savePlayer({ ...state.player, seenExplanations: [...seen, key] });
   return el('p', { class: 'muted small' }, text(key));
+}
+
+/** Sheet title "{talent} · {value}" with the part icon on the right. */
+function sheetHead(label, t) {
+  return el('div', { class: 'sheet-head' },
+    el('h2', { class: 'sheet-title' }, label),
+    t.dimension ? dimIcon(t.dimension, { label: true }) : null);
 }
 
 /** Add one Needs work line to a talent (spec 6.6). */
@@ -48,7 +59,7 @@ function challengeFirst(card, now, then) {
     el('button', { type: 'button', class: 'btn btn-primary btn-main', onclick: () => { closeSheet({ instant: true }); app.challenge(t.id); } }, raw('L119')),
     el('button', {
       type: 'button',
-      class: 'btn',
+      class: 'btn btn-outline',
       onclick: async () => {
         const cur = talentById(t.id);
         await saveTalent({ ...cur, challenge: { ...cur.challenge, askedFirst: [...asked, entry.rank] } });
@@ -64,12 +75,10 @@ function challengeFirst(card, now, then) {
 
 export function openReport(card, now, opts = {}) {
   if (!opts.skipFirst && challengeFirst(card, now, () => openReport(card, now, { skipFirst: true }))) return;
-  const { seenLine = null } = opts;
   const talent = talentById(card.talent.id);
   const checks = (talent.checks || []).filter(Boolean);
-  const book = state.logbooks.find((b) => b.talentId === talent.id);
   const missed = new Set();
-  const once = seenLine || firstTime('S186');
+  const once = firstTime('S186');
 
   const checkRows = checks.map((c) => {
     const sw = toggle(true, (on) => {
@@ -83,7 +92,7 @@ export function openReport(card, now, opts = {}) {
     e.currentTarget.disabled = true;
     closeSheet({ instant: true });
     await completePractice({
-      kind: 'practice', talentId: talent.id, inst: card.inst, result, checksMissed: checks.filter((c) => missed.has(c)),
+      kind: 'practice', talentId: talent.id, result, checksMissed: checks.filter((c) => missed.has(c)),
     });
   };
 
@@ -112,17 +121,65 @@ export function openReport(card, now, opts = {}) {
   }, raw('L113'));
 
   openSheet([
-    el('h2', { class: 'sheet-title' }, text('S167')),
+    sheetHead(`${talent.name} · ${fmtValue(talent, talent.target)}`, talent),
     once,
-    el('p', { class: 'muted' }, text('S168', { value: fmtValue(talent, talent.target), focus: talent.focus })),
     checks.length ? el('p', { class: 'small muted' }, text('S169')) : null,
     checks.length ? el('div', { class: 'group-card' }, checkRows) : null,
-    el('div', { class: 'btn-pair btn-pair-big' },
-      el('button', { type: 'button', class: 'btn btn-primary', onclick: report('passed') }, raw('L111')),
-      el('button', { type: 'button', class: 'btn btn-outline', onclick: report('notYet') }, raw('L112'))),
+    el('button', { type: 'button', class: 'btn btn-primary btn-main', onclick: report('passed') }, raw('L111')),
+    el('button', { type: 'button', class: 'btn btn-outline', onclick: report('notYet') }, raw('L112')),
     addNw,
-    book ? el('button', { type: 'button', class: 'btn-text', onclick: () => newEntrySheet(book, () => openReport(card, now, { skipFirst: true })) }, raw('L114')) : null,
     extra,
+  ].filter(Boolean));
+}
+
+// ---- First practice (5.3.4, 6.17) ----
+
+export function openFindStart(card, now) {
+  const t = talentById(card.talent.id);
+  const awaken = t.findStart === 'awaken';
+  let value = roundValue(t.wholeNumbers, shownTarget(t));
+  const step = t.step || (t.wholeNumbers ? 1 : 0.1);
+  const input = el('input', {
+    type: 'text', inputmode: 'decimal', class: 'num stepper-input', value: fmtNumber(value, t.wholeNumbers) || '', autocomplete: 'off', 'aria-label': raw('L104'),
+  });
+  const hint = el('p', { class: 'muted small' });
+  const go = el('button', { type: 'button', class: 'btn btn-primary btn-main' }, raw('L104'));
+  const paint = () => {
+    const close = tooCloseToGoal(t, value);
+    hint.textContent = close ? text('S297') : text(awaken ? 'S344' : 'S343');
+    go.disabled = value === null || close;
+  };
+  const set = (v) => {
+    value = v === null ? null : roundValue(t.wholeNumbers, v);
+    input.value = value === null ? '' : fmtNumber(value, t.wholeNumbers);
+    paint();
+  };
+  input.addEventListener('input', () => {
+    const v = parseNumber(input.value);
+    value = v === null ? null : roundValue(t.wholeNumbers, v);
+    paint();
+  });
+  const dir = dirOf(t);
+  const minus = el('button', { type: 'button', class: 'btn stepper-btn', 'aria-label': '−', onclick: () => set((value || 0) - step) }, '−');
+  const plus = el('button', { type: 'button', class: 'btn stepper-btn', 'aria-label': '+', onclick: () => set((value || 0) + step) }, '+');
+  void dir;
+  go.addEventListener('click', async () => {
+    if (go.disabled || value === null) return;
+    go.disabled = true;
+    closeSheet({ instant: true });
+    const ok = await completePractice({ kind: 'findStart', talentId: t.id, value });
+    if (!ok) {
+      // Start equal to or past the goal (S243): back to the sheet with the reason.
+      openFindStart(card, now);
+    }
+  });
+  paint();
+  openSheet([
+    el('h2', { class: 'sheet-title' }, text('S342')),
+    t.focus ? el('p', { class: 'muted' }, t.focus) : null,
+    el('div', { class: 'stepper' }, minus, el('span', { class: 'stepper-value' }, input, t.unit ? el('span', { class: 'muted' }, t.unit) : null), plus),
+    hint,
+    go,
   ].filter(Boolean));
 }
 
@@ -134,41 +191,54 @@ export function openQuick(card, now, opts = {}) {
   const talent = talentById(card.talent.id);
   const oldest = (talent.needsWork || []).slice().sort((a, b) => a.createdAt - b.createdAt)[0];
   const once = firstTime('S187');
-  const options = [
-    talent.focus ? text('S326', { focus: talent.focus }) : null,
-    oldest ? oldest.text : null,
-  ].filter(Boolean).map((label) => {
-    // A choice is only a hint; nothing is recorded about it.
-    const b = el('button', { type: 'button', class: 'btn btn-row' }, label);
-    b.addEventListener('click', () => {
-      b.parentNode.querySelectorAll('.btn-row').forEach((x) => x.classList.toggle('on', x === b));
+  let body;
+  if (talent.quickPlan) {
+    body = el('div', { class: 'quick-plan' },
+      el('p', { class: 'muted small' }, text('S350')),
+      el('p', { class: 'quick-plan-text' }, talent.quickPlan));
+  } else {
+    const options = [
+      talent.focus ? text('S326', { focus: talent.focus }) : null,
+      oldest ? oldest.text : null,
+    ].filter(Boolean).map((label) => {
+      // A choice is only a hint; nothing is recorded about it.
+      const b = el('button', { type: 'button', class: 'btn btn-row' }, label);
+      b.addEventListener('click', () => {
+        b.parentNode.querySelectorAll('.btn-row').forEach((x) => x.classList.toggle('on', x === b));
+      });
+      return b;
     });
-    return b;
-  });
+    body = options.length ? el('div', { class: 'stack' }, options) : null;
+  }
+  // The day this part stays safe until after this Quick (spec 6.21).
+  let safe = null;
+  if (talent.dimension) {
+    const day = safeUntil(state, talent.dimension, now, dateKey(now));
+    if (day) safe = el('p', { class: 'muted small' }, text('S351', { dimension: dimLabel(talent.dimension), day: dayLabel(day, now) }));
+  }
   openSheet([
-    el('h2', { class: 'sheet-title' }, raw('L101')),
+    sheetHead(`${raw('L101')} · ${talent.name}`, talent),
     once,
-    el('p', {}, text('S188')),
-    el('p', { class: 'muted small' }, text('S189')),
-    el('div', { class: 'stack' }, options),
+    body,
+    safe,
     el('button', {
       type: 'button',
       class: 'btn btn-primary btn-main',
       onclick: async (e) => {
         e.currentTarget.disabled = true;
         closeSheet({ instant: true });
-        await completePractice({ kind: 'quick', talentId: talent.id, inst: card.inst });
+        await completePractice({ kind: 'quick', talentId: talent.id });
       },
     }, raw('L02')),
+    el('button', { type: 'button', class: 'btn btn-text-wide', onclick: () => closeSheet() }, raw('L03')),
   ].filter(Boolean));
-  void now;
 }
 
 // ---- Other talent (5.1.4) ----
 
-/** The list sheet: each non-dormant talent with role and today's target. exceptId: the card on show. */
+/** The list sheet: each non-dormant talent with its part and today's target. exceptId: the big card. */
 export function otherTalentSheet(exceptId, now) {
-  const list = state.talents.filter((t) => t.role !== 'dormant' && t.id !== exceptId);
+  const list = state.talents.filter((t) => t.role === 'active' && t.id !== exceptId);
   void now;
   openSheet([
     el('h2', { class: 'sheet-title' }, raw('L77')),
@@ -180,7 +250,8 @@ export function otherTalentSheet(exceptId, now) {
         focusTalent(t.id);
       },
     },
-    el('span', { class: 'row-main' }, el('span', { class: 'row-label' }, t.name), el('span', { class: 'row-sub muted small' }, roleLabel(t.role))),
+    el('span', { class: 'row-label' }, t.name),
+    t.dimension ? el('span', { class: 'muted' }, dimIcon(t.dimension, { label: true })) : null,
     el('span', { class: 'row-value muted num' }, fmtValue(t, shownTarget(t)) || ''),
     el('span', { class: 'chev muted', 'aria-hidden': 'true' }, '›')))),
   ]);
@@ -188,47 +259,32 @@ export function otherTalentSheet(exceptId, now) {
 
 // ---- More (5.1.4) ----
 
+const navButton = (label, value, onClick) => el('button', { type: 'button', class: 'row row-tap', onclick: onClick },
+  el('span', { class: 'row-label' }, label),
+  value ? el('span', { class: 'row-value muted clip' }, value) : null,
+  el('span', { class: 'chev muted', 'aria-hidden': 'true' }, '›'));
+
 export function openMore(card, now) {
-  const running = state.talents.filter((t) => t.role !== 'dormant');
   const rows = [];
-  if (card && running.length > 1) {
-    const { cards } = todayCards(state, now);
-    const without = running.filter((t) => t.id !== card.talent.id && !cards.some((c) => c.talent.id === t.id)).map((t) => t.name);
-    rows.push(el('button', { type: 'button', class: 'row row-tap', onclick: () => otherTalentSheet(card.talent.id, now) },
-      el('span', { class: 'row-label' }, raw('L77')),
-      el('span', { class: 'row-value muted clip' }, without.join(' · ')),
-      el('span', { class: 'chev muted', 'aria-hidden': 'true' }, '›')));
-  }
-  // Reschedule: the card's slot; on a state card, the next slot.
-  const inst = card && card.stateCard ? card.next : card && card.inst;
-  if (inst && !inst.done) {
-    rows.push(el('button', {
-      type: 'button',
-      class: 'row row-tap',
-      onclick: () => rescheduleSheet(inst, () => app.refresh({ force: true })),
-    }, el('span', { class: 'row-label' }, raw('L07')), el('span', { class: 'chev muted', 'aria-hidden': 'true' }, '›')));
-  }
-  if (card && !card.stateCard) {
-    rows.push(el('button', {
-      type: 'button',
-      class: 'row row-tap',
-      onclick: () => {
-        closeSheet({ instant: true });
-        app.needsWork(card.talent.id);
-      },
-    }, el('span', { class: 'row-label' }, raw('L120')), el('span', { class: 'chev muted', 'aria-hidden': 'true' }, '›')));
+  const exceptId = card ? card.talent.id : null;
+  const planned = new Set(talentsOfDay(state, now).map((t) => t.id));
+  const others = state.talents.filter((t) => t.role === 'active' && t.id !== exceptId);
+  if (others.length) {
+    const notToday = others.filter((t) => !planned.has(t.id)).map((t) => t.name);
+    rows.push(navButton(raw('L77'), notToday.join(' · '), () => otherTalentSheet(exceptId, now)));
   }
   if (card) {
-    rows.push(el('button', {
-      type: 'button',
-      class: 'row row-tap',
-      onclick: () => {
-        closeSheet({ instant: true });
-        app.talent(card.talent.id);
-      },
-    }, el('span', { class: 'row-label' }, raw('L121')), el('span', { class: 'chev muted', 'aria-hidden': 'true' }, '›')));
+    rows.push(navButton(raw('L120'), null, () => {
+      closeSheet({ instant: true });
+      app.needsWork(card.talent.id);
+    }));
+    rows.push(navButton(raw('L121'), null, () => {
+      closeSheet({ instant: true });
+      app.talent(card.talent.id);
+    }));
   }
   openSheet([
+    card ? el('p', { class: 'muted small' }, card.talent.name) : null,
     rows.length ? el('div', { class: 'group-card' }, rows) : null,
     el('button', { type: 'button', class: 'btn btn-text-wide', onclick: () => closeSheet() }, raw('L03')),
   ].filter(Boolean));

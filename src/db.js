@@ -2,13 +2,15 @@
 //
 // Conventions:
 // - Times are stored as epoch milliseconds (numbers). Calendar dates are local 'YYYY-MM-DD' strings.
-// - Stored values use codes (e.g. role: 'main'); labels come from strings.js at display time.
+// - Stored values use codes (e.g. role: 'active', dimension: 'mental'); labels come from strings.js.
 //
 // Migrations:
 // - MIGRATIONS[i] upgrades schema version i to i + 1. They run in order inside the single
-//   IndexedDB upgrade transaction, so v1 -> v2 -> v3 -> v4 -> v5 can chain.
+//   IndexedDB upgrade transaction, so v1 -> v2 -> ... -> v7 can chain. v7 -> v8 runs as its own
+//   upgrade after the older steps were committed (openDb), so it always reads v7 records.
 // - If any step throws or a request fails, the whole upgrade transaction aborts and IndexedDB
 //   rolls back to the old version with the old data untouched. Never "drop and rebuild".
+// - Before an upgrade, every store is copied to a backup database (talent-rpg-backup-v{old}).
 // - A migration may only use the given `db` / `tx` (no other async work, or the transaction closes).
 
 import { migrateV4toV5 } from './migrateV5.js';
@@ -16,6 +18,8 @@ import { migrateV5toV6, playerToV6, ROOM_DEFAULTS } from './migrateV6.js';
 import {
   migrateV6toV7, playerToV7, talentToV7, slotToV7,
 } from './migrateV7.js';
+import { migrateV7toV8, defaultAnchors } from './migrateV8.js';
+import { CONFIG } from './config.js';
 
 export const DB_NAME = 'talent-rpg';
 
@@ -140,15 +144,110 @@ export const MIGRATIONS = [
   (db, tx, ctx) => migrateV5toV6(db, tx, ctx && ctx.to >= 7 ? playerToV7 : undefined),
   // 6 -> 7: version 21, practice days without times, Active / Dormant, Mon / Thu draws (migrateV7.js)
   (db, tx, ctx) => migrateV6toV7(db, tx, updateAll, Date.now(), ctx ? ctx.from : 6),
+  // 7 -> 8: five parts of you, anchors, slots per part (migrateV8.js). Runs as its own upgrade.
+  (db, tx) => migrateV7toV8(db, tx, Date.now()),
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;
+const V7 = 7; // upgrades from older data stop here first, then v7 -> v8 runs on its own
+
+/** The version of an existing database, or 0 when there is none (nothing is created). */
+export function existingVersion(name) {
+  return new Promise((resolve) => {
+    let created = false;
+    const req = indexedDB.open(name);
+    req.onupgradeneeded = () => {
+      // No database yet: cancel, so opening to look does not create one.
+      created = true;
+      req.transaction.abort();
+    };
+    req.onsuccess = () => {
+      const db = req.result;
+      const v = db.version;
+      db.close();
+      resolve(created ? 0 : v);
+    };
+    req.onerror = (e) => {
+      if (e && e.preventDefault) e.preventDefault();
+      resolve(0);
+    };
+    req.onblocked = () => resolve(0);
+  });
+}
+
+export const backupName = (name, version) => `${name}-backup-v${version}`;
 
 /**
- * Open the database and run any pending migrations.
- * name / migrations are parameters so tests can use a separate database.
+ * Copy every store of the database (at its current version) into a backup database before an
+ * upgrade (spec 4.13). The backup database has one store 'dump': { store, records, at }.
+ * A later backup of the same version replaces the earlier one.
  */
-export function openDb({ name = DB_NAME, migrations = MIGRATIONS } = {}) {
+export function backupDb(name, version) {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(name, version);
+    req.onerror = () => reject(req.error);
+    req.onupgradeneeded = () => {
+      req.transaction.abort();
+    };
+    req.onsuccess = () => {
+      const src = req.result;
+      const stores = [...src.objectStoreNames];
+      const dump = [];
+      const tx = src.transaction(stores, 'readonly');
+      for (const store of stores) {
+        tx.objectStore(store).getAll().onsuccess = (e) => dump.push({ store, records: e.target.result, at: Date.now() });
+      }
+      tx.onerror = () => { src.close(); reject(tx.error); };
+      tx.oncomplete = () => {
+        src.close();
+        const out = indexedDB.open(backupName(name, version), 1);
+        out.onupgradeneeded = () => out.result.createObjectStore('dump', { keyPath: 'store' });
+        out.onerror = () => reject(out.error);
+        out.onsuccess = () => {
+          const bdb = out.result;
+          const wtx = bdb.transaction('dump', 'readwrite');
+          wtx.objectStore('dump').clear();
+          for (const d of dump) wtx.objectStore('dump').put(d);
+          wtx.oncomplete = () => { bdb.close(); resolve(dump.length); };
+          wtx.onerror = () => { bdb.close(); reject(wtx.error); };
+          wtx.onabort = () => { bdb.close(); reject(wtx.error || new Error('Backup aborted')); };
+        };
+      };
+    };
+  });
+}
+
+/** Delete the backup databases (Reset all data). */
+export async function deleteBackups(name = DB_NAME) {
+  for (let v = 1; v < SCHEMA_VERSION; v += 1) {
+    // eslint-disable-next-line no-await-in-loop
+    await new Promise((resolve) => {
+      const req = indexedDB.deleteDatabase(backupName(name, v));
+      req.onsuccess = resolve;
+      req.onerror = resolve;
+      req.onblocked = resolve;
+    });
+  }
+}
+
+/**
+ * Open the database and run any pending migrations: back up first, then upgrade older data to
+ * v7 (one transaction) and then to v8 (another). A failed step rolls back by itself and the error
+ * is thrown; the data stays at the last version that finished, and the backup stays.
+ * name / migrations / backup are parameters so tests can use a separate database.
+ */
+export async function openDb({ name = DB_NAME, migrations = MIGRATIONS, backup = true } = {}) {
+  const target = migrations.length;
+  const current = await existingVersion(name);
+  if (backup && current > 0 && current < target) await backupDb(name, current);
+  if (current > 0 && current < V7 && target > V7) {
+    const db7 = await openAt(name, migrations.slice(0, V7));
+    db7.close();
+  }
+  return openAt(name, migrations);
+}
+
+function openAt(name, migrations) {
   const version = migrations.length;
   return new Promise((resolve, reject) => {
     const req = indexedDB.open(name, version);
@@ -260,32 +359,39 @@ export const PLAYER_ID = 'me';
 export const SETTINGS_ID = 'main';
 
 export function defaultPlayer(now) {
+  const slots = {};
+  for (const d of CONFIG.practiceDimensions) slots[d] = CONFIG.talentSlots.start;
   return {
     id: PLAYER_ID,
-    schema: 7,
+    schema: 8,
     firstOpenedAt: now,
     lastOpenedAt: now,
     lastPracticedAt: null,
-    totalExp: 0,
     mana: 0,
     vaultUnlocked: false,
-    pendingPrize: { total: 0, remaining: 0 },
+    jackpotPayout: { remaining: 0, lastPaidDate: null },
+    pendingJackpotScreen: [],
     owned: {
-      themes: ['mono'], legendaryTitles: [], keepsakes: [], finishEffects: ['check'],
+      themes: ['mono'], keepsakes: [], finishEffects: ['check'],
       room: Object.values(ROOM_DEFAULTS).filter((c) => c !== 'none'), stories: [],
     },
     equipped: {
-      theme: 'mono', title: null, finishEffect: 'check', room: { ...ROOM_DEFAULTS },
+      theme: 'mono', finishEffect: 'check', room: { ...ROOM_DEFAULTS },
     },
-    weeklyWins: 0,
-    practiceDays: 0,
-    talentSlots: 2,
-    badgeRefund: 0,
+    slots,
+    dimFirstLv: {},
+    dimBestLv: {},
+    titles: [],
+    titleInUse: null,
+    sleepTarget: null,
+    sleepTargetChanges: [],
+    restDays: [],
+    weekStartShown: null,
+    periodShown: {},
     keepsakes: [],
-    gate: [],
     onboardingDone: false,
     seenExplanations: [],
-    freeLogbookUsed: false,
+    disclosure: {},
     companionsGreeted: false,
   };
 }
@@ -300,9 +406,12 @@ export function defaultSettings() {
 export async function touchOpen(db, now = Date.now()) {
   let player = await get(db, 'player', PLAYER_ID);
   let settings = await get(db, 'settings', SETTINGS_ID);
-  await transact(db, ['player', 'settings'], (tx) => {
+  const fresh = !player;
+  await transact(db, ['player', 'settings', 'anchors'], (tx) => {
     player = player ? { ...player, lastOpenedAt: now } : defaultPlayer(now);
     tx.objectStore('player').put(player);
+    // A first open (also after Reset all data): the five default anchors (spec 4.4).
+    if (fresh) for (const a of defaultAnchors()) tx.objectStore('anchors').put(a);
     if (!settings) {
       settings = defaultSettings();
       tx.objectStore('settings').put(settings);
