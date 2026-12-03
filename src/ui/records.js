@@ -1,9 +1,10 @@
-// Me -> History (spec 5.15). Logbooks are kept read only for Copy data (spec 4.9).
+// Me -> History (spec 5.15): the month, the records of a day and its night (the sleep row can be
+// added or changed). Logbooks are kept read only for Copy data (spec 4.9).
 
 import { el, mount } from '../dom.js';
 import { text, raw } from '../text.js';
 import {
-  addDays, dateKey, fromDateKey, isoWeekday, monthDay, monthName, weekdayLetter,
+  addDays, dateKey, fromDateKey, hhmmFromMinutes, isoWeekday, monthDay, monthName, weekdayLetter,
 } from '../time.js';
 import { fmtValue } from '../format.js';
 import { state, talentById, deleteRecord } from '../store.js';
@@ -12,6 +13,9 @@ import {
   backButton, group, openSheet, closeSheet, swipeRow, onLongPress,
 } from './widgets.js';
 import { app } from './app.js';
+import { dimIcon } from './icons.js';
+import { editNight } from './sleep.js';
+import { fmtOff, targetOf } from '../model/sleep.js';
 
 // ---- History (5.15) ----
 
@@ -65,16 +69,19 @@ export function renderHistory(root) {
     }, String(d.getDate())));
   }
   // Each record of the day can be deleted: swipe left or long-press (spec 5.15).
-  const picked = dayShown && days.has(dayShown)
-    ? group(monthDay(fromDateKey(dayShown)), days.get(dayShown).map((r) => {
-      const line = historyLine(r);
-      if (!line) return null;
-      const content = el('div', { class: 'row' }, el('span', { class: 'row-label' }, line));
-      const sw = swipeRow(content, [{ label: raw('L16'), onClick: () => { sw.close(); deleteSheet(r); } }]);
-      onLongPress(content, () => deleteSheet(r));
-      return sw.node;
-    }))
-    : null;
+  const rows = dayShown && days.has(dayShown) ? days.get(dayShown).map((r) => {
+    const line = historyLine(r);
+    if (!line) return null;
+    const t = talentById(r.talentId);
+    const content = el('div', { class: 'row history-row' },
+      t && t.dimension ? el('span', { class: 'muted history-icon' }, dimIcon(t.dimension, { label: true })) : null,
+      el('span', { class: 'row-label' }, line));
+    const sw = swipeRow(content, [{ label: raw('L16'), onClick: () => { sw.close(); deleteSheet(r); } }]);
+    onLongPress(content, () => deleteSheet(r));
+    return sw.node;
+  }) : [];
+  if (dayShown) rows.push(sleepRow(dayShown, now));
+  const picked = dayShown && rows.some(Boolean) ? group(monthDay(fromDateKey(dayShown)), rows) : null;
   mount(root, el('section', { class: 'page fade-in' },
     el('div', { class: 'page-top' }, backButton(() => app.back())),
     el('div', { class: 'page-head page-head-split' },
@@ -85,6 +92,23 @@ export function renderHistory(root) {
     el('p', { class: 'muted small' }, text('S59', { count: monthDays })),
     el('div', { class: 'month-grid' }, [1, 2, 3, 4, 5, 6, 7].map((d) => el('span', { class: 'muted small month-head' }, weekdayLetter(d))), cells),
     picked));
+}
+
+/**
+ * The night of a day (last in the list): the moon, S426, and ✓ (on time) or minutes off the
+ * target. Tap to add or change its bedtime (5.1.8). Only nights that have passed, since the
+ * first open, once there is a target.
+ */
+function sleepRow(key, now) {
+  const first = state.player.firstOpenedAt ? dateKey(new Date(state.player.firstOpenedAt)) : key;
+  if (key >= dateKey(now) || key < first || targetOf(state.player) === null) return null;
+  const n = state.nights.get(key);
+  let right = null;
+  if (n) right = n.onTime ? '✓' : text('S409', { x: fmtOff(n.bedtime - n.target) });
+  return el('button', { type: 'button', class: 'row row-tap history-row', onclick: () => editNight(key) },
+    el('span', { class: 'muted history-icon' }, dimIcon('sleep', { label: true })),
+    el('span', { class: 'row-label' }, text('S426', { time: n ? hhmmFromMinutes(n.bedtime) : null })),
+    right ? el('span', { class: 'row-value muted num' }, right) : null);
 }
 
 /** Delete this practice? (S329, S328): Delete or Cancel. */

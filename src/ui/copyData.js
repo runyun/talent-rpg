@@ -4,7 +4,7 @@
 
 import { raw } from '../text.js';
 import {
-  addDays, fromDateKey, monthDay, sundayKey,
+  addDays, fromDateKey, hhmmFromMinutes, monthDay, sundayKey,
 } from '../time.js';
 import { fmtValue } from '../format.js';
 import { getAll } from '../db.js';
@@ -44,6 +44,15 @@ function sections(metrics, now) {
   const recs = (wk) => state.sessions.filter((r) => weekOfRecord(r) === wk);
   const nameOf = (id) => (talentById(id) || {}).name || NONE;
 
+  // Sleep nights (spec 10): on-time nights / recorded nights of the week; the Sunday change of the target.
+  const sleepWeek = (wk) => {
+    const nights = [...state.nights.values()].filter((n) => sundayKey(fromDateKey(n.night)) === wk);
+    if (!nights.length) return NONE;
+    const line = `${nights.filter((n) => n.onTime).length}/${nights.length}`;
+    const change = (state.player.sleepTargetChanges || []).find((c) => c.date && sundayKey(fromDateKey(c.date)) === wk);
+    return change ? `${line} · ${hhmmFromMinutes(change.old)} → ${hhmmFromMinutes(change.new)}` : line;
+  };
+
   const talentDays = (wk) => {
     const seen = new Set();
     const n = {};
@@ -73,7 +82,7 @@ function sections(metrics, now) {
 
   return [
     { title: L70[0], rows: per(talentDays) },
-    { title: L70[1], rows: [] }, // sleep comes in stage 14
+    { title: L70[1], rows: per(sleepWeek) },
     {
       title: L70[2],
       rows: per((wk) => {

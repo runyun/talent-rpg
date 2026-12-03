@@ -1,7 +1,8 @@
 // Today (spec 5.1): the header (date, title, the five rings), the timeline (done line, the
 // day's anchors with the next talent as the big card, Tomorrow) and the bottom buttons, which
 // always act on the big card. Tapping a ring shows only that part (5.1.3); Rest today turns the
-// day into a rest day (5.1.6). Sleep (the morning question, Tonight) comes in stage 14.
+// day into a rest day (5.1.6). Sleep: the morning question at the top until last night is
+// answered (6.20) and Tonight's bedtime near the end; the sleep ring opens the sleep page (5.18).
 // The same parts draw the theme previews of Appearance (todayPreview(), X01-X12).
 
 import { el, mount, svg } from '../dom.js';
@@ -23,6 +24,11 @@ import { DIMENSIONS, PRACTICE_DIMENSIONS, dimLabel, allRings } from '../model/di
 import { dayPlan, settingFor, settingName } from '../model/anchors.js';
 import { dimIcon, dimRing } from './icons.js';
 import { openSheet, closeSheet } from './widgets.js';
+import {
+  needsSleepQuestion, lastNightKey, targetOf, minutesUntil,
+} from '../model/sleep.js';
+import { bedtimeSpan, answerOnTime, answerOtherTime } from './sleep.js';
+import { CONFIG } from '../config.js';
 import {
   openReport, openQuick, openMore, otherTalentSheet, openFindStart,
 } from './report.js';
@@ -65,7 +71,10 @@ const chev = () => el('span', { class: 'chev muted', 'aria-hidden': 'true' }, '�
 
 function ringButton(dim, ring) {
   const node = dimRing(dim, ring);
-  if (cur.preview || dim === 'sleep') return node; // the sleep page comes in stage 14
+  if (cur.preview) return node;
+  if (dim === 'sleep') {
+    return el('button', { type: 'button', class: 'ring-btn', onclick: () => app.sleep() }, node);
+  }
   return el('button', {
     type: 'button',
     class: `ring-btn${ui.filter === dim ? ' on' : ''}`,
@@ -226,6 +235,8 @@ function bigCard(t, now) {
 
 // ---- Timeline (5.1 item 2) ----
 
+const btn = (label, onClick, cls = 'btn') => el('button', { type: 'button', class: cls, onclick: onClick }, label);
+
 function row(t, { done = false, onTap = null } = {}) {
   return el('button', {
     type: 'button',
@@ -240,8 +251,23 @@ function row(t, { done = false, onTap = null } = {}) {
 /** One stop on the line: 'past' (gray, filled), 'now' (text color, filled), 'later' (hollow). */
 const stop = (kind) => el('span', { class: `tl-stop tl-stop-${kind}`, 'aria-hidden': 'true' });
 
-function doneLine(plan) {
-  if (!plan.done.length) return null;
+/** Last night's record, when it is answered (the done line shows it). */
+function lastNight(now) {
+  if (cur.preview || !state.nights) return null;
+  return state.nights.get(lastNightKey(now)) || null;
+}
+
+/** The sleep line of the done line: S478 on time, else "In bed · 00:30" (S426). */
+function sleepDoneText(night) {
+  return night.onTime ? text('S478') : `✓ ${text('S426', { time: hhmmFromMinutes(night.bedtime) })}`;
+}
+
+function doneLine(plan, now) {
+  const night = lastNight(now);
+  if (!plan.done.length) {
+    if (!night) return null;
+    return el('div', { class: 'tl-group tl-past' }, stop('past'), el('p', { class: 'tl-fold muted small' }, sleepDoneText(night)));
+  }
   const open = ui.doneOpen;
   const head = el('button', {
     type: 'button',
@@ -250,6 +276,11 @@ function doneLine(plan) {
     onclick: cur.preview ? null : () => { ui.doneOpen = !ui.doneOpen; app.refresh({ force: true }); },
   }, text('S346', { n: plan.done.length }), ` ${open ? '⌃' : '⌄'}`);
   const rows = open ? plan.done.map((t) => row(t, { done: true, onTap: () => app.talent(t.id) })) : [];
+  if (open && night) {
+    rows.unshift(el('button', { type: 'button', class: 'tl-row tl-done', onclick: () => app.sleep() },
+      el('span', { class: 'tl-row-name clip' }, sleepDoneText(night)),
+      el('span', { class: 'muted' }, dimIcon('sleep', { label: true }))));
+  }
   return el('div', { class: 'tl-group tl-past' }, stop('past'), head, ...rows);
 }
 
@@ -286,6 +317,53 @@ function restCard() {
     el('div', { class: 'card card-big card-rest' },
       el('p', { class: 'rest-big' }, L191[1]),
       el('p', { class: 'muted' }, text('S417'))));
+}
+
+// ---- Sleep on the timeline (5.1 items 2.1 and 2.5, spec 6.20) ----
+
+/** The morning question: "Last night", S407 and the moon, the bedtime span; buttons when inline. */
+function sleepQuestion(now, { inline }) {
+  const target = targetOf(state.player);
+  const night = lastNightKey(now);
+  const L190 = raw('L190');
+  return el('div', { class: `tl-group${inline ? '' : ' tl-now'}` },
+    stop(inline ? 'later' : 'now'),
+    el('p', { class: 'tl-name muted small' }, raw('L189')[0]),
+    el('div', { class: `card card-sleep${inline ? '' : ' card-big'}` },
+      el('div', { class: 'card-name' },
+        el('span', { class: 'talent-name' }, text('S407')),
+        el('span', { class: 'muted' }, dimIcon('sleep', { label: true }))),
+      bedtimeSpan(target),
+      inline ? el('div', { class: 'btn-pair btn-pair-small' },
+        btn(L190[0], () => answerOnTime(night), 'btn btn-outline btn-small'),
+        btn(L190[1], () => answerOtherTime(night), 'btn btn-outline btn-small')) : null));
+}
+
+/** "in 45 min" within 60 minutes of the bedtime; always drawn so a new minute only swaps its words. */
+function soonText(target, now) {
+  const n = minutesUntil(target, now);
+  return el('b', { class: 'bed-soon' }, n > 0 && n <= CONFIG.sleep.soonMinutes ? text('S406', { n }) : '');
+}
+
+/** Tonight: a row "Bedtime 23:30" with the moon, or the big card when all is done. */
+function tonight(now, { big }) {
+  const target = targetOf(state.player);
+  if (cur.preview || target === null) return null;
+  const time = hhmmFromMinutes(target);
+  const body = big
+    ? el('div', { class: 'card card-big card-bed' },
+      el('div', { class: 'card-name' },
+        el('span', { class: 'talent-name' }, text('S485', { time })),
+        el('span', { class: 'muted' }, dimIcon('sleep', { label: true }))),
+      bedtimeSpan(target),
+      soonText(target, now))
+    : el('div', { class: 'tl-row tl-bed' },
+      el('span', { class: 'tl-row-name clip' }, text('S405', { time })),
+      el('span', { class: 'tl-bed-right' }, soonText(target, now), el('span', { class: 'muted' }, dimIcon('sleep', { label: true }))));
+  return el('div', { class: `tl-group${big ? ' tl-now' : ''}` },
+    stop(big ? 'now' : 'later'),
+    el('p', { class: 'tl-name muted small' }, raw('L189')[1]),
+    body);
 }
 
 // ---- Tomorrow (5.1 item 2.6, 5.1.5) ----
@@ -370,16 +448,22 @@ function filtered(plan, now) {
 
 // ---- Bottom buttons (always for the big card) ----
 
-const btn = (label, onClick, cls = 'btn') => el('button', { type: 'button', class: cls, onclick: onClick }, label);
-
 async function practiceAnyway() {
   await savePlayer(withRest(state.player, new Date(), false));
   app.refresh({ force: true });
 }
 
-function bottom(plan, now) {
+function bottom(plan, now, sleepAsk) {
   const t = plan.next;
   const more = (card) => btn(raw('L102'), () => openMore(card, now));
+  if (sleepAsk === 'bottom') {
+    // The morning question takes the buttons until it is answered (5.1 item 3).
+    const night = lastNightKey(now);
+    const L190 = raw('L190');
+    return el('div', { class: 'today-bottom' },
+      btn(L190[0], () => answerOnTime(night), 'btn btn-primary btn-main'),
+      btn(L190[1], () => answerOtherTime(night), 'btn btn-outline'));
+  }
   if (plan.mode === 'empty') {
     return el('div', { class: 'today-bottom' }, btn(raw('L109'), () => app.addTalent(), 'btn btn-primary btn-main'));
   }
@@ -412,25 +496,44 @@ function bottom(plan, now) {
 
 // ---- Render ----
 
+/**
+ * Where the morning question's buttons go: 'bottom' (no talent picked: no big card until it is
+ * answered), 'inline' (a talent was tapped, or the bottom has its own buttons), or null.
+ */
+function sleepAskPlace(plan, now) {
+  if (cur.preview || !needsSleepQuestion(state, now)) return null;
+  const picked = ui.pickedId && plan.next && plan.next.id === ui.pickedId;
+  if (picked || ['empty', 'allResting'].includes(plan.mode)) return 'inline';
+  return 'bottom';
+}
+
 function build(plan, now, rings, { fresh = true } = {}) {
   const timeline = el('div', { class: 'timeline', 'aria-label': raw('L55')[0] });
   const add = (node) => { if (node) timeline.append(node); };
+  const ask = sleepAskPlace(plan, now);
   if (ui.filter && !cur.preview && plan.mode !== 'rest') {
     filtered(plan, now).forEach(add);
-  } else if (plan.mode === 'rest') {
-    add(doneLine(plan));
-    add(restCard());
-    add(tomorrowRow(now));
   } else {
-    add(doneLine(plan));
-    add(stateCard(plan.mode));
-    for (const g of plan.groups) add(groupNode(g, plan.next && plan.next.id, now));
-    if (!['empty', 'allResting'].includes(plan.mode)) add(tomorrowRow(now));
+    if (ask) add(sleepQuestion(now, { inline: ask === 'inline' }));
+    add(doneLine(plan, now));
+    if (plan.mode === 'rest') {
+      add(restCard());
+      add(tonight(now, { big: false }));
+      add(tomorrowRow(now));
+    } else {
+      add(stateCard(plan.mode));
+      const nextId = ask === 'bottom' ? null : plan.next && plan.next.id;
+      for (const g of plan.groups) add(groupNode(g, nextId, now));
+      if (!['empty', 'allResting'].includes(plan.mode)) {
+        add(tonight(now, { big: plan.mode === 'allDone' && !ask }));
+        add(tomorrowRow(now));
+      }
+    }
   }
   return el('section', { class: `today${fresh ? ' fade-in' : ''}` },
     header(now, rings),
     el('div', { class: 'timeline-wrap' }, timeline),
-    bottom(plan, now));
+    bottom(plan, now, ask));
 }
 
 /** Welcome back (spec 6.16): the next talent eases one step before it becomes the big card. */
@@ -457,9 +560,17 @@ export function renderToday(root, { refresh = false } = {}) {
   if (easeIfAway(plan, now)) plan = todayPlan(state, now, ui.pickedId);
   const rings = allRings(state, now);
   const section = build(plan, now, rings, { fresh: !refresh });
+  // "in 45 min" is left out of the comparison: a new minute only swaps those words (5.1 item 2.5).
+  const soon = section.querySelector('.bed-soon');
+  const soonWords = soon ? soon.textContent : '';
+  if (soon) soon.textContent = '';
   const signature = section.innerHTML;
-  if (refresh && signature === ui.signature && root.firstChild) return;
-  // Only the words changed (a new minute): keep the screen, swap nothing else (spec 3.3).
+  if (soon) soon.textContent = soonWords;
+  if (refresh && signature === ui.signature && root.firstChild) {
+    const shown = root.querySelector('.bed-soon');
+    if (shown && shown.textContent !== soonWords) shown.textContent = soonWords;
+    return;
+  }
   ui.signature = signature;
   mount(root, section);
   // The next talent comes into view (spec 3.3).

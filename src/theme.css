@@ -2782,3 +2782,147 @@ html:has(.inverse) body {
 .result-value .ring {
   vertical-align: middle;
 }
+
+/* Sleep (5.1 items 2.1 and 2.5, 5.1.8, 5.18) */
+.bed-span {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  flex-wrap: nowrap;
+  gap: 4px;
+  margin: 4px 0;
+  white-space: nowrap;
+}
+
+.bed-big {
+  font-size: 72px;
+  font-weight: 200;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+
+.card-sleep .btn-pair {
+  margin-top: 4px;
+}
+
+.tl-bed {
+  cursor: default;
+}
+
+.tl-bed-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.bed-soon {
+  font-weight: 700;
+}
+
+.bed-soon:empty {
+  display: none;
+}
+
+.card-bed .bed-soon {
+  text-align: center;
+}
+
+.wheel-pair {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.wheel-pair .time-wheel {
+  flex: 0 1 120px;
+}
+
+.wheel-colon {
+  font-size: 2.5rem;
+}
+
+.wheel-diff {
+  text-align: center;
+}
+
+.big-ring {
+  display: flex;
+  justify-content: center;
+  margin: 8px 0 4px;
+}
+
+.row-chart {
+  justify-content: center;
+  padding-top: 14px;
+  padding-bottom: 14px;
+}
+
+.night-dots {
+  display: grid;
+  grid-template-columns: repeat(5, 14px);
+  gap: 10px 18px;
+}
+
+.night-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 1.5px solid var(--fg);
+}
+
+.night-on {
+  background: var(--fg);
+}
+
+.night-none {
+  border-color: var(--line);
+}
+
+.week-chart {
+  width: 100%;
+  max-width: 340px;
+  height: auto;
+  overflow: visible;
+}
+
+.week-chart .chart-zero {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+
+.week-chart .chart-line {
+  stroke: var(--fg);
+  stroke-width: 1.5;
+}
+
+.week-chart .chart-dot {
+  fill: var(--fg);
+}
+
+.week-chart .chart-num {
+  fill: var(--muted);
+  font-size: 11px;
+  font-family: var(--font);
+}
+
+.history-row {
+  justify-content: flex-start;
+  gap: 10px;
+}
+
+.history-row .row-value {
+  margin-left: auto;
+}
+
+.history-icon {
+  display: inline-flex;
+  flex: none;
+}
+
+/* The done line with only last night's sleep (S478): a line like the fold button. */
+p.tl-fold {
+  display: flex;
+  align-items: center;
+  margin: 0;
+}

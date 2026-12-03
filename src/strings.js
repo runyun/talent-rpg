@@ -289,6 +289,7 @@ export const S = {
   S482: "ready",
   S483: "Update didn't finish. Your data is safe. Close the app and open it again.",
   S484: "New talent · {talent}",
+  S485: "In bed by {time}", // not in the copy table yet (docs/待確認.md)
   S230_GOAL_LINE: ["My goal: {goal}.", "I haven't picked a goal yet, so suggest one."],
   S230_NOW_LINE: ["Right now I can do about {now}.", "I don't know my number now, so suggest a likely start for a beginner."],
   S230_UNIT_LINE: ["Count everything in {unit}, the same unit as my goal. Don't change my numbers.", "Don't change my numbers."],

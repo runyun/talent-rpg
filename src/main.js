@@ -27,6 +27,8 @@ import { renderChallengeIntro, renderChallengeRun, renderChallengeResult } from 
 import { renderWorld, renderMe, renderSettings } from './ui/tabs.js';
 import { renderGuide, renderHowItWorks } from './ui/guide.js';
 import { renderHistory } from './ui/records.js';
+import { renderSleepPage } from './ui/sleep.js';
+import { weeklyAdjust } from './model/sleep.js';
 import {
   needsDimensions, needsBedtime, renderDimensionPick, renderBedtime,
 } from './ui/setupV8.js';
@@ -167,11 +169,13 @@ function show(next, withTabs = null) {
   return () => window.scrollTo(0, same ? y : 0);
 }
 
-/** Daily catch-up at every open: companion days and vault draws (spec 7.8, 7.9). */
+/** Daily catch-up at every open: companion days, vault draws, the Sunday bedtime (spec 6.20, 7.8, 7.9). */
 async function dailyChecks() {
   const now = new Date();
   await companionCatchUp(now);
   await vaultCatchUpNow(now);
+  const adjusted = weeklyAdjust(state, now);
+  if (adjusted) await savePlayer(adjusted);
 }
 
 async function vaultCatchUpNow(now) {
@@ -249,6 +253,7 @@ const PAGES = {
   howItWorks: () => renderHowItWorks(root),
   settings: () => renderSettings(root),
   history: () => renderHistory(root),
+  sleep: () => renderSleepPage(root),
   room: () => renderRoom(root),
   keepsakes: () => renderKeepsakes(root),
 };
@@ -282,6 +287,7 @@ app.guide = () => openPage({ name: 'guide' });
 app.howItWorks = () => openPage({ name: 'howItWorks' });
 app.settings = () => openPage({ name: 'settings' });
 app.history = () => openPage({ name: 'history' });
+app.sleep = () => openPage({ name: 'sleep' });
 app.room = () => openPage({ name: 'room' });
 app.keepsakes = () => openPage({ name: 'keepsakes' });
 

@@ -1,7 +1,7 @@
 // The five parts of you (spec 6.1, 6.13, 6.21): Sleep and the four practice parts.
 // Ring Lv from the last 14 counted days, its progress, the 2-day grace that keeps a ring from
 // dropping and the last grace day; slots per part; and what happens when the parts are picked
-// after the update to data v8 (spec 4.13 items 2-3). Sleep nights come in stage 14.
+// after the update to data v8 (spec 4.13 items 2-3). Sleep counts on-time nights (spec 6.20).
 
 import { CONFIG } from '../config.js';
 import { raw } from '../text.js';
@@ -102,6 +102,26 @@ export function safeUntil(state, dim, now, extraDay = null) {
   return d;
 }
 
+// ---- Sleep (spec 6.20, 6.21): on-time nights of the last 14, no grace ----
+
+/** The last n nights (date keys), newest first: last night is the night of yesterday. */
+export function lastNights(now, n = CONFIG.dimLv.days) {
+  const out = [];
+  for (let i = 1; i <= n; i += 1) out.push(dateKey(addDays(startOfDay(now), -i)));
+  return out;
+}
+
+/** On-time nights among the last 14 (a night without a record is not on time). */
+export function onTimeNights(state, now) {
+  const nights = state.nights || new Map();
+  return lastNights(now).filter((k) => nights.get(k) && nights.get(k).onTime).length;
+}
+
+/** The sleep Lv (spec 6.21): 0, 1-4 = 1, 5-7 = 2, 8-10 = 3, 11-12 = 4, 13-14 = 5. */
+export function sleepLv(state, now) {
+  return lvFromCount(onTimeNights(state, now), CONFIG.dimLv.sleepFrom);
+}
+
 /** Lv of a practice part from its talent-days alone, without the grace (spec 6.21 table). */
 function rawLv(state, dim, day) {
   const count = talentDays(state, dim, windowDays(state, day));
@@ -125,12 +145,14 @@ export function ringProgress(count, lv, from) {
  * lv: the Lv shown. Until safeUntil it is not lower than the Lv on the day of the last practice
  * (it can go up); after that day it is the Lv of the table (it may drop several Lv at once).
  * last: today is the last grace day and tomorrow the ring would show a lower Lv (never at Lv 0).
- * Sleep has no grace; its nights come in stage 14 (until then Lv 0).
+ * Sleep has no grace: its Lv is that of its on-time nights.
  */
 export function ringOf(state, dim, now) {
   if (dim === 'sleep') {
+    const count = onTimeNights(state, now);
+    const lv = lvFromCount(count, CONFIG.dimLv.sleepFrom);
     return {
-      lv: 0, progress: 0, last: false, safeUntil: null,
+      lv, progress: ringProgress(count, lv, CONFIG.dimLv.sleepFrom), last: false, safeUntil: null,
     };
   }
   const from = CONFIG.dimLv.practiceFrom;

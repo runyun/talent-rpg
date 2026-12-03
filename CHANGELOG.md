@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.12.0 (stage-14)
+
+Sleep is the fifth part of you. Data schema 9: a new `nights` store for the sleep records (spec 4.6); nothing else in the data changes. The update makes a backup copy first, as before.
+
+- Morning question (spec 6.20, 5.1):
+  - From 04:00, until last night has a record, "Last night" sits at the top of the timeline. It shows "In bed last night?", the moon, and "{target−30} · {target} · {target+30}" with the middle large.
+  - The bottom buttons become "✓ On time" and "Other time". No talent is a big card until it is answered, but every talent row is still there.
+  - Tapping a talent row still lets you practice it: that talent becomes the big card with the normal buttons, and the question keeps its own two buttons.
+  - ✓ On time saves the target as the bedtime. Other time opens a wheel with hours and minutes in 15-minute steps, starting at the target; it shows "+45 min" (minutes off the target) and has Save / Cancel. Within 30 minutes counts as on time.
+- Done line: "✓ Slept on time" when only sleep is answered. A late night shows "✓ In bed · 00:30". With talents done it stays "✓ n done today", and the open list starts with the sleep line.
+- Tonight: a last stop "Tonight" with "Bedtime 23:30" and the moon. Within 60 minutes it adds "in 45 min" in bold; a new minute swaps only those words. When every talent today is done, it becomes the big card "In bed by 23:30" with the bedtime span. The rest day shows Tonight too.
+- Sleep ring (spec 6.21): the Lv comes from on-time nights in the last 14 nights (1–4 = Lv 1, 5–7 = 2, 8–10 = 3, 11–12 = 4, 13–14 = 5). There is no grace. The first time it reaches each Lv: Mana +10, "Your Sleep ring reached Lv n." in the feed, 5 more companions join, and a short note "Sleep reached Lv n" on screen.
+- Sleep page (spec 5.18): tap the sleep ring. It shows the big ring, "Sleep" and its meaning, and the bedtime span. Below are 30 dots for the last 30 nights (filled = on time, hollow = late, faint = no record), the minutes off target per week for the last 8 weeks, and "Target bedtime". Tapping the target opens the wheel; a change applies at once.
+- Sunday adjustment: on the first open each Sunday, the median bedtime of the last 7 nights is checked. If at least 4 nights are recorded and the median is 30 minutes or more off, the target moves 15 minutes toward it. The change is saved in sleepTargetChanges ({date, old, new}) for the week start screen of stage 16.
+- History (spec 5.15): a day's list now starts each row with the part icon. It ends with that night's sleep row: "In bed · 23:30" with ✓ or "+60 min". Tap it to change or add the bedtime (the sleep Lv is worked out again). Any past day since the first open can be opened, even without practice.
+- Copy data: the Sleep nights section shows on-time nights / recorded nights per week, and the target change of that week.
+- Fixed: the first-use bedtime page saved times after midnight as 00:30 = 30 instead of 1470; old values are read correctly now. It no longer writes to sleepTargetChanges.
+- New copy (not in the copy table yet): S485 "In bed by {time}".
+
 ## 0.11.0 (stage-13)
 
 The new Today and the five rings. No data schema change (new optional fields only).

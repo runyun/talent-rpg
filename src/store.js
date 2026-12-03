@@ -15,6 +15,7 @@ export const state = {
   talents: [],
   anchors: [], // anchors of the day (spec 4.4)
   sessions: [], // practice records (spec 4.5), oldest first
+  nights: new Map(), // sleep records (spec 4.6): night date key -> record
   weeks: new Map(), // weekStart -> week record
   trials: [], // trial records from before data v5 (read only, spec 4.6)
   media: [], // recordings from before data v5 (play or delete only, spec 4.8)
@@ -57,6 +58,8 @@ export async function loadState(db) {
   state.draws = draws.sort((a, b) => a.draw - b.draw);
   state.logbooks = db.objectStoreNames.contains('logbooks') ? (await getAll(db, 'logbooks')).sort((a, b) => a.createdAt - b.createdAt) : [];
   state.legacy = (await get(db, 'meta', 'legacy')) || null;
+  const nights = db.objectStoreNames.contains('nights') ? await getAll(db, 'nights') : [];
+  state.nights = new Map(nights.map((n) => [n.night, n]));
 }
 
 export function newId() {
@@ -248,6 +251,27 @@ export async function undoRecord(snapshot) {
   for (const c of snapshot.companions) state.world.companions[c.id - 1] = c;
   const feedGone = new Set(snapshot.feedIds);
   state.feed = state.feed.filter((x) => !feedGone.has(x.id));
+}
+
+// ---- Sleep (spec 4.6, 6.20) ----
+
+/**
+ * Save a night (new or changed) with the player and, when the sleep ring first reached a Lv,
+ * the companions who joined and the feed items, in one transaction.
+ */
+export async function saveNight({
+  night, player, companions = [], feedItems = [],
+}) {
+  await transact(state.db, ['nights', 'player', 'feed', 'companionState'], (tx) => {
+    tx.objectStore('nights').put(night);
+    tx.objectStore('player').put(player);
+    for (const c of companions) tx.objectStore('companionState').put(c);
+    for (const f of feedItems) tx.objectStore('feed').add(f);
+  });
+  state.nights.set(night.night, night);
+  state.player = player;
+  for (const c of companions) state.world.companions[c.id - 1] = c;
+  if (feedItems.length) await loadFeed();
 }
 
 // ---- Delete one practice from History (spec 5.15) ----

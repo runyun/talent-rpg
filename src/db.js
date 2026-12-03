@@ -146,6 +146,8 @@ export const MIGRATIONS = [
   (db, tx, ctx) => migrateV6toV7(db, tx, updateAll, Date.now(), ctx ? ctx.from : 6),
   // 7 -> 8: five parts of you, anchors, slots per part (migrateV8.js). Runs as its own upgrade.
   (db, tx) => migrateV7toV8(db, tx, Date.now()),
+  // 8 -> 9: a store for the sleep records (spec 4.6), one per night. No data changes.
+  (db) => db.createObjectStore('nights', { keyPath: 'night' }),
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;

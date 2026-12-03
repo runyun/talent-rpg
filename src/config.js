@@ -40,7 +40,19 @@ export const CONFIG = Object.freeze({
   mana: { perRank: 15, firstLv: 10 },
 
   // Bedtime (spec 6.20): minutes from 00:00 (after midnight: 24:00 and later), 15-minute wheel.
-  sleep: { defaultTarget: 23 * 60 + 30, onTimeWithin: 30, wheelStep: 15 },
+  // The morning question from 04:00 (spec 6.20). Each Sunday: median of the last 7 nights (at least
+  // 4 recorded); 30 minutes or more off moves the target 15 minutes. The sleep page charts 8 weeks.
+  sleep: {
+    defaultTarget: 23 * 60 + 30,
+    onTimeWithin: 30,
+    wheelStep: 15,
+    askFromHour: 4,
+    adjustMinNights: 4,
+    adjustWhenOff: 30,
+    adjustStep: 15,
+    chartWeeks: 8,
+    soonMinutes: 60, // "in 45 min" within 60 minutes of the bedtime (5.1 item 2.5)
+  },
 
   vault: {
     // Before data v7 (spec 7.7): draw k at 00:00 on epoch + 3k days (draw 1 = 2026-01-04).

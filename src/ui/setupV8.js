@@ -7,6 +7,7 @@ import { CONFIG } from '../config.js';
 import { hhmmFromMinutes } from '../time.js';
 import { state, applyUpdates, savePlayer } from '../store.js';
 import { PRACTICE_DIMENSIONS, dimLabel, finishDimensions } from '../model/dims.js';
+import { targetOf, wheelTimes } from '../model/sleep.js';
 import { dimIcon } from './icons.js';
 
 /** Does the app still need the part of some talent? */
@@ -66,11 +67,10 @@ export function renderDimensionPick(root, onDone) {
 
 /** Bedtime (5.17 step 3): S463, S464, a 15-minute wheel (default 23:30), S465, L204 "Set {time}". */
 export function renderBedtime(root, onDone) {
-  const step = CONFIG.sleep.wheelStep;
-  let value = state.player.sleepTarget ?? CONFIG.sleep.defaultTarget;
-  // A native select is the iPhone time wheel; times run from noon to the next noon.
-  const options = [];
-  for (let m = 12 * 60; m < 36 * 60; m += step) options.push(m % (24 * 60));
+  let value = targetOf(state.player) ?? CONFIG.sleep.defaultTarget;
+  // A native select is the iPhone time wheel; times run from noon to the next noon
+  // (after midnight stored as 24:00 and later, spec 4.1).
+  const options = wheelTimes();
   const wheel = el('select', { class: 'time-wheel num', 'aria-label': text('S463') },
     options.map((m) => el('option', { value: String(m), selected: m === value || undefined }, hhmmFromMinutes(m))));
   const go = el('button', { type: 'button', class: 'btn btn-primary btn-main' });
@@ -85,7 +85,6 @@ export function renderBedtime(root, onDone) {
     await savePlayer({
       ...p,
       sleepTarget: value,
-      sleepTargetChanges: [...(p.sleepTargetChanges || []), { at: Date.now(), value }],
       v8Setup: { ...(p.v8Setup || {}), bedtime: false },
     });
     onDone();
