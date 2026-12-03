@@ -509,7 +509,7 @@ export function renderNeedsWork(root, talentId) {
       const cur = talentById(t.id);
       await save({
         needsWork: cur.needsWork.filter((x) => x.id !== item.id),
-        fixed: [...(cur.fixed || []), { text: item.text, createdAt: item.createdAt, fixedAt: dateKey(new Date()) }],
+        fixed: [...(cur.fixed || []), { text: item.text, createdAt: item.createdAt, fixedAt: dateKey(new Date()), recheck: 'pending' }],
       });
       setTimeout(rerender, 200);
     });

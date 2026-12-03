@@ -1,24 +1,38 @@
-// Today, stage 12 (spec 5.1, simple form): the date and title, then the day's plan in anchor
-// order with the next talent as the big card, the talents done today folded into one line, and
-// the bottom buttons (always for the big card). Rings, Tomorrow, bedtime and rest days come in
-// later stages. The same parts draw the theme previews of Appearance (todayPreview(), X01-X12).
+// Today (spec 5.1): the header (date, title, the five rings), the timeline (done line, the
+// day's anchors with the next talent as the big card, Tomorrow) and the bottom buttons, which
+// always act on the big card. Tapping a ring shows only that part (5.1.3); Rest today turns the
+// day into a rest day (5.1.6). Sleep (the morning question, Tonight) comes in stage 14.
+// The same parts draw the theme previews of Appearance (todayPreview(), X01-X12).
 
-import { el, mount } from '../dom.js';
+import { el, mount, svg } from '../dom.js';
 import { text, raw, title as titleEntry } from '../text.js';
-import { weekdayDate } from '../time.js';
+import {
+  addDays, dayType, hhmmFromMinutes, weekdayDate, weekdayLabel, isoWeekday,
+} from '../time.js';
 import { fmtNumber, fmtStep, fmtValue } from '../format.js';
-import { state, savePlayer } from '../store.js';
-import { todayPlan, cardKind } from '../model/today.js';
+import {
+  state, savePlayer, saveTalent, newId, talentById,
+} from '../store.js';
+import {
+  todayPlan, cardKind, needsEasing, easeAway, showsWelcomeBack, stillFixedItem, answerStillFixed,
+  withRest, doneToday,
+} from '../model/today.js';
 import { dirOf, shownTarget, stepToward } from '../model/practice.js';
 import { STAR, challengeEntry } from '../model/challenge.js';
-import { dimIcon } from './icons.js';
+import { DIMENSIONS, PRACTICE_DIMENSIONS, dimLabel, allRings } from '../model/dims.js';
+import { dayPlan, settingFor, settingName } from '../model/anchors.js';
+import { dimIcon, dimRing } from './icons.js';
+import { openSheet, closeSheet } from './widgets.js';
 import {
   openReport, openQuick, openMore, otherTalentSheet, openFindStart,
 } from './report.js';
 import { app } from './app.js';
 
-// What Today remembers between renders: the talent picked as the big card and the done line.
-const ui = { pickedId: null, doneOpen: false, signature: null };
+// What Today remembers between renders: the talent picked as the big card, the done line,
+// the part the timeline is filtered by, and what was drawn last (no redraw when nothing changed).
+const ui = {
+  pickedId: null, doneOpen: false, filter: null, signature: null,
+};
 
 // The data the parts draw from: the app state, or the sample data of a theme preview.
 let cur = { st: state, preview: false };
@@ -31,6 +45,7 @@ export function rankText(talent) {
 /** Show a talent as the big card (Other talent, a tapped row). Only for now (spec 5.1.2). */
 export function focusTalent(talentId) {
   ui.pickedId = talentId;
+  ui.filter = null;
   app.refresh({ force: true });
 }
 
@@ -44,16 +59,33 @@ function deco(kind, ...children) {
   return el('span', { class: `deco deco-${kind}`, 'aria-hidden': 'true' }, ...children);
 }
 
-// ---- Header ----
+const chev = () => el('span', { class: 'chev muted', 'aria-hidden': 'true' }, '›');
 
-function header(now) {
+// ---- Header (5.1 item 1) ----
+
+function ringButton(dim, ring) {
+  const node = dimRing(dim, ring);
+  if (cur.preview || dim === 'sleep') return node; // the sleep page comes in stage 14
+  return el('button', {
+    type: 'button',
+    class: `ring-btn${ui.filter === dim ? ' on' : ''}`,
+    'aria-pressed': ui.filter === dim ? 'true' : 'false',
+    onclick: () => {
+      ui.filter = ui.filter === dim ? null : dim;
+      app.refresh({ force: true });
+    },
+  }, node);
+}
+
+function header(now, rings) {
   const p = cur.st.player;
   const inUse = p.titleInUse && titleEntry(p.titleInUse);
   const name = cur.preview ? raw('X02') : inUse && inUse.name;
   return el('header', { class: 'today-top' },
     el('div', { class: 'today-head' },
       el('p', { class: 'muted small today-date' }, cur.preview ? raw('X01') : weekdayDate(now)),
-      name ? el('p', { class: 'today-title clip' }, name) : null));
+      name ? el('p', { class: 'today-title clip' }, name) : null),
+    el('div', { class: 'today-rings' }, DIMENSIONS.map((d) => ringButton(d, rings[d]))));
 }
 
 // ---- The big card (5.1.1) ----
@@ -66,7 +98,7 @@ function hintBox(first, second, onTap) {
   const extra = fresh ? ' hint-new' : '';
   const inner = [el('span', { class: 'hint-lines' }, el('span', {}, first), second ? el('span', { class: 'muted small' }, second) : null)];
   if (onTap) {
-    inner.push(el('span', { class: 'chev muted', 'aria-hidden': 'true' }, '›'));
+    inner.push(chev());
     return el('button', { type: 'button', class: `hint hint-tap${extra}`, onclick: onTap }, inner);
   }
   return el('div', { class: `hint${extra}` }, inner);
@@ -96,19 +128,26 @@ function hintFor(t, now) {
   return [];
 }
 
-/** The big number with its small start on the left and the unit on the right (5.1.1 item 3). */
+const START_MARK = '<polyline points="2,20 10,15 16,15 24,3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>';
+
+/** The small start with a line going up, the big number, the unit (5.1.1 item 3). */
 function targetRow(t, value, { approx = false } = {}) {
   const n = fmtNumber(value, t.wholeNumbers);
   const start = t.start !== null && t.start !== undefined && !approx ? fmtNumber(t.start, t.wholeNumbers) : null;
+  let mark = null;
+  if (start !== null) {
+    mark = svg(START_MARK, '0 0 26 22');
+    mark.classList.add('start-line');
+    mark.setAttribute('aria-hidden', 'true');
+  }
   return el('div', { class: 'card-target' },
     deco('col', raw('L151')[1]),
-    el('span', { class: 'part-label small muted' }, el('span', { class: 'label-word' }, raw('L97')), deco('short', raw('L155')[0])),
     el('span', { class: 'target-line' },
-      start !== null ? el('span', { class: 'target-start muted small num' }, deco('short', raw('L155')[1]), start, el('span', { class: 'start-mark', 'aria-hidden': 'true' })) : null,
+      start !== null ? el('span', { class: 'target-start muted num' }, deco('short', raw('L155')[1]), el('span', {}, start), mark) : null,
       el('span', { class: 'target-big num' },
         approx ? el('span', { class: 'approx' }, '≈') : null,
         el('span', { class: 'target-num' }, [...(n || '')].map((ch) => el('span', { class: 'dg' }, ch))),
-        t.unit ? el('span', { class: 'target-unit' }, ` ${t.unit}`) : null)));
+        t.unit ? el('span', { class: 'target-unit muted' }, ` ${t.unit}`) : null)));
 }
 
 /** ● ○ → {value} (5.1.1 item 5): the next target; not shown at the goal. */
@@ -116,19 +155,10 @@ function previewDots(t) {
   if (t.target === null || t.target === undefined || t.target === t.goal || !t.step) return null;
   const next = stepToward(t, t.target);
   const one = (t.passStreak || 0) >= 1;
-  return el('p', { class: 'card-next muted small num' },
+  return el('span', { class: 'card-next muted small num' },
     deco('short', raw('L155')[2]),
     el('span', { class: 'next-dots', 'aria-hidden': 'true' }, one ? '●' : '○', ' ○'),
     ' ', text('S421', { value: fmtValue(t, next) }));
-}
-
-function checksPart(t) {
-  const checks = (t.checks || []).filter(Boolean);
-  if (!checks.length) return null;
-  return el('div', { class: 'card-part card-checks' },
-    deco('col', raw('L151')[3]),
-    el('span', { class: 'part-label small muted' }, raw('L98')),
-    ...checks.map((s) => el('span', { class: 'check-line' }, s)));
 }
 
 function needsWorkLink(t) {
@@ -136,12 +166,34 @@ function needsWorkLink(t) {
   if (!n) return null;
   return el('button', {
     type: 'button', class: 'line-tap link-line small', onclick: cur.preview ? null : () => app.needsWork(t.id),
-  }, text('S141', { count: n }), el('span', { class: 'chev muted', 'aria-hidden': 'true' }, ' ›'));
+  }, text('S141', { count: n }));
+}
+
+/** Still fixed? (5.1.1 item 8, spec 6.6): one item at a time, on its own talent's card. */
+function stillFixedPart(t, now) {
+  if (cur.preview) return null;
+  const ask = stillFixedItem(state, now);
+  if (!ask || ask.talentId !== t.id) return null;
+  const answer = (yes) => async () => {
+    const latest = talentById(t.id);
+    await saveTalent(answerStillFixed(latest, ask.index, yes, newId()));
+    app.refresh({ force: true });
+  };
+  const L192 = raw('L192');
+  return el('div', { class: 'card-part still-fixed' },
+    el('hr', { class: 'rule' }),
+    el('p', { class: 'muted small' }, text('S418')),
+    el('p', {}, ask.item.text),
+    el('div', { class: 'btn-pair btn-pair-small' },
+      el('button', { type: 'button', class: 'btn btn-outline btn-small', onclick: answer(true) }, L192[0]),
+      el('button', { type: 'button', class: 'btn btn-outline btn-small', onclick: answer(false) }, L192[1])));
 }
 
 function bigCard(t, now) {
   const kind = cardKind(t);
-  const parts = [
+  const parts = [];
+  if (!cur.preview && kind === 'task' && showsWelcomeBack(state, t)) parts.push(el('p', { class: 'card-top small' }, text('S340')));
+  parts.push(
     deco('titlebar', el('span', { class: 'tb-box' }), el('span', { class: 'tb-name' }, t.name)),
     deco('binding', [1, 2, 3, 4].map(() => el('span', { class: 'hole' }))),
     deco('quest', raw('L150')),
@@ -151,7 +203,7 @@ function bigCard(t, now) {
       el('div', { class: 'card-name' },
         el('span', { class: 'talent-name' }, t.name),
         t.dimension ? dimIcon(t.dimension, { label: true }) : null)),
-  ];
+  );
   if (kind === 'setup') {
     parts.push(el('p', { class: 'setup-line' }, text('S157', { talent: t.name })));
     return el('div', { class: 'card card-big' }, parts);
@@ -162,32 +214,35 @@ function bigCard(t, now) {
     parts.push(el('p', { class: 'muted small' }, text('S341')));
     return el('div', { class: 'card card-big' }, parts);
   }
-  parts.push(...hintFor(t, now));
   parts.push(targetRow(t, t.target));
   if (t.focus) parts.push(el('p', { class: 'card-focus muted' }, deco('col', raw('L151')[2]), t.focus));
-  parts.push(previewDots(t));
-  const checks = checksPart(t);
-  if (checks) parts.push(el('hr', { class: 'rule' }), checks);
-  parts.push(needsWorkLink(t));
+  const dots = previewDots(t);
+  const nw = needsWorkLink(t);
+  if (dots || nw) parts.push(el('div', { class: 'card-line' }, dots, nw));
+  parts.push(...hintFor(t, now));
+  parts.push(stillFixedPart(t, now));
   return el('div', { class: 'card card-big' }, parts.filter(Boolean));
 }
 
-// ---- Timeline ----
+// ---- Timeline (5.1 item 2) ----
 
 function row(t, { done = false, onTap = null } = {}) {
   return el('button', {
     type: 'button',
-    class: `row row-tap tl-row${done ? ' tl-done' : ''}`,
+    class: `tl-row${done ? ' tl-done' : ''}`,
     tabindex: cur.preview ? '-1' : undefined,
     onclick: onTap,
   },
-  el('span', { class: 'row-label' }, done ? '✓ ' : null, t.name),
-  t.dimension ? el('span', { class: 'row-value muted' }, dimIcon(t.dimension, { label: true })) : null);
+  el('span', { class: 'tl-row-name clip' }, done ? '✓ ' : null, t.name),
+  t.dimension ? el('span', { class: 'muted' }, dimIcon(t.dimension, { label: true })) : null);
 }
+
+/** One stop on the line: 'past' (gray, filled), 'now' (text color, filled), 'later' (hollow). */
+const stop = (kind) => el('span', { class: `tl-stop tl-stop-${kind}`, 'aria-hidden': 'true' });
 
 function doneLine(plan) {
   if (!plan.done.length) return null;
-  const open = ui.doneOpen || plan.mode === 'allDone';
+  const open = ui.doneOpen;
   const head = el('button', {
     type: 'button',
     class: 'tl-fold muted small',
@@ -195,31 +250,20 @@ function doneLine(plan) {
     onclick: cur.preview ? null : () => { ui.doneOpen = !ui.doneOpen; app.refresh({ force: true }); },
   }, text('S346', { n: plan.done.length }), ` ${open ? '⌃' : '⌄'}`);
   const rows = open ? plan.done.map((t) => row(t, { done: true, onTap: () => app.talent(t.id) })) : [];
-  return el('div', { class: 'tl-group tl-past' }, head, rows.length ? el('div', { class: 'group-card' }, rows) : null);
+  return el('div', { class: 'tl-group tl-past' }, stop('past'), head, ...rows);
 }
 
 function groupNode(g, nextId, now) {
   const name = g.anchor ? g.anchor.name : raw('L189')[2];
   const items = g.items.filter((i) => !i.done || i.talent.id === nextId);
   if (!items.length) return null;
-  const nodes = [];
-  let rows = [];
-  const flush = () => {
-    if (rows.length) nodes.push(el('div', { class: 'group-card' }, rows));
-    rows = [];
-  };
-  for (const i of items) {
-    if (i.talent.id === nextId) {
-      flush();
-      nodes.push(bigCard(i.talent, now));
-    } else {
-      rows.push(row(i.talent, { onTap: () => focusTalent(i.talent.id) }));
-    }
-  }
-  flush();
+  const nodes = items.map((i) => (i.talent.id === nextId
+    ? bigCard(i.talent, now)
+    : row(i.talent, { onTap: () => focusTalent(i.talent.id) })));
   const isNow = items.some((i) => i.talent.id === nextId);
   return el('div', { class: `tl-group${isNow ? ' tl-now' : ''}` },
-    el('p', { class: 'tl-name muted small' }, name), ...nodes);
+    stop(isNow ? 'now' : 'later'),
+    el('p', { class: 'tl-name muted small clip' }, name), ...nodes);
 }
 
 function stateCard(mode) {
@@ -229,17 +273,113 @@ function stateCard(mode) {
     allResting: ['S278', 'S279'],
   }[mode];
   if (!lines) return null;
-  return el('div', { class: 'card' },
+  return el('div', { class: 'tl-group tl-now' }, stop('now'), el('div', { class: 'card' },
     el('p', { class: 'talent-name' }, text(lines[0])),
-    el('p', { class: 'muted' }, text(lines[1])));
+    el('p', { class: 'muted' }, text(lines[1]))));
+}
+
+/** Rest day (5.1.6): "Today" with Rest day and S417. */
+function restCard() {
+  const L191 = raw('L191');
+  return el('div', { class: 'tl-group tl-now' }, stop('now'),
+    el('p', { class: 'tl-name muted small' }, raw('L55')[0]),
+    el('div', { class: 'card card-big card-rest' },
+      el('p', { class: 'rest-big' }, L191[1]),
+      el('p', { class: 'muted' }, text('S417'))));
+}
+
+// ---- Tomorrow (5.1 item 2.6, 5.1.5) ----
+
+function tomorrowPlan(now) {
+  return dayPlan(state, addDays(now, 1));
+}
+
+function tomorrowRow(now) {
+  if (cur.preview) return null;
+  const t = addDays(now, 1);
+  const n = tomorrowPlan(now).reduce((sum, g) => sum + g.talents.length, 0);
+  return el('button', { type: 'button', class: 'tl-tomorrow muted small', onclick: () => openTomorrow(now) },
+    el('span', {}, `${raw('L55')[1]} · ${weekdayLabel(isoWeekday(t))}`),
+    el('span', {}, text('S404', { n })));
+}
+
+/** Tomorrow's plan in its anchor order; look only (5.1.5). */
+export function openTomorrow(now) {
+  const day = addDays(now, 1);
+  const groups = tomorrowPlan(now);
+  const type = dayType(day);
+  const rows = [];
+  for (const g of groups) {
+    rows.push(el('p', { class: 'muted small tomorrow-group' }, g.anchor ? g.anchor.name : raw('L189')[2]));
+    for (const t of g.talents) {
+      rows.push(el('div', { class: 'tomorrow-row' },
+        el('span', { class: 'clip' }, t.name),
+        t.dimension ? el('span', { class: 'muted' }, dimIcon(t.dimension, { label: true })) : null));
+    }
+  }
+  const target = state.player.sleepTarget;
+  if (target !== null && target !== undefined) {
+    rows.push(el('hr', { class: 'rule' }));
+    rows.push(el('div', { class: 'tomorrow-row' },
+      el('span', {}, text('S405', { time: hhmmFromMinutes(target) })),
+      el('span', { class: 'muted' }, dimIcon('sleep', { label: true }))));
+  }
+  openSheet([
+    el('div', { class: 'sheet-head' },
+      el('h2', { class: 'sheet-title' }, raw('L55')[1]),
+      el('span', { class: 'muted small' }, text('S419', { date: weekdayDate(day), daytype: raw('L194')[type === 'weekend' ? 1 : 0] }))),
+    el('div', { class: 'card tomorrow-card' }, rows),
+    el('p', { class: 'muted small' }, text('S420')),
+    el('button', { type: 'button', class: 'btn btn-primary btn-main', onclick: () => closeSheet() }, raw('L195')),
+  ]);
+}
+
+// ---- Filter by a ring (5.1.3) ----
+
+function anchorOf(t, now) {
+  const afterLabel = (name) => text('L188', { talent: name }, 1);
+  return settingName(state, settingFor(t, dayType(now)), afterLabel) || raw('L189')[2];
+}
+
+function filtered(plan, now) {
+  const dim = ui.filter;
+  const list = plan.groups.flatMap((g) => g.items).filter((i) => i.talent.dimension === dim);
+  const cards = list.map(({ talent: t }) => {
+    const done = doneToday(state, t.id, now);
+    const value = fmtValue(t, shownTarget(t));
+    return el('button', {
+      type: 'button',
+      class: `card filter-card${done ? ' tl-done' : ''}`,
+      onclick: () => focusTalent(t.id),
+    },
+    el('span', { class: 'filter-main' },
+      el('span', { class: 'talent-name clip' }, done ? '✓ ' : null, t.name),
+      el('span', { class: 'muted small clip' }, `${anchorOf(t, now)} · ${rankText(t)}`)),
+    value ? el('span', { class: 'num filter-value' }, value) : null);
+  });
+  return [
+    el('div', { class: 'filter-head' },
+      el('span', { class: 'filter-title' }, dimIcon(dim), ' ', dimLabel(dim)),
+      el('button', {
+        type: 'button', class: 'icon-btn', 'aria-label': raw('L195'), onclick: () => { ui.filter = null; app.refresh({ force: true }); },
+      }, '×')),
+    el('p', { class: 'muted small' }, text('S410')),
+    ...cards,
+  ];
 }
 
 // ---- Bottom buttons (always for the big card) ----
 
 const btn = (label, onClick, cls = 'btn') => el('button', { type: 'button', class: cls, onclick: onClick }, label);
 
+async function practiceAnyway() {
+  await savePlayer(withRest(state.player, new Date(), false));
+  app.refresh({ force: true });
+}
+
 function bottom(plan, now) {
   const t = plan.next;
+  const more = (card) => btn(raw('L102'), () => openMore(card, now));
   if (plan.mode === 'empty') {
     return el('div', { class: 'today-bottom' }, btn(raw('L109'), () => app.addTalent(), 'btn btn-primary btn-main'));
   }
@@ -248,12 +388,17 @@ function bottom(plan, now) {
       btn(raw('L19'), () => app.tab('talents'), 'btn btn-primary btn-main'),
       btn(raw('L20'), () => app.addTalent(), 'btn btn-outline'));
   }
+  if (plan.mode === 'rest') {
+    return el('div', { class: 'today-bottom' },
+      btn(raw('L108'), practiceAnyway, 'btn btn-primary btn-main'),
+      el('div', { class: 'btn-pair' }, more(null)));
+  }
   if (!t) {
     // All done (Practice more) or nothing planned today (Practice anyway): the Other talent list.
     const word = plan.mode === 'allDone' ? 'L107' : 'L108';
     return el('div', { class: 'today-bottom' },
       btn(raw(word), () => otherTalentSheet(null, now), 'btn btn-primary btn-main'),
-      el('div', { class: 'btn-pair' }, btn(raw('L102'), () => openMore(null, now))));
+      el('div', { class: 'btn-pair' }, more(null)));
   }
   const card = { talent: t };
   const kind = cardKind(t);
@@ -262,22 +407,41 @@ function bottom(plan, now) {
   else if (kind === 'findStart') primary = btn(raw('L100'), () => openFindStart(card, now), 'btn btn-primary btn-main');
   else primary = btn([deco('accept', `${raw('L153')} · `), raw('L100')], () => openReport(card, now), 'btn btn-primary btn-main');
   return el('div', { class: 'today-bottom' }, primary,
-    el('div', { class: 'btn-pair' }, btn(raw('L101'), () => openQuick(card, now)), btn(raw('L102'), () => openMore(card, now))));
+    el('div', { class: 'btn-pair' }, btn(raw('L101'), () => openQuick(card, now)), more(card)));
 }
 
 // ---- Render ----
 
-function build(plan, now, { fresh = true } = {}) {
-  const timeline = el('div', { class: 'timeline' });
-  const done = doneLine(plan);
-  if (done) timeline.append(done);
-  const sc = stateCard(plan.mode);
-  if (sc) timeline.append(sc);
-  for (const g of plan.groups) {
-    const node = groupNode(g, plan.next && plan.next.id, now);
-    if (node) timeline.append(node);
+function build(plan, now, rings, { fresh = true } = {}) {
+  const timeline = el('div', { class: 'timeline', 'aria-label': raw('L55')[0] });
+  const add = (node) => { if (node) timeline.append(node); };
+  if (ui.filter && !cur.preview && plan.mode !== 'rest') {
+    filtered(plan, now).forEach(add);
+  } else if (plan.mode === 'rest') {
+    add(doneLine(plan));
+    add(restCard());
+    add(tomorrowRow(now));
+  } else {
+    add(doneLine(plan));
+    add(stateCard(plan.mode));
+    for (const g of plan.groups) add(groupNode(g, plan.next && plan.next.id, now));
+    if (!['empty', 'allResting'].includes(plan.mode)) add(tomorrowRow(now));
   }
-  return el('section', { class: `today${fresh ? ' fade-in' : ''}` }, header(now), timeline, bottom(plan, now));
+  return el('section', { class: `today${fresh ? ' fade-in' : ''}` },
+    header(now, rings),
+    el('div', { class: 'timeline-wrap' }, timeline),
+    bottom(plan, now));
+}
+
+/** Welcome back (spec 6.16): the next talent eases one step before it becomes the big card. */
+function easeIfAway(plan, now) {
+  const t = plan.next;
+  if (!t || !needsEasing(state, t, now)) return false;
+  const eased = easeAway(t, now);
+  const i = state.talents.findIndex((x) => x.id === t.id);
+  if (i >= 0) state.talents[i] = eased;
+  saveTalent(eased);
+  return true;
 }
 
 /**
@@ -288,15 +452,19 @@ export function renderToday(root, { refresh = false } = {}) {
   cur = { st: state, preview: false };
   const now = new Date();
   if (ui.pickedId && !state.talents.some((t) => t.id === ui.pickedId && t.role === 'active')) ui.pickedId = null;
-  const plan = todayPlan(state, now, ui.pickedId);
-  const section = build(plan, now, { fresh: !refresh });
-  const signature = section.textContent + section.querySelectorAll('.tl-done,[disabled]').length;
+  if (ui.filter && !PRACTICE_DIMENSIONS.includes(ui.filter)) ui.filter = null;
+  let plan = todayPlan(state, now, ui.pickedId);
+  if (easeIfAway(plan, now)) plan = todayPlan(state, now, ui.pickedId);
+  const rings = allRings(state, now);
+  const section = build(plan, now, rings, { fresh: !refresh });
+  const signature = section.innerHTML;
   if (refresh && signature === ui.signature && root.firstChild) return;
+  // Only the words changed (a new minute): keep the screen, swap nothing else (spec 3.3).
   ui.signature = signature;
   mount(root, section);
   // The next talent comes into view (spec 3.3).
   const big = section.querySelector('.card-big');
-  if (big && big.scrollIntoView) big.scrollIntoView({ block: 'nearest' });
+  if (big && big.scrollIntoView) big.scrollIntoView({ block: 'nearest', behavior: refresh ? 'auto' : 'smooth' });
 }
 
 export function forgetTodaySignature() {
@@ -304,6 +472,19 @@ export function forgetTodaySignature() {
 }
 
 // ---- Theme preview (spec 5.13): Today with the sample data X01-X12 ----
+
+const FRACTIONS = {
+  '½': 1 / 2, '⅓': 1 / 3, '⅔': 2 / 3, '¼': 1 / 4, '¾': 3 / 4, '⅕': 1 / 5, '⅖': 2 / 5, '⅗': 3 / 5, '⅘': 4 / 5,
+};
+
+/** "4 (½) · 3 (½) ..." -> the five sample rings. */
+function sampleRings() {
+  const parts = raw('X03').split(' · ');
+  return Object.fromEntries(DIMENSIONS.map((d, i) => {
+    const m = (parts[i] || '').match(/(\d+)\s*\(([^)]*)\)/) || [0, '0', ''];
+    return [d, { lv: Number(m[1]), progress: FRACTIONS[m[2]] || 0, last: false }];
+  }));
+}
 
 /** Numbers of a sample line ("60 · 100 BPM · 104") -> [60, 100, 'BPM', 104]. */
 function sampleNumbers() {
@@ -316,9 +497,9 @@ function sampleNumbers() {
 }
 
 /**
- * Today drawn by the same parts with the sample data (X01-X12): date and title, one done talent,
- * Guitar as the big card under its anchor, the next anchor with two talents, the bottom buttons and
- * the tab bar. Nothing can be tapped. Returns [section, tabBar].
+ * Today drawn by the same parts with the sample data (X01-X12): date, title and rings, one done
+ * talent, Guitar as the big card under its anchor, the next anchor with two talents, the bottom
+ * buttons and the tab bar. Nothing can be tapped. Returns [section, tabBar].
  */
 export function todayPreview() {
   const x = (k) => raw(k);
@@ -349,7 +530,7 @@ export function todayPreview() {
   cur = { st: { player: { seenExplanations: [] } }, preview: true };
   ui.doneOpen = false;
   try {
-    const section = build(plan, new Date(), { fresh: false });
+    const section = build(plan, new Date(), sampleRings(), { fresh: false });
     section.querySelectorAll('button').forEach((b) => b.setAttribute('tabindex', '-1'));
     const labels = raw('L81');
     const tabBar = el('nav', { class: 'tabbar' }, labels.map((label, i) => el('button', { type: 'button', tabindex: '-1', class: `tab${i === 0 ? ' on' : ''}` }, label)));

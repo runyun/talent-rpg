@@ -1,10 +1,14 @@
-// What Today shows and in what order (spec 5.1, 6.8, 6.9).
-// Stage 12: the day's plan by anchors, the next talent, done talents and the empty states.
+// What Today shows and in what order (spec 5.1, 6.6, 6.8, 6.9, 6.16, 6.23): the day's plan by
+// anchors, the next talent, done talents, rest days, Welcome back and Still fixed?.
 
-import { dateKey } from '../time.js';
-import { DAY_KINDS, recordDate } from './records.js';
+import { CONFIG } from '../config.js';
+import {
+  DAY, addDays, dateKey, fromDateKey, startOfDay, sundayKey,
+} from '../time.js';
+import { DAY_KINDS, recordAt, recordDate } from './records.js';
 import { dayPlan } from './anchors.js';
-import { needsFindStart, needsSetup } from './practice.js';
+import { needsFindStart, needsSetup, stepBack } from './practice.js';
+import { ringOf } from './dims.js';
 
 /** 'setup' | 'findStart' | 'task' */
 export function cardKind(talent) {
@@ -33,7 +37,19 @@ export function practicedToday(state, now, talentId = null) {
  * mode: 'plan' | 'allDone' | 'nothingToday' (all Off today) | 'allResting' | 'empty'.
  */
 export function todayPlan(state, now, pickedId = null) {
-  const groups = dayPlan(state, now).map((g) => ({
+  // Inside an anchor: the part whose grace ends first, then the lower Lv (spec 6.9).
+  const rings = {};
+  const ring = (dim) => {
+    if (!rings[dim]) rings[dim] = ringOf(state, dim, now);
+    return rings[dim];
+  };
+  const rank = (t) => {
+    if (!t.dimension) return 0;
+    const r = ring(t.dimension);
+    const days = r.safeUntil ? Math.round((startOfDay(r.safeUntil) - startOfDay(now)) / DAY) : -1;
+    return days * 10 + r.lv;
+  };
+  const groups = dayPlan(state, now, { rank }).map((g) => ({
     ...g, items: g.talents.map((talent) => ({ talent, done: doneToday(state, talent.id, now) })),
   }));
   const todo = groups.flatMap((g) => g.items.filter((i) => !i.done).map((i) => i.talent));
@@ -46,11 +62,114 @@ export function todayPlan(state, now, pickedId = null) {
   const picked = pickedId && state.talents.find((t) => t.id === pickedId && t.role === 'active');
   const next = picked || todo[0] || null;
   let mode = 'plan';
-  if (!state.talents.length) mode = 'empty';
+  if (isRestToday(state, now)) mode = 'rest';
+  else if (!state.talents.length) mode = 'empty';
   else if (!state.talents.some((t) => t.role === 'active')) mode = 'allResting';
   else if (!groups.length) mode = 'nothingToday';
   else if (!todo.length) mode = 'allDone';
   return {
     groups, next, done, mode,
+  };
+}
+
+// ---- Rest today (spec 6.23) ----
+
+const restDaysOf = (state) => (state.player && state.player.restDays) || [];
+
+export function isRestToday(state, now) {
+  return restDaysOf(state).includes(dateKey(now));
+}
+
+/** Rest days used this week (Sunday to Saturday), cancelled ones too (they are not given back). */
+export function restUsedThisWeek(state, now) {
+  const wk = sundayKey(now);
+  const used = [...restDaysOf(state), ...((state.player && state.player.restCancelled) || [])];
+  return new Set(used.filter((k) => sundayKey(fromDateKey(k)) === wk)).size;
+}
+
+/** { left, can }: Rest today is once a week and not after a practice today. */
+export function restState(state, now) {
+  const left = Math.max(0, CONFIG.restPerWeek - restUsedThisWeek(state, now));
+  return { left, can: left > 0 && !practicedToday(state, now) && !isRestToday(state, now) };
+}
+
+/** The player after Rest today / Practice anyway. */
+export function withRest(player, now, on) {
+  const key = dateKey(now);
+  const days = (player.restDays || []).filter((k) => k !== key);
+  if (on) return { ...player, restDays: [...days, key] };
+  return { ...player, restDays: days, restCancelled: [...(player.restCancelled || []), key] };
+}
+
+// ---- Welcome back (spec 6.16) ----
+
+/** The time of a talent's last record of any kind (0 when it has none). */
+export function lastRecordAt(state, talentId) {
+  let last = 0;
+  for (const r of state.sessions) if (r.talentId === talentId) last = Math.max(last, recordAt(r));
+  return last;
+}
+
+/**
+ * Does this talent ease one step now? Active, practiced before, 7 days or more since its last
+ * record, and not eased yet for this time away (one step only).
+ */
+export function needsEasing(state, t, now) {
+  if (t.role !== 'active' || needsSetup(t) || needsFindStart(t)) return false;
+  const last = lastRecordAt(state, t.id);
+  if (!last) return false;
+  if (startOfDay(now) - startOfDay(new Date(last)) < CONFIG.returnAfterDays * DAY) return false;
+  return !(t.awayEasedAt && fromDateKey(t.awayEasedAt).getTime() > last);
+}
+
+/** One step back (not past the start), both streaks to 0, awayEasedAt = today. */
+export function easeAway(t, now) {
+  return {
+    ...t, target: stepBack(t, t.target), passStreak: 0, missStreak: 0, awayEasedAt: dateKey(now),
+  };
+}
+
+/** S340 shows until the talent's next record of any kind. */
+export function showsWelcomeBack(state, t) {
+  if (!t.awayEasedAt) return false;
+  const since = fromDateKey(t.awayEasedAt).getTime();
+  return !state.sessions.some((r) => r.talentId === t.id && recordAt(r) >= since);
+}
+
+// ---- Still fixed? (spec 6.6) ----
+
+const fixedDay = (f) => f.fixedAt || (f.at ? dateKey(new Date(f.at)) : null);
+
+/**
+ * The one Fixed item to ask about (the oldest, at most one at a time): fixed 14 days ago or more
+ * and not confirmed yet. Returns { talentId, index, item } or null.
+ */
+export function stillFixedItem(state, now) {
+  const limit = dateKey(addDays(startOfDay(now), -CONFIG.stillFixedDays));
+  let best = null;
+  for (const t of state.talents) {
+    (t.fixed || []).forEach((f, index) => {
+      const day = fixedDay(f);
+      if (!day || day > limit || (f.recheck && f.recheck !== 'pending')) return;
+      if (!best || day < fixedDay(best.item)) best = { talentId: t.id, index, item: f };
+    });
+  }
+  return best;
+}
+
+/** Yes: recheck = yes. Not quite: back to Needs work (createdAt kept). Returns the talent. */
+export function answerStillFixed(t, index, yes, newId) {
+  const fixed = (t.fixed || []).slice();
+  const f = fixed[index];
+  if (!f) return t;
+  if (yes) {
+    fixed[index] = { ...f, recheck: 'yes' };
+    return { ...t, fixed };
+  }
+  fixed.splice(index, 1);
+  return {
+    ...t,
+    fixed,
+    needsWork: [...(t.needsWork || []), { id: newId, text: f.text, createdAt: f.createdAt || Date.now() }],
   };
 }

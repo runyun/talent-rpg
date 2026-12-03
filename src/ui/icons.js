@@ -1,7 +1,10 @@
 // Icons of the five parts (spec 3.1): Sleep moon, Physical dumbbell, Mental open book,
 // Social two people, Spiritual sunrise. Thin line drawings in the text color.
+// The ring of a part (spec 3.1, 6.21): 5 segments, the icon in the middle, the next segment lit
+// as far as its progress; on the last grace day the middle is filled (inverted).
 
 import { el, svg } from '../dom.js';
+import { fill, title } from '../text.js';
 import { dimLabel } from '../model/dims.js';
 
 const PATHS = {
@@ -20,4 +23,43 @@ export function dimIcon(dim, { label = false } = {}) {
     return el('span', { class: 'dim-icon-wrap', role: 'img', 'aria-label': dimLabel(dim) }, node);
   }
   return node;
+}
+
+const RING_R = 22;
+const RING_C = 2 * Math.PI * RING_R;
+const SEGMENTS = 5;
+const SEG_GAP = 4;
+const SEG_LEN = RING_C / SEGMENTS - SEG_GAP;
+
+function arc(index, share, cls) {
+  const len = SEG_LEN * share;
+  const offset = -(index * (RING_C / SEGMENTS));
+  return `<circle class="${cls}" cx="26" cy="26" r="${RING_R}" fill="none" stroke-width="4" `
+    + `stroke-dasharray="${len.toFixed(1)} ${(RING_C - len).toFixed(1)}" stroke-dashoffset="${offset.toFixed(1)}" `
+    + 'transform="rotate(-88 26 26)"/>';
+}
+
+/** VoiceOver name of a ring: "Mental · Lv 4 of 5" (the TI21 progress words). */
+export function ringLabel(dim, lv) {
+  return fill(title('TI21').progress, { dimension: dimLabel(dim), x: lv, y: SEGMENTS });
+}
+
+/**
+ * A ring: ring = { lv, progress, last }. size in px (default 30). Returns a span with role img.
+ */
+export function dimRing(dim, ring, { size = 30 } = {}) {
+  const lv = Math.max(0, Math.min(SEGMENTS, ring.lv || 0));
+  let marks = '';
+  for (let i = 0; i < SEGMENTS; i += 1) marks += arc(i, 1, i < lv ? 'ring-on' : 'ring-off');
+  if (lv < SEGMENTS && ring.progress > 0) marks += arc(lv, ring.progress, 'ring-on');
+  const drawing = svg(marks, '0 0 52 52');
+  drawing.classList.add('ring-art');
+  drawing.setAttribute('aria-hidden', 'true');
+  const middle = el('span', { class: `ring-mid${ring.last ? ' ring-last' : ''}` }, dimIcon(dim));
+  return el('span', {
+    class: `ring dim-ring${ring.last ? ' is-last' : ''}`,
+    role: 'img',
+    'aria-label': ringLabel(dim, lv),
+    style: `width:${size}px;height:${size}px`,
+  }, drawing, middle);
 }

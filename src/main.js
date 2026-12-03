@@ -376,10 +376,10 @@ async function boot() {
     db = await openDb();
   } catch (err) {
     // The update of the data failed: IndexedDB rolled it back, the old data and its backup copy
-    // stay as they were, and the next open tries again (spec 2, 4.13). Nothing else runs.
+    // stay as they were, and the next open tries again (spec 2, 4.13). S483 in the middle; nothing else runs.
     console.error(err);
     screen = 'dataError';
-    mount(root, el('section', { class: 'full' }));
+    mount(root, el('section', { class: 'full full-center' }, el('p', { class: 'center-note' }, raw('S483'))));
     return;
   }
   requestPersistence();

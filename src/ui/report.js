@@ -1,6 +1,5 @@
 // Sheets opened from Today: report after practice (5.3.1), Challenge first? (5.3.3), first practice
-// (5.3.4), Quick (6.5), More and Other talent (5.1.4).
-// Stage 12: Easy / Right / Hard, What clicked and Rest today come in stage 13.
+// (5.3.4), Quick (6.5), More with Rest today and Other talent (5.1.4, 6.23).
 
 import { el } from '../dom.js';
 import { text, raw } from '../text.js';
@@ -16,6 +15,7 @@ import { STAR, challengeEntry } from '../model/challenge.js';
 import { dimLabel, safeUntil } from '../model/dims.js';
 import { talentsOfDay } from '../model/anchors.js';
 import { dateKey } from '../time.js';
+import { restState, withRest } from '../model/today.js';
 import {
   openSheet, closeSheet, textInput, toggle,
 } from './widgets.js';
@@ -88,11 +88,34 @@ export function openReport(card, now, opts = {}) {
     return el('label', { class: 'row' }, el('span', { class: 'row-label' }, c), sw);
   });
 
+  // What clicked (optional) and how a pass felt (optional; tap again to clear).
+  const clicked = textInput('', { maxlength: 140, 'aria-label': text('S347') });
+  let feel = null;
+  const FEELS = ['easy', 'right', 'hard'];
+  const L173 = raw('L173');
+  const pills = FEELS.map((f, i) => {
+    const b = el('button', { type: 'button', class: 'pill', 'aria-pressed': 'false' }, L173[i]);
+    b.addEventListener('click', () => {
+      feel = feel === f ? null : f;
+      pills.forEach((x, j) => {
+        const on = FEELS[j] === feel;
+        x.classList.toggle('on', on);
+        x.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+    });
+    return b;
+  });
+
   const report = (result) => async (e) => {
     e.currentTarget.disabled = true;
     closeSheet({ instant: true });
     await completePractice({
-      kind: 'practice', talentId: talent.id, result, checksMissed: checks.filter((c) => missed.has(c)),
+      kind: 'practice',
+      talentId: talent.id,
+      result,
+      checksMissed: checks.filter((c) => missed.has(c)),
+      feel: result === 'passed' ? feel : null, // Not yet: the feel is not kept (5.3.1)
+      note: clicked.value,
     });
   };
 
@@ -125,6 +148,11 @@ export function openReport(card, now, opts = {}) {
     once,
     checks.length ? el('p', { class: 'small muted' }, text('S169')) : null,
     checks.length ? el('div', { class: 'group-card' }, checkRows) : null,
+    el('p', { class: 'small muted' }, text('S347')),
+    clicked,
+    el('p', { class: 'small muted' }, text('S348')),
+    el('div', { class: 'pill-row' }, pills),
+    el('p', { class: 'small muted' }, text('S349')),
     el('button', { type: 'button', class: 'btn btn-primary btn-main', onclick: report('passed') }, raw('L111')),
     el('button', { type: 'button', class: 'btn btn-outline', onclick: report('notYet') }, raw('L112')),
     addNw,
@@ -283,9 +311,27 @@ export function openMore(card, now) {
       app.talent(card.talent.id);
     }));
   }
+  // Rest today (6.23): once a week, not after a practice today; used up: gray, 0 left.
+  const rest = restState(state, now);
+  const restRow = el('button', {
+    type: 'button',
+    class: 'row row-tap row-two',
+    disabled: !rest.can,
+    onclick: async () => {
+      if (!restState(state, new Date()).can) return;
+      closeSheet({ instant: true });
+      await savePlayer(withRest(state.player, new Date(), true));
+      app.refresh({ force: true });
+    },
+  },
+  el('span', { class: 'row-main' },
+    el('span', { class: 'row-label' }, raw('L191')[0]),
+    el('span', { class: 'muted small' }, text('S416'))),
+  el('span', { class: 'row-value muted' }, text('S415', { n: rest.left })));
   openSheet([
     card ? el('p', { class: 'muted small' }, card.talent.name) : null,
     rows.length ? el('div', { class: 'group-card' }, rows) : null,
+    el('div', { class: 'group-card' }, restRow),
     el('button', { type: 'button', class: 'btn btn-text-wide', onclick: () => closeSheet() }, raw('L03')),
   ].filter(Boolean));
 }

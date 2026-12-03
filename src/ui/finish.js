@@ -15,7 +15,7 @@ import { dimLabel } from '../model/dims.js';
 import { settingFor, settingName } from '../model/anchors.js';
 import { congratsBlock, companionsOn } from './companions.js';
 import { effectSvg } from './effects.js';
-import { dimIcon } from './icons.js';
+import { dimIcon, dimRing } from './icons.js';
 import { showNote, hideNote } from './widgets.js';
 import { clearExtra } from './today.js';
 import { app } from './app.js';
@@ -27,13 +27,13 @@ const CHECK_ICON = '<path class="check-path" d="M5 12.5l4.5 4.5L19 7.5"/>';
  * Returns false when it cannot be saved (Find your start: S243, S297).
  */
 export async function completePractice({
-  kind, talentId, result = null, value = null, checksMissed = [],
+  kind, talentId, result = null, value = null, checksMissed = [], feel = null, note = '',
 }) {
   const now = new Date();
   const talent = talentById(talentId);
   if (!talent) return false;
   const out = finishRecord({
-    state, id: newId(), kind, talent, result, value, checksMissed, now,
+    state, id: newId(), kind, talent, result, value, checksMissed, feel, note, now,
   });
   if (out.error) return false;
   const snapshot = await commitRecord(out);
@@ -93,12 +93,52 @@ function notYetBecamePass(talentId, recordId) {
   return x;
 }
 
+/**
+ * Then·Now (5.3.2): today's target of each practice from the start to now, an open dot with the
+ * start on the left and a filled dot with the value now on the right.
+ */
+function thenNow(t) {
+  if (t.start === null || t.start === undefined) return null;
+  const values = [t.start];
+  for (const r of state.sessions) {
+    if (r.talentId === t.id && r.kind === 'practice' && typeof r.value === 'number') values.push(r.value);
+  }
+  values.push(t.target);
+  const w = 220;
+  const h = 40;
+  const pad = 5;
+  const lo = Math.min(...values);
+  const hi = Math.max(...values);
+  const span = hi - lo || 1;
+  const dir = t.goal >= t.start ? 1 : -1;
+  const y = (v) => {
+    const share = (v - lo) / span;
+    return pad + (h - 2 * pad) * (dir > 0 ? 1 - share : share);
+  };
+  const x = (i) => pad + ((w - 2 * pad) * i) / Math.max(1, values.length - 1);
+  const pts = values.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
+  const lastI = values.length - 1;
+  const art = svg(`<polyline points="${pts}" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>`
+    + `<circle cx="${x(0).toFixed(1)}" cy="${y(values[0]).toFixed(1)}" r="4" class="dot-open" stroke="currentColor" stroke-width="1.5"/>`
+    + `<circle cx="${x(lastI).toFixed(1)}" cy="${y(values[lastI]).toFixed(1)}" r="4" fill="currentColor"/>`, `0 0 ${w} ${h}`);
+  art.classList.add('then-now-art');
+  art.setAttribute('aria-hidden', 'true');
+  return el('div', { class: 'then-now', role: 'img', 'aria-label': `${fmtValue(t, t.start)} → ${fmtValue(t, t.target)}` },
+    el('span', { class: 'muted small num' }, fmtNumber(t.start, t.wholeNumbers)),
+    art,
+    el('span', { class: 'small num' }, fmtValue(t, t.target)));
+}
+
+/** The part's row: its name, ↑ when the Lv went up, and the small ring; S364 for a first Lv. */
 function dimensionRows(view) {
   const out = [];
   const d = view.dimension;
   if (!d) return out;
-  // A first Lv has its own line (S364); the ring itself comes in stage 13.
+  if (d.grew) {
+    out.push(row(dimLabel(d.dim), d.new > d.old ? el('span', { class: 'ring-up' }, '↑ ') : null, dimRing(d.dim, d.ring, { size: 26 })));
+  }
   for (const lv of view.firstLv || []) out.push(el('p', { class: 'result-line' }, text('S364', { dimension: dimLabel(d.dim), lv })));
+  if (view.slots) out.push(el('p', { class: 'result-line' }, text('S204', { dimension: dimLabel(view.slots.dimension), old: view.slots.old, new: view.slots.new })));
   return out;
 }
 
@@ -131,6 +171,8 @@ export function renderFinish(root, { view, snapshot, talent }) {
     parts.push(whoLine(t, now));
     parts.push(targetChange(t, view.old, view.new, view.changed));
     parts.push(el('p', { class: 'muted small' }, raw('L97')));
+    const line = thenNow(view.talentAfter || t);
+    if (line) rows.push(line);
     if (view.newBest !== undefined) rows.push(row(L174[0], text('S352', { value: fmtValue(t, view.newBest) })));
   } else if (view.kind === 'practice') {
     parts.push(el('p', { class: 'finish-big' }, raw('L118')));

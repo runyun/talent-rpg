@@ -390,8 +390,10 @@ export function renderAddTalent(root, {
       }, raw('L03')) : el('span'));
     const share = added ? 1 : (at + 1) / pages.length;
     const progress = el('div', { class: 'flow-progress' }, el('span', { style: `width:${Math.round(share * 100)}%` }));
-    // From page 2 on: the talent's name under the progress bar.
-    const who = page !== 1 && f.name.trim() ? el('p', { class: 'muted small flow-who' }, el('b', {}, f.name.trim())) : null;
+    // From page 2 on: S484 under the progress bar, the talent's name in bold.
+    const who = page !== 1 && f.name.trim()
+      ? el('p', { class: 'muted small flow-who' }, raw('S484').split('{talent}').flatMap((part, i) => (i ? [el('b', {}, f.name.trim()), part] : [part])).filter(Boolean))
+      : null;
     mount(root, el('section', { class: 'flow fade-in' }, top, progress, who,
       el('div', { class: 'flow-body' }, built.body),
       built.bottom ? el('div', { class: 'flow-bottom' }, built.bottom) : null));

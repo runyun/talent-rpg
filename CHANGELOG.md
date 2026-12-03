@@ -1,5 +1,38 @@
 # Changelog
 
+## 0.11.0 (stage-13)
+
+The new Today and the five rings. No data schema change (new optional fields only).
+
+- Rings (spec 6.21):
+  - Each practice part's Lv comes from its talent-days in the last 14 counted days (rest days are skipped). The next segment is lit by progress.
+  - 2-day grace: until the 2nd counted day after the part's last practice (Quick counts too), the ring does not drop below the Lv it had on that day. On that last day, if the ring would drop tomorrow, its middle is inverted.
+  - Sleep shows Lv 0 until stage 14.
+- Today (spec 5.1):
+  - Header: date, title and the five rings.
+  - Timeline: one stop per group on a thin line. The done line folds, then the anchor groups (the next talent is the big card), then Anytime today, then Tomorrow · {day} with "{n} talents ›".
+  - Only the timeline scrolls, and it is not redrawn when nothing changed.
+  - Inside an anchor, the part whose grace ends first comes first, then the lower Lv.
+- Big card:
+  - Optional top line "Welcome back · eased one step".
+  - Name and part icon; the start with a small rising line, the big target and the unit; the focus.
+  - The ● ○ → next preview with "Needs work · n" (underlined).
+  - The challenge or plateau hint, and "Still fixed?" with Yes / Not quite.
+  - The checks moved to the report sheet only.
+- Filter by a ring: tap a practice ring to see only that part's talents today, each as a card with its anchor, rank and target. Tap one to make it the big card. × or the same ring goes back.
+- Tomorrow sheet: tomorrow's date and day type, the talents in tomorrow's anchor order, and the bedtime. View only.
+- Rest today (in More): once a week (Sunday to Saturday), not after a practice today. A rest day shows "Rest day". It is left out of the 14 days and the grace. Practice anyway cancels it, and the week's rest is not given back.
+- Welcome back: a talent with 7 days or more since its last record eases one step (not past its start) before it becomes the big card. This happens once per time away, and the line shows until its next record. The record after it is marked eased.
+- Still fixed?: one Fixed item at a time (the oldest, 14 days after Fixed), on its own talent's big card. Yes keeps it; Not quite moves it back to Needs work.
+- Report sheet: checks start on, "What clicked? (optional)", and Easy / Right / Hard (tap again to clear). Easy counts as two passes, so the target moves now. The feel is kept only on Passed.
+- Finish screens:
+  - Passed adds the Then·Now line: today's target of each practice, from the start (open dot) to now (filled dot).
+  - Every finish screen shows a ring row with ↑ and a small ring when the part's Lv or progress grew, plus the slot line S204 when it applies.
+- Add talent pages 2-6 show "New talent · **{talent}**" (S484).
+- A failed data update now shows S483 in the middle of the screen.
+- Copy data: the last section is "Old data" from the copy sheet; an on/off change reads On or Off.
+- Copy: S483, S484, L216 and the last L70 name added from the copy sheet.
+
 ## 0.10.1 (stage-12-v8-fix)
 
 - Add talent: the page after Ask AI and page 6 no longer show "nullnull" under the anchor list when weekends are the same as weekdays. The anchor sheet had the same problem when there was no other talent. No data schema change.

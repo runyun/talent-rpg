@@ -29,7 +29,11 @@ export const CONFIG = Object.freeze({
 
   awakenFindStartDays: 7, // dormant this long or longer: Find your start again (spec 6.18)
 
-  returnAfterDays: 7,
+  returnAfterDays: 7, // a talent 7 days without practice eases one step, once (spec 6.16)
+
+  restPerWeek: 1, // Rest today, Sunday to Saturday (spec 6.23)
+
+  stillFixedDays: 14, // Still fixed? 14 days after Fixed; one at a time (spec 6.6)
 
   plateau: { bounces: 3 }, // same value eased 3 times (spec 7.4)
 

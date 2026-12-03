@@ -15,9 +15,9 @@ import {
 import {
   autoNumbers, drawFor, releasePending, revealDraws,
 } from './vault.js';
-import { recordDate } from './records.js';
+import { recordAt, recordDate } from './records.js';
 import {
-  dimLabel, practiceLv, safeUntil, slotsOf,
+  dimLabel, practiceLv, ringOf, safeUntil, slotsOf,
 } from './dims.js';
 
 export function vaultActive(state) {
@@ -35,10 +35,11 @@ const TICKET_KINDS = ['practice', 'challenge', 'findStart', 'checkIn'];
 /**
  * kind: 'practice' | 'quick' | 'findStart' | 'challenge'
  * result: 'passed' | 'notYet' (practice, challenge). value: the measured start (findStart).
+ * feel: 'easy' | 'right' | 'hard' | null (kept only on a passed practice). note: What clicked.
  * Returns { error } or { record, talent, player, tickets, revealed, feedItems, companions, view }.
  */
 export function finishRecord({
-  state, id, kind, talent, result = null, value = null, checksMissed = [], now,
+  state, id, kind, talent, result = null, value = null, checksMissed = [], feel = null, note = '', now,
 }) {
   const at = now.getTime();
   const today = dateKey(now);
@@ -56,7 +57,7 @@ export function finishRecord({
 
   if (kind === 'practice') {
     const passed = result === 'passed';
-    const r = applyPractice(t, passed, at);
+    const r = applyPractice(t, passed, at, { easy: passed && feel === 'easy' });
     t = r.talent;
     Object.assign(view, {
       old: r.old, new: r.new, changed: r.changed, eased: r.eased,
@@ -161,10 +162,12 @@ export function finishRecord({
     date: today,
     value: recordValue,
     result: ['practice', 'challenge'].includes(kind) ? result : null,
-    feel: null,
-    note: '',
+    feel: kind === 'practice' && result === 'passed' && ['easy', 'right', 'hard'].includes(feel) ? feel : null,
+    note: String(note || '').trim(),
     checksMissed,
-    eased: false,
+    // The first record after Welcome back eased this talent one step (spec 4.5, 6.16).
+    eased: Boolean(talent.awayEasedAt) && !state.sessions.some((r) => r.talentId === talent.id
+      && recordAt(r) >= new Date(`${talent.awayEasedAt}T00:00`).getTime()),
   };
   if (kind === 'challenge') {
     record.challengeRank = challengeRank === STAR ? 'S' : challengeRank;
@@ -183,9 +186,14 @@ export function finishRecord({
   const after = { ...state, talents: state.talents.map((x) => (x.id === t.id ? t : x)), sessions: [...state.sessions, record] };
   if (dim) {
     if (kind === 'quick') view.safeUntil = safeUntil(after, dim, now);
-    const lvBefore = practiceLv(state, dim, now);
     const lvAfter = practiceLv(after, dim, now);
-    view.dimension = { dim, old: lvBefore, new: lvAfter };
+    // The ring row of the finish screen: its Lv went up, or only its progress (spec 5.3.2).
+    const ringBefore = ringOf(state, dim, now);
+    const ringAfter = ringOf(after, dim, now);
+    view.dimension = {
+      dim, old: ringBefore.lv, new: ringAfter.lv, ring: ringAfter,
+      grew: ringAfter.lv > ringBefore.lv || (ringAfter.lv === ringBefore.lv && ringAfter.progress > ringBefore.progress),
+    };
     const first = { ...((p.dimFirstLv || {})[dim] || {}) };
     const reached = [];
     for (let lv = 1; lv <= lvAfter; lv += 1) {

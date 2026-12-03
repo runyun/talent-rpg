@@ -14,8 +14,6 @@ import { PRACTICE_DIMENSIONS, dimLabel } from '../model/dims.js';
 import { copyText } from './widgets.js';
 
 const NONE = '—';
-// The last section (spec 10, table end). Its name is not in the copy table yet (docs question).
-const OLD_DATA = 'Old data';
 
 const pct = (n, d) => (d ? `${Math.round((n / d) * 100)}%` : NONE);
 
@@ -104,7 +102,7 @@ function sections(metrics, now) {
     {
       title: L70[9],
       rows: metrics.filter((m) => m.type === 'toggle').sort((a, b) => a.at - b.at)
-        .map((m) => [monthDay(new Date(m.at)), `${L69[m.what === 'vault' ? 1 : 0]} ${m.on ? '✓' : raw('L83')[1]}`]),
+        .map((m) => [monthDay(new Date(m.at)), `${L69[m.what === 'vault' ? 1 : 0]} ${m.on ? raw('L216') : raw('L83')[1]}`]),
     },
     { title: L70[10], groups: challengeGroups },
     {
@@ -116,7 +114,7 @@ function sections(metrics, now) {
       }),
     },
     {
-      title: OLD_DATA,
+      title: L70[12],
       groups: [
         {
           name: null, // stress scores of the weeks before data v8

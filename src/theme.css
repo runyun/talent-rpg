@@ -2368,3 +2368,417 @@ html:has(.inverse) body {
   align-items: center;
   gap: 6px;
 }
+
+/* Data update failed (S483): one centered line. */
+.full-center {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.center-note {
+  max-width: 300px;
+}
+
+/* ---- Stage 13: Today with the five rings (spec 5.1) ---- */
+
+.today-top {
+  align-items: center;
+  flex: 0 0 auto;
+}
+
+.today-title {
+  font-family: "New York", ui-serif, Georgia, serif;
+  font-weight: 400;
+}
+
+.today-rings {
+  display: flex;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+
+/* A ring: 5 segments, the icon in the middle (spec 6.21). */
+.ring {
+  position: relative;
+  display: inline-block;
+  flex: 0 0 auto;
+}
+
+.ring-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.ring-on {
+  stroke: currentColor;
+}
+
+.inverse .ring-off {
+  stroke: var(--muted-inverse);
+}
+
+.ring-off {
+  stroke: var(--line);
+}
+
+.ring-mid {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 70%;
+  height: 70%;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: inherit;
+}
+
+.ring-mid .dim-icon {
+  width: 58%;
+  height: 58%;
+}
+
+/* The last grace day: the middle is inverted. */
+.ring-last {
+  background: currentColor;
+}
+
+.ring-last .dim-icon {
+  stroke: var(--bg);
+}
+
+.inverse .ring-last .dim-icon {
+  stroke: var(--fg);
+}
+
+.then-now-art .dot-open {
+  fill: var(--bg);
+}
+
+.inverse .then-now-art .dot-open {
+  fill: var(--fg);
+}
+
+/* A ring is a button: 44pt to tap, 30pt to see. */
+.ring-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 30px;
+  min-height: 44px;
+  margin: -7px 0;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+}
+
+.ring-btn.on .ring-mid {
+  outline: 1.5px solid var(--fg);
+  outline-offset: 1px;
+}
+
+/* The timeline: a thin line on the left, one stop per group; only this part scrolls. */
+.timeline-wrap {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+}
+
+.timeline {
+  position: relative;
+  flex: 1 1 auto;
+  padding-left: 22px;
+  scrollbar-width: none;
+}
+
+.timeline::-webkit-scrollbar {
+  display: none;
+}
+
+/* The line runs from each stop down to the next group (not past the last one). */
+.tl-group::before {
+  content: "";
+  position: absolute;
+  left: -16px;
+  top: 10px;
+  bottom: -24px;
+  width: 1.5px;
+  background: var(--line);
+}
+
+.tl-group:last-child::before,
+.tl-group:has(+ .tl-tomorrow)::before {
+  bottom: 0;
+}
+
+.tl-group {
+  position: relative;
+  gap: 4px;
+}
+
+.tl-stop {
+  position: absolute;
+  left: -21px;
+  top: 4px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 1.5px solid var(--muted);
+  background: var(--bg);
+}
+
+.tl-stop-past {
+  background: var(--muted);
+}
+
+.tl-stop-now {
+  background: var(--fg);
+  border-color: var(--fg);
+}
+
+.tl-past .tl-stop {
+  top: 16px;
+}
+
+.tl-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  font-size: 1rem;
+  text-align: left;
+}
+
+.tl-row-name {
+  min-width: 0;
+}
+
+.tl-done {
+  color: var(--muted);
+}
+
+.tl-tomorrow {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  align-items: center;
+  margin-left: -22px;
+  padding: 0;
+  border: none;
+  border-top: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.875rem;
+  position: relative;
+}
+
+.card-top {
+  font-weight: 600;
+}
+
+.card-big {
+  border-color: var(--fg);
+}
+
+.card-big .dim-icon {
+  width: 18px;
+  height: 18px;
+}
+
+.target-line {
+  align-items: flex-end;
+}
+
+.target-start {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 4px;
+  margin-bottom: 0.55em;
+  font-size: 1.25rem;
+  font-weight: 300;
+  line-height: 1;
+}
+
+.start-line {
+  width: 26px;
+  height: 22px;
+  color: var(--muted);
+}
+
+.target-big {
+  font-size: 4.5rem;
+  font-weight: 200;
+  line-height: 1;
+}
+
+.target-unit {
+  font-size: 1rem;
+  font-weight: 400;
+}
+
+.card-line {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.card-line .link-line {
+  min-height: 44px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--fg);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.still-fixed {
+  gap: 6px;
+}
+
+.btn-pair-small > .btn {
+  min-height: 44px;
+}
+
+.card-rest {
+  gap: 6px;
+}
+
+.rest-big {
+  font-size: 2.25rem;
+  font-weight: 300;
+}
+
+/* Filter by a ring (5.1.3) */
+.filter-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.filter-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+
+.filter-card {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  font: inherit;
+  color: var(--fg);
+  text-align: left;
+}
+
+.filter-card.tl-done,
+.filter-card.tl-done .talent-name {
+  color: var(--muted);
+}
+
+.filter-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.filter-value {
+  flex: 0 0 auto;
+}
+
+/* Tomorrow sheet (5.1.5) */
+.tomorrow-card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.tomorrow-group {
+  margin-top: 6px;
+}
+
+.tomorrow-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+}
+
+/* Report sheet: Easy / Right / Hard (5.3.1) */
+.pill-row {
+  display: flex;
+  gap: 8px;
+}
+
+.pill {
+  flex: 1 1 0;
+  min-height: 44px;
+  border: 1px solid var(--line-strong);
+  border-radius: 22px;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+}
+
+.pill.on {
+  background: var(--fg);
+  color: var(--bg);
+}
+
+.row-two .row-main {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.row-two .row-value {
+  white-space: nowrap;
+}
+
+.row-tap[disabled] {
+  opacity: 0.45;
+}
+
+/* Finish screen: Then·Now and the ring row (5.3.2) */
+.then-now {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 0;
+}
+
+.then-now-art {
+  flex: 1 1 auto;
+  height: 40px;
+  min-width: 0;
+}
+
+.ring-up {
+  font-weight: 700;
+}
+
+.result-value .ring {
+  vertical-align: middle;
+}

@@ -1,7 +1,7 @@
 // The five parts of you (spec 6.1, 6.13, 6.21): Sleep and the four practice parts.
-// Stage 12: ring Lv from the last 14 days, slots per part, the 2-day grace date for Quick, and
-// what happens when the parts are picked after the update to data v8 (spec 4.13 items 2-3).
-// Grace that keeps a ring from dropping, its progress and the last grace day come in stage 13.
+// Ring Lv from the last 14 counted days, its progress, the 2-day grace that keeps a ring from
+// dropping and the last grace day; slots per part; and what happens when the parts are picked
+// after the update to data v8 (spec 4.13 items 2-3). Sleep nights come in stage 14.
 
 import { CONFIG } from '../config.js';
 import { raw } from '../text.js';
@@ -32,6 +32,11 @@ export function lvFromCount(count, from) {
 }
 
 const isRestDay = (state, key) => ((state.player && state.player.restDays) || []).includes(key);
+
+/** Is this day (date key) a rest day? (spec 6.23) */
+export function restOn(state, key) {
+  return isRestDay(state, key);
+}
 
 /** The last 14 counted days up to today (rest days do not count and are skipped, spec 6.23). */
 export function windowDays(state, now) {
@@ -67,12 +72,8 @@ function partHasDay(state, dim, d) {
   return state.talents.some((t) => t.dimension === dim && doesOn(t, type));
 }
 
-/**
- * The last day a part is safe after its last practice (practice, challenge, Find your start or
- * Quick): the 2nd counted day after it (no rest days, no days without anything of that part).
- * extraDay: a practice about to be saved on that day. Returns a Date or null.
- */
-export function safeUntil(state, dim, now, extraDay = null) {
+/** The last day (date key) a part had a practice, challenge, Find your start or Quick. */
+export function lastPracticeDay(state, dim, extraDay = null) {
   const talents = new Set(state.talents.filter((t) => t.dimension === dim).map((t) => t.id));
   let last = extraDay;
   for (const r of state.sessions) {
@@ -80,6 +81,16 @@ export function safeUntil(state, dim, now, extraDay = null) {
     const day = recordDate(r);
     if (!last || day > last) last = day;
   }
+  return last;
+}
+
+/**
+ * The last day a part is safe after its last practice (practice, challenge, Find your start or
+ * Quick): the 2nd counted day after it (no rest days, no days without anything of that part).
+ * extraDay: a practice about to be saved on that day. Returns a Date or null.
+ */
+export function safeUntil(state, dim, now, extraDay = null) {
+  const last = lastPracticeDay(state, dim, extraDay);
   if (!last) return null;
   let d = fromDateKey(last);
   let counted = 0;
@@ -89,6 +100,59 @@ export function safeUntil(state, dim, now, extraDay = null) {
   }
   void now;
   return d;
+}
+
+/** Lv of a practice part from its talent-days alone, without the grace (spec 6.21 table). */
+function rawLv(state, dim, day) {
+  const count = talentDays(state, dim, windowDays(state, day));
+  return { count, lv: lvFromCount(count, CONFIG.dimLv.practiceFrom) };
+}
+
+/**
+ * How much of the next segment is lit (spec 6.21): (count - least count of this Lv + 1) /
+ * (least count of the next Lv - least count of this Lv + 1). Nothing at 0; all at Lv 5.
+ */
+export function ringProgress(count, lv, from) {
+  if (lv >= from.length) return 1;
+  if (!count) return 0;
+  const low = lv ? from[lv - 1] : 0;
+  const high = from[lv];
+  return Math.max(0, Math.min(1, (count - low + 1) / (high - low + 1)));
+}
+
+/**
+ * The ring of a part today (spec 6.21): { lv, progress, last, safeUntil }.
+ * lv: the Lv shown. Until safeUntil it is not lower than the Lv on the day of the last practice
+ * (it can go up); after that day it is the Lv of the table (it may drop several Lv at once).
+ * last: today is the last grace day and tomorrow the ring would show a lower Lv (never at Lv 0).
+ * Sleep has no grace; its nights come in stage 14 (until then Lv 0).
+ */
+export function ringOf(state, dim, now) {
+  if (dim === 'sleep') {
+    return {
+      lv: 0, progress: 0, last: false, safeUntil: null,
+    };
+  }
+  const from = CONFIG.dimLv.practiceFrom;
+  const today = startOfDay(now);
+  const raw = rawLv(state, dim, today);
+  const until = safeUntil(state, dim, now);
+  const lastDay = lastPracticeDay(state, dim);
+  let lv = raw.lv;
+  if (until && today <= until && lastDay) lv = Math.max(lv, rawLv(state, dim, fromDateKey(lastDay)).lv);
+  const progress = lv > raw.lv ? 0 : ringProgress(raw.count, lv, from);
+  let last = false;
+  if (lv > 0 && until && dateKey(until) === dateKey(today)) {
+    last = rawLv(state, dim, addDays(today, 1)).lv < lv;
+  }
+  return {
+    lv, progress, last, safeUntil: until,
+  };
+}
+
+/** Rings of all five parts. */
+export function allRings(state, now) {
+  return Object.fromEntries(DIMENSIONS.map((d) => [d, ringOf(state, d, now)]));
 }
 
 // ---- Slots per part (spec 6.13) ----

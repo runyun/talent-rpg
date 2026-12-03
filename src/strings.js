@@ -1,4 +1,4 @@
-// All user-visible text (copy sheet for app 0.10.0). Keys are the copy codes (S346, L100, G14 ...).
+// All user-visible text (copy sheet for app 0.11.0). Keys are the copy codes (S346, L100, G14 ...).
 // Generated from the Text column of the copy sheet. Do not write sentences anywhere else in the app;
 // look them up with text() from text.js. Lists that the copy sheet separates with " · " are arrays.
 // Codes deleted in the copy sheet are not here and must not be reused.
@@ -287,6 +287,8 @@ export const S = {
   S480: "Goal: 2 or fewer",
   S481: "Draw #{draw}",
   S482: "ready",
+  S483: "Update didn't finish. Your data is safe. Close the app and open it again.",
+  S484: "New talent · {talent}",
   S230_GOAL_LINE: ["My goal: {goal}.", "I haven't picked a goal yet, so suggest one."],
   S230_NOW_LINE: ["Right now I can do about {now}.", "I don't know my number now, so suggest a likely start for a beginner."],
   S230_UNIT_LINE: ["Count everything in {unit}, the same unit as my goal. Don't change my numbers.", "Don't change my numbers."],
@@ -353,7 +355,7 @@ export const L = {
   L67: ["Pool", "Next draw", "Lucky", "No jackpot", "Jackpot", "Prize", "No prize"],
   L68: ["Themes", "Finish effects"],
   L69: ["Companions", "System Vault", "Lucky numbers", "Auto pick", "About your data"],
-  L70: ["Talent-days by part", "Sleep nights", "Pass rate", "Quick share", "Feel (Easy/Right/Hard)", "Time to add a talent", "Focus or step edits", "Opens without practice", "Wanted to", "Companions / Vault on-off periods", "Challenge results", "Practices by talent"],
+  L70: ["Talent-days by part", "Sleep nights", "Pass rate", "Quick share", "Feel (Easy/Right/Hard)", "Time to add a talent", "Focus or step edits", "Opens without practice", "Wanted to", "Companions / Vault on-off periods", "Challenge results", "Practices by talent", "Old data"],
   L72: "Back",
   L74: "talent-rpg",
   L77: "Other talent",
@@ -456,6 +458,7 @@ export const L = {
   L206: ["Practice quality", "Ranks and milestones", "Coming back", "Balance", "Sleep"],
   L212: ["Not on weekends", "Not on weekdays"],
   L215: "SYSTEM",
+  L216: "On",
 };
 
 // Guide: group, title, text, unlock (null = open from the start).

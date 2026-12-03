@@ -112,11 +112,12 @@ export function shownTarget(t) {
  * Apply a practice (Passed / Not yet) to today's target (spec 6.4).
  * Returns { talent, old, new, changed, eased }.
  */
-export function applyPractice(t, passed, at) {
+export function applyPractice(t, passed, at, { easy = false } = {}) {
   const out = { ...t, bounces: { ...(t.bounces || {}) } };
   const old = t.target;
   if (passed) {
-    out.passStreak = (t.passStreak || 0) + 1;
+    // Easy counts as two passes; what is over 2 is not kept (spec 6.4).
+    out.passStreak = (t.passStreak || 0) + (easy ? 2 : 1);
     out.missStreak = 0;
     out.lastPass = { value: t.target, at };
     if (out.passStreak >= CONFIG.target.passesToStepUp) {
