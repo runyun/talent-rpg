@@ -175,6 +175,48 @@ function ringButton(dim, ring) {
   }, node);
 }
 
+// Themes that draw the five parts one per line, and Orbit (spec 3.2): one part is too small to
+// tap, so the whole block is one tap area that opens a panel with the five parts.
+const BLOCK_THEMES = ['terminal', 'label', 'system', 'receipt', 'ticket', 'classic', 'orbit'];
+
+const blockTheme = () => BLOCK_THEMES.includes(document.documentElement.dataset.theme);
+
+/** The parts panel: one row (icon, name, Lv) per part; a row filters Today, Sleep opens Sleep. */
+function openPartsSheet(rings) {
+  openSheet(el('div', { class: 'group-card' }, DIMENSIONS.map((d) => el('button', {
+    type: 'button',
+    class: `row row-tap parts-row${ui.filter === d ? ' on' : ''}`,
+    onclick: () => {
+      closeSheet();
+      if (d === 'sleep') {
+        app.sleep();
+        return;
+      }
+      ui.filter = d;
+      app.refresh({ force: true });
+    },
+  },
+  el('span', { class: 'feed-icon' }, dimIcon(d)),
+  el('span', { class: 'row-label' }, dimLabel(d)),
+  el('span', { class: 'muted num' }, text('S497', { lv: (rings[d] && rings[d].lv) || 0 }))))));
+}
+
+function ringsBlock(rings) {
+  const node = el('div', { class: 'today-rings' },
+    deco('status', raw('L221')),
+    orbitArt(rings),
+    DIMENSIONS.map((d) => ringButton(d, rings[d])));
+  if (cur.preview) return node;
+  // Capture: in these themes a tap anywhere on the block opens the panel instead of one ring.
+  node.addEventListener('click', (e) => {
+    if (!blockTheme()) return;
+    e.preventDefault();
+    e.stopPropagation();
+    openPartsSheet(rings);
+  }, true);
+  return node;
+}
+
 /** "Wed 2": the date drawn large by Tear-off (spec 3.2: themes may change the date size). */
 function bigDate(now) {
   if (cur.preview) {
@@ -195,9 +237,7 @@ function header(now, rings) {
       name && !cur.preview
         ? el('button', { type: 'button', class: 'today-title clip', onclick: () => openTitleSheet() }, name)
         : (name ? el('p', { class: 'today-title clip' }, name) : null)),
-    el('div', { class: 'today-rings' },
-      orbitArt(rings),
-      DIMENSIONS.map((d) => ringButton(d, rings[d]))));
+    ringsBlock(rings));
 }
 
 // ---- The big card (5.1.1) ----
@@ -308,6 +348,7 @@ function checkInCard(t) {
     el('div', { class: 'card-head' },
       el('div', { class: 'card-name' },
         el('span', { class: 'talent-name' }, t.name),
+        t.dimension ? deco('part', `--part=${dimLabel(t.dimension)}`) : null,
         t.dimension ? dimIcon(t.dimension, { label: true }) : null)),
     targetRow(t, t.goal),
     t.focus ? el('p', { class: 'card-focus muted' }, t.focus) : null,
@@ -362,6 +403,7 @@ function bigCard(t, now) {
     el('div', { class: 'card-head' }, deco('col', raw('L151')[0]),
       el('div', { class: 'card-name' },
         el('span', { class: 'talent-name' }, t.name),
+        t.dimension ? deco('part', `--part=${dimLabel(t.dimension)}`) : null,
         t.dimension ? dimIcon(t.dimension, { label: true }) : null)),
     t.identity ? el('p', { class: 'card-identity muted small' }, text('S487', { identity: t.identity })) : null,
   );
@@ -806,7 +848,7 @@ export function todayPreview() {
   const guitar = {
     id: 'x1', name, rank, stars: 0, role: 'active', dimension: 'mental', unit: n.unit, wholeNumbers: true,
     start: n.start, target: n.target, goal: n.target + 20, step: n.next - n.target, estimate: n.start,
-    focus: x('X08'), checks: x('X09').split(' · '), needsWork: [], passStreak: 1, createdAt: 1,
+    focus: x('X08'), checks: [], needsWork: [], passStreak: 1, createdAt: 1,
   };
   const others = x('X11').split(' · ').map((s, i) => {
     const m = s.match(/^(.*)\s+\((\w+)\)$/) || [s, s, 'Mental'];

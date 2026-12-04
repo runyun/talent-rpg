@@ -36,12 +36,12 @@ export function balls(numbers, { filled = false } = {}) {
   return el('span', { class: 'balls num' }, numbers.map((n) => el('span', { class: `ball${filled ? ' on' : ''}` }, String(n))));
 }
 
-/** The result of a draw (5.4 item 4): No jackpot, or Jackpot with the number of jackpot tickets. */
+/** The result of a draw (5.4 item 4): No jackpot, Jackpot, or S500 with the number of jackpot tickets. */
 function drawResult(d) {
   const L67 = raw('L67');
   const n = (d.jackpotOwners || []).length;
   if (!n) return L67[3];
-  return n > 1 ? `${L67[4]} · ${n}` : L67[4];
+  return n > 1 ? text('S500', { n }) : L67[4];
 }
 
 export function renderVaultSection() {

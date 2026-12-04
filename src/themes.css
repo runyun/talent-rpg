@@ -227,6 +227,9 @@
 [data-theme="terminal"] .card-big .deco-short::after { content: ": "; }
 [data-theme="terminal"] .card-big .target-big { font-weight: 400; }
 [data-theme="terminal"] .today-bottom .btn-main::before { content: "> "; }
+[data-theme="terminal"] .card-big .deco-part { display: inline; margin-left: 1ch; color: var(--muted); }
+[data-theme="terminal"] .card-big .card-name .dim-icon { display: none; }
+[data-theme="terminal"] .card-big .card-name { justify-content: flex-start; }
 [data-theme="terminal"] .today-bottom .btn-main::after { content: "_"; }
 [data-theme="terminal"] .dalt-name { display: block; width: 5ch; overflow: hidden; white-space: nowrap; font-size: 0.75rem; }
 [data-theme="terminal"] .dalt-cells { display: flex; gap: 3px; }
@@ -268,6 +271,7 @@
 [data-theme="system"] .today-bottom .deco-accept { display: inline; }
 [data-theme="system"] .today-bottom .btn-main { text-transform: uppercase; font-family: var(--font-mono); }
 [data-theme="system"] .today-rings { position: relative; padding: 6px 10px; }
+[data-theme="system"] .today-rings .deco-status { display: block; font-family: var(--font-mono); font-size: 0.6875rem; letter-spacing: 0.15em; text-transform: uppercase; color: var(--muted); margin-bottom: 2px; }
 [data-theme="system"] .dalt-icon,
 [data-theme="system"] .dalt-cells { display: flex; }
 [data-theme="system"] .dalt .dc { width: 9px; height: 6px; background: #3a3a3a; }
@@ -470,6 +474,7 @@
 [data-theme="classic"] .card-big .target-start { font-family: var(--font-mono); }
 [data-theme="classic"] .today-bottom .btn-main { background: #ffffff; color: #000000; border: 2px solid #000000; box-shadow: 3px 3px 0 #000000; }
 [data-theme="classic"] .today-rings { padding: 6px 8px; background: #ffffff; border: 2px solid #000000; box-shadow: 3px 3px 0 #000000; }
+[data-theme="classic"] .today-rings .deco-status { display: block; font-family: var(--font-mono); font-size: 0.6875rem; font-weight: 700; margin: -6px -8px 4px; padding: 2px 8px; border-bottom: 2px solid #000000; }
 [data-theme="classic"] .dalt-icon,
 [data-theme="classic"] .dalt-cells { display: flex; }
 [data-theme="classic"] .dalt-cells { gap: 0; border: 1px solid #000000; padding: 1px; }

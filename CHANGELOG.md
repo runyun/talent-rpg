@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.1
+
+Answers from the researcher on the stage 17 questions.
+
+- Themes that draw the five parts one per line (Terminal, Label, System, Receipt, Ticket, Classic) and Orbit: the whole block is one tap area. It opens a panel with the five parts (icon, name, Lv), each row at least 44 pt; a row filters Today, Sleep opens Sleep. Other themes still tap a ring.
+- System and Classic: the status window has its title (L221 Status; all caps in System).
+- Terminal: the name line is `guitar --part=mental` (the part as text, no icon).
+- Vault: two or more jackpot tickets show S500 (Jackpot ×2).
+- Copy: S467 no longer names a number; Swiss column names are Talent, Target and Focus; the theme preview has no method checks.
+
 ## 1.0.0 (stage-17)
 
 Everything is in. No data schema change.

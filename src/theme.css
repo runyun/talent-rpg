@@ -4124,3 +4124,13 @@ button.today-title {
 .full-bottom .page-dots {
   margin: 0 0 12px;
 }
+
+/* The parts panel (spec 3.2): opened from the five parts in themes that draw them one per line. */
+.parts-row {
+  min-height: 52px;
+  gap: 12px;
+}
+
+.parts-row.on .row-label {
+  font-weight: 600;
+}

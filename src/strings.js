@@ -1,4 +1,4 @@
-// All user-visible text (copy sheet for app 1.0.0). Keys are the copy codes (S346, L100, G14 ...).
+// All user-visible text (copy sheet for app 1.0.1). Keys are the copy codes (S346, L100, G14 ...).
 // Generated from the Text column of the copy sheet. Do not write sentences anywhere else in the app;
 // look them up with text() from text.js. Lists that the copy sheet separates with " · " are arrays.
 // Codes deleted in the copy sheet are not here and must not be reused.
@@ -264,7 +264,7 @@ export const S = {
   S464: "Going to bed at the same time matters most. Within 30 minutes counts.",
   S465: "Each Sunday it moves toward your usual bedtime. You can change it anytime.",
   S466: "You're not practicing alone.",
-  S467: "These companions are virtual. They follow public rules. 7 more join today, and more as your rings grow.",
+  S467: "These companions are virtual. They follow public rules. More join as your rings grow.",
   S468: "On time · last 30 nights",
   S469: "Minutes off target, each week",
   S470: "Target bedtime",
@@ -297,6 +297,7 @@ export const S = {
   S497: "Lv {lv}",
   S498: "↑ Lv {lv}",
   S499: "+{m}",
+  S500: "Jackpot ×{n}",
   S230_GOAL_LINE: ["My goal: {goal}.", "I haven't picked a goal yet, so suggest one."],
   S230_NOW_LINE: ["Right now I can do about {now}.", "I don't know my number now, so suggest a likely start for a beginner."],
   S230_UNIT_LINE: ["Count everything in {unit}, the same unit as my goal. Don't change my numbers.", "Don't change my numbers."],
@@ -413,7 +414,7 @@ export const L = {
   L142: ["Room", "Records", "App"],
   L143: "Place",
   L150: "QUEST",
-  L151: ["Talent", "Target", "Focus", "Check"],
+  L151: ["Talent", "Target", "Focus"],
   L153: "ACCEPT",
   L155: ["Target", "From", "Next", "Focus"],
   L156: "{n} steps",
@@ -468,6 +469,7 @@ export const L = {
   L218: "This week",
   L219: ["Talent-days", "Ranks", "Titles"],
   L220: ["Sleep on time", "Parts practiced", "Wanted to", "Focus or step changes"],
+  L221: "Status",
 };
 
 // Guide: group, title, text, unlock (null = open from the start).
@@ -574,7 +576,6 @@ export const X = {
   X06: "Guitar · C",
   X07: "60 · 100 BPM · 104",
   X08: "3 songs, no mistakes",
-  X09: "Relaxed wrist · Even tempo",
   X10: "After work",
   X11: "Japanese (Mental) · Push-ups (Physical)",
   X12: "● ○",
