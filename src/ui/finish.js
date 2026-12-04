@@ -248,6 +248,11 @@ export function finishCard(view, recordId, { withVault = true } = {}) {
   }
   if (vault.length) return el('div', { class: 'finish-card seq' }, ...vault, ...events);
   if (events.length) return el('div', { class: 'finish-card seq' }, ...events);
+  // Back to the target it had before it eased (6.16): one bold line, S508.
+  if (view.backTo !== null && view.backTo !== undefined && view.talentAfter) {
+    return el('div', { class: 'finish-card seq' },
+      el('p', { class: 'card-line' }, el('strong', {}, text('S508', { value: fmtValue(view.talentAfter, view.backTo) }))));
+  }
   return null;
 }
 

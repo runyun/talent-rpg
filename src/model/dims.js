@@ -10,6 +10,7 @@ import {
 } from '../time.js';
 import { DAY_KINDS, recordAt, recordDate } from './records.js';
 import { doesOn } from './anchors.js';
+import { minutesUntil, targetOf } from './sleep.js';
 
 export const DIMENSIONS = CONFIG.dimensions;
 export const PRACTICE_DIMENSIONS = CONFIG.practiceDimensions;
@@ -54,6 +55,16 @@ export function windowDays(state, now) {
  * or more after the one counted before it. Quick and Check-in do not count. Returns Map day -> n.
  */
 export function ringCountsByDay(state, dim, days) {
+  const out = new Map(days.map((d) => [d, 0]));
+  for (const [k, n] of talentDayCounts(state, dim, days)) {
+    const day = k.slice(k.indexOf('|') + 1);
+    out.set(day, out.get(day) + n);
+  }
+  return out;
+}
+
+/** Ring counts per talent and day: Map "talentId|day" -> n (spec 6.1). */
+export function talentDayCounts(state, dim, days) {
   const set = new Set(days);
   const talents = new Set(state.talents.filter((t) => t.dimension === dim && t.role === 'active').map((t) => t.id));
   const byKey = new Map(); // talent|day -> times
@@ -65,7 +76,7 @@ export function ringCountsByDay(state, dim, days) {
     if (!byKey.has(k)) byKey.set(k, []);
     byKey.get(k).push(recordAt(r));
   }
-  const out = new Map(days.map((d) => [d, 0]));
+  const out = new Map();
   const gap = CONFIG.ringCount.gapHours * HOUR;
   for (const [k, times] of byKey) {
     times.sort((a, b) => a - b);
@@ -78,10 +89,25 @@ export function ringCountsByDay(state, dim, days) {
         last = at;
       }
     }
-    const day = k.slice(k.indexOf('|') + 1);
-    out.set(day, out.get(day) + n);
+    out.set(k, n);
   }
   return out;
+}
+
+/**
+ * How many more practices of a part can still count today (spec 6.21 "today's preview"): each
+ * Active talent of the part up to 2 a day, less what already counted today. 0 on a rest day.
+ */
+export function countableToday(state, dim, now) {
+  const today = dateKey(now);
+  if (isRestDay(state, today)) return 0;
+  const counted = talentDayCounts(state, dim, [today]);
+  let n = 0;
+  for (const t of state.talents) {
+    if (t.dimension !== dim || t.role !== 'active') continue;
+    n += Math.max(0, CONFIG.ringCount.perTalentDay - (counted.get(`${t.id}|${today}`) || 0));
+  }
+  return n;
 }
 
 /** Ring counts of a practice part in some days (spec 6.1, 6.21). */
@@ -102,33 +128,45 @@ function partHasDay(state, dim, d) {
   return state.talents.some((t) => t.dimension === dim && doesOn(t, type));
 }
 
-/** The last day (date key) a part had a practice, challenge, Find your start or Quick. */
-export function lastPracticeDay(state, dim, extraDay = null) {
+/** The last day (date key) a part had a counted practice: practice, challenge or Find your start. */
+export function lastPracticeDay(state, dim) {
   const talents = new Set(state.talents.filter((t) => t.dimension === dim).map((t) => t.id));
-  let last = extraDay;
+  let last = null;
   for (const r of state.sessions) {
-    if (!talents.has(r.talentId) || ![...DAY_KINDS, 'quick'].includes(r.kind)) continue;
+    if (!talents.has(r.talentId) || !DAY_KINDS.includes(r.kind)) continue;
     const day = recordDate(r);
     if (!last || day > last) last = day;
   }
   return last;
 }
 
+/** Days (date keys) a part had a Quick. */
+function quickDays(state, dim) {
+  const talents = new Set(state.talents.filter((t) => t.dimension === dim).map((t) => t.id));
+  const out = new Set();
+  for (const r of state.sessions) if (r.kind === 'quick' && talents.has(r.talentId)) out.add(recordDate(r));
+  return out;
+}
+
 /**
- * The last day a part is safe after its last practice (practice, challenge, Find your start or
- * Quick): the 2nd counted day after it (no rest days, no days without anything of that part).
- * extraDay: a practice about to be saved on that day. Returns a Date or null.
+ * The last day a part is safe after its last counted practice (practice, challenge or Find your
+ * start; spec 6.21): the 2nd counted day after it. A day does not count when it is a rest day,
+ * when the part has nothing to do that day, or when the part had a Quick that day, so a Quick
+ * covers only its own day and never starts the grace again. quickToday: a Quick about to be saved
+ * today. Returns a Date or null (the part was never practiced).
  */
-export function safeUntil(state, dim, now, extraDay = null) {
-  const last = lastPracticeDay(state, dim, extraDay);
+export function safeUntil(state, dim, now, { quickToday = false } = {}) {
+  const last = lastPracticeDay(state, dim);
   if (!last) return null;
+  const quick = quickDays(state, dim);
+  if (quickToday) quick.add(dateKey(now));
   let d = fromDateKey(last);
   let counted = 0;
   for (let guard = 0; counted < CONFIG.dimLv.graceDays && guard < 60; guard += 1) {
     d = addDays(d, 1);
-    if (!isRestDay(state, dateKey(d)) && partHasDay(state, dim, d)) counted += 1;
+    const key = dateKey(d);
+    if (!isRestDay(state, key) && partHasDay(state, dim, d) && !quick.has(key)) counted += 1;
   }
-  void now;
   return d;
 }
 
@@ -170,8 +208,17 @@ export function ringProgress(count, lv, from) {
   return Math.max(0, Math.min(1, (count - low) / (high - low)));
 }
 
+/** Where a count puts a ring: its Lv plus the lit share of the next segment (0-5). */
+function posOf(count, from) {
+  const lv = lvFromCount(count, from);
+  return lv + (lv >= from.length ? 0 : ringProgress(count, lv, from));
+}
+
 /**
- * The ring of a part today (spec 6.21): { lv, progress, last, safeUntil, count }.
+ * The ring of a part today (spec 6.21): { lv, progress, last, safeUntil, count, pos, maxPos, maxLv,
+ * dropPos }. pos: lv + progress. maxPos / maxLv: as far as today can still take it (gray; null when
+ * nothing more can count today). dropPos: where it falls tomorrow on the last grace day (the part
+ * from dropPos to pos is drawn thin; null otherwise).
  * lv: the Lv shown. Until safeUntil it is not lower than the Lv on the day of the last practice
  * (it can go up); after that day it is the Lv of the table (it may drop several Lv at once).
  * last: today is the last grace day and tomorrow the ring would show a lower Lv (never at Lv 0).
@@ -179,10 +226,24 @@ export function ringProgress(count, lv, from) {
  */
 export function ringOf(state, dim, now) {
   if (dim === 'sleep') {
+    const from = CONFIG.dimLv.sleepFrom;
     const count = onTimeNights(state, now);
-    const lv = lvFromCount(count, CONFIG.dimLv.sleepFrom);
+    const lv = lvFromCount(count, from);
+    const pos = posOf(count, from);
+    // Tonight can still be on time until 30 minutes past the target: one more on-time night.
+    const target = targetOf(state.player);
+    const open = target !== null && minutesUntil(target, now) > -CONFIG.sleep.onTimeWithin;
+    const maxPos = open && count < CONFIG.dimLv.days ? posOf(count + 1, from) : null;
     return {
-      lv, progress: ringProgress(count, lv, CONFIG.dimLv.sleepFrom), last: false, safeUntil: null, count,
+      lv,
+      progress: ringProgress(count, lv, from),
+      last: false,
+      safeUntil: null,
+      count,
+      pos,
+      maxPos: maxPos !== null && maxPos > pos ? maxPos : null,
+      maxLv: maxPos !== null && maxPos > pos ? lvFromCount(count + 1, from) : lv,
+      dropPos: null,
     };
   }
   const from = CONFIG.dimLv.practiceFrom;
@@ -194,11 +255,27 @@ export function ringOf(state, dim, now) {
   if (until && today <= until && lastDay) lv = Math.max(lv, rawLv(state, dim, fromDateKey(lastDay)).lv);
   const progress = lv > raw.lv ? 0 : ringProgress(raw.count, lv, from);
   let last = false;
+  let dropPos = null;
   if (lv > 0 && until && dateKey(until) === dateKey(today)) {
-    last = rawLv(state, dim, addDays(today, 1)).lv < lv;
+    const tomorrow = rawLv(state, dim, addDays(today, 1));
+    last = tomorrow.lv < lv;
+    if (last) dropPos = posOf(tomorrow.count, from);
   }
+  const pos = lv + (lv >= from.length ? 0 : progress);
+  const extra = countableToday(state, dim, now);
+  const maxCount = raw.count + extra;
+  const maxPos = extra ? posOf(maxCount, from) : null;
+  const more = maxPos !== null && maxPos > pos;
   return {
-    lv, progress, last, safeUntil: until, count: raw.count,
+    lv,
+    progress,
+    last,
+    safeUntil: until,
+    count: raw.count,
+    pos,
+    maxPos: more ? maxPos : null,
+    maxLv: more ? Math.max(lv, lvFromCount(maxCount, from)) : lv,
+    dropPos,
   };
 }
 

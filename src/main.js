@@ -36,6 +36,9 @@ import {
   periodDue, renderPeriod, renderReviews, renderReview,
 } from './ui/periods.js';
 import { needsSleepQuestion } from './model/sleep.js';
+import { paperDay } from './model/paper.js';
+import { periodDay } from './model/periods.js';
+import { todaysPaper, renderPaper } from './ui/paper.js';
 import { renderGuide, renderHowItWorks } from './ui/guide.js';
 import { renderHistory } from './ui/records.js';
 import { renderSleepPage } from './ui/sleep.js';
@@ -258,6 +261,15 @@ app.tab = (name, { refresh = false } = {}) => {
       show({ name: 'period' })();
       renderPeriod(root, due, () => app.home());
       return;
+    }
+    // The Ascendant, once a day: after the morning question and the jackpot, before Today (5.22).
+    if (asked && paperDay(state, now, periodDay(state, now))) {
+      const paper = todaysPaper(now);
+      if (paper) {
+        show({ name: 'paper' })();
+        renderPaper(root, paper, () => app.home());
+        return;
+      }
     }
   }
   currentTab = name;

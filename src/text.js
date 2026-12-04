@@ -7,7 +7,7 @@
 // - Count 1 uses the singular of the following plural noun; any other count uses the plural.
 
 import {
-  S, E, C, L, G, H, X, D, TI, W, ITEMS,
+  S, E, C, L, G, H, X, D, TI, W, N, T, ITEMS,
 } from './strings.js';
 
 const TABLES = [S, E, L, X];
@@ -30,6 +30,8 @@ export function plain(s) {
 }
 
 // Plural nouns that appear right after a count in the copy sheet.
+const STOP_WORDS = ['of', 'in', 'on', 'at', 'to', 'for', 'from', 'by', 'with', 'and', 'or'];
+
 const SINGULAR = {
   tickets: 'ticket',
   slots: 'slot',
@@ -72,15 +74,16 @@ export function fill(template, vars = {}) {
     out = removeUnit(out, `{${name}}`);
   }
 
-  // 2. Singular after a count of 1 (look at most 2 words ahead, skip placeholders).
+  // 2. Singular after a count of 1 (look at most 3 words ahead; stop at a placeholder, a number
+  //    or a word like "of" that starts another count: "1 of 7 days" stays as it is).
   const tokens = out.split(/(\s+)/); // words at even indexes, spaces at odd indexes
   for (let i = 0; i < tokens.length; i += 2) {
     const m = tokens[i].match(/\{(\w+)\}/);
     if (!m) continue;
     const value = vars[m[1]];
     if (typeof value === 'boolean' || Number(value) !== 1) continue;
-    for (let j = i + 2; j <= i + 4 && j < tokens.length; j += 2) {
-      if (tokens[j].includes('{')) break;
+    for (let j = i + 2; j <= i + 6 && j < tokens.length; j += 2) {
+      if (tokens[j].includes('{') || /^\d/.test(tokens[j]) || STOP_WORDS.includes(tokens[j])) break;
       const word = tokens[j].replace(/[.,:;!?]+$/, '');
       if (SINGULAR[word]) {
         tokens[j] = SINGULAR[word] + tokens[j].slice(word.length);
@@ -182,5 +185,19 @@ export function weekLine(key, tone, vars = {}) {
 export function congrats(key, tone, vars = {}) {
   return fill(C[key][tone], vars);
 }
+
+/** A story of The Ascendant (N series): { type, title, lead }. */
+export function story(key) {
+  return N[key];
+}
+
+export const STORY_KEYS = Object.keys(N);
+
+/** A companion tip (T series): { dim, text }. */
+export function tip(key) {
+  return T[key];
+}
+
+export const TIP_KEYS = Object.keys(T);
 
 export { ITEMS };

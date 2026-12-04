@@ -11,7 +11,7 @@ import {
 import {
   dirOf, roundValue, shownTarget, tooCloseToGoal,
 } from '../model/practice.js';
-import { STAR, challengeEntry } from '../model/challenge.js';
+import { STAR, anyTimeChallenge, challengeEntry } from '../model/challenge.js';
 import { dimLabel, safeUntil } from '../model/dims.js';
 import { talentsOfDay } from '../model/anchors.js';
 import { dateKey } from '../time.js';
@@ -52,7 +52,8 @@ function challengeFirst(card, now, then) {
   const t = talentById(card.talent.id);
   const entry = challengeEntry(state, t, now);
   const asked = (t.challenge && t.challenge.askedFirst) || [];
-  if (!entry || !entry.ready || asked.includes(entry.rank)) return false;
+  // Physical talents can practice first (spec 7.3): no Challenge first?.
+  if (!entry || !entry.ready || asked.includes(entry.rank) || anyTimeChallenge(t)) return false;
   openSheet([
     el('h2', { class: 'sheet-title' }, text('S191')),
     el('p', { class: 'muted' }, text('S192', { rank: entry.rank === STAR ? 'S' : entry.rank })),
@@ -257,8 +258,9 @@ export function openQuick(card, now, opts = {}) {
   // The day this part stays safe until after this Quick (spec 6.21).
   let safe = null;
   if (talent.dimension) {
-    const day = safeUntil(state, talent.dimension, now, dateKey(now));
-    if (day) safe = el('p', { class: 'muted small' }, text('S351', { dimension: dimLabel(talent.dimension), day: dayLabel(day, now) }));
+    // A Quick covers only its own day; after the grace has ended it keeps nothing safe.
+    const day = safeUntil(state, talent.dimension, now, { quickToday: true });
+    if (day && dateKey(day) >= dateKey(now)) safe = el('p', { class: 'muted small' }, text('S351', { dimension: dimLabel(talent.dimension), day: dayLabel(day, now) }));
   }
   openSheet([
     sheetHead(`${raw('L101')} · ${talent.name}`, talent),
@@ -308,6 +310,31 @@ const navButton = (label, value, onClick) => el('button', { type: 'button', clas
   value ? el('span', { class: 'row-value muted clip' }, value) : null,
   el('span', { class: 'chev muted', 'aria-hidden': 'true' }, '›'));
 
+/**
+ * Rest today? (spec 6.23): S503, S504 with the rest days left this week after this one, Rest today
+ * and Cancel. Only Rest today makes today a rest day. Also opened from The Ascendant (N40-N42).
+ */
+export function openRestConfirm() {
+  const rest = restState(state, new Date());
+  if (!rest.can) return;
+  openSheet([
+    el('h2', { class: 'sheet-title' }, text('S503')),
+    el('p', { class: 'muted' }, text('S504', { n: Math.max(0, rest.left - 1) })),
+    el('button', {
+      type: 'button',
+      class: 'btn btn-primary btn-main',
+      onclick: async (e) => {
+        if (!restState(state, new Date()).can) return;
+        e.currentTarget.disabled = true;
+        closeSheet({ instant: true });
+        await savePlayer(withRest(state.player, new Date(), true));
+        app.refresh({ force: true });
+      },
+    }, raw('L191')[0]),
+    el('button', { type: 'button', class: 'btn btn-text-wide', onclick: () => closeSheet() }, raw('L03')),
+  ]);
+}
+
 export function openMore(card, now) {
   const rows = [];
   const exceptId = card ? card.talent.id : null;
@@ -333,11 +360,10 @@ export function openMore(card, now) {
     type: 'button',
     class: 'row row-tap row-two',
     disabled: !rest.can,
-    onclick: async () => {
+    onclick: () => {
       if (!restState(state, new Date()).can) return;
       closeSheet({ instant: true });
-      await savePlayer(withRest(state.player, new Date(), true));
-      app.refresh({ force: true });
+      openRestConfirm();
     },
   },
   el('span', { class: 'row-main' },

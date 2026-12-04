@@ -2142,8 +2142,79 @@ html:has(.inverse) body {
 .card-big .card-name {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-start;
+  gap: 6px;
+}
+
+/* The name row opens the talent page (spec 5.1.1 item 2): the whole row, at least 44pt. */
+.name-tap {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.card-big .card-head {
+  display: flex;
+  align-items: center;
+}
+
+.card-big .card-head > .card-name {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.name-chev {
+  flex: 0 0 auto;
+}
+
+.card-name-right {
+  display: inline-flex;
+  align-items: center;
   gap: 8px;
+  margin-left: auto;
+  flex: 0 0 auto;
+}
+
+/* The rank letter: New York bold about 18pt, no box. */
+.card-rank {
+  font-family: ui-serif, "New York", Georgia, serif;
+  font-weight: 700;
+  font-size: 1.125rem;
+  line-height: 1;
+}
+
+/* Method checks (spec 5.1.1 item 4): a thin rule, then one line each with a small check mark. */
+.card-checks {
+  display: block;
+  margin-top: 2px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+}
+
+.check-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.card-checks .check-line {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+}
+
+.check-mark {
+  flex: 0 0 auto;
+  font-size: 0.8em;
 }
 
 .target-line {
@@ -2423,6 +2494,11 @@ html:has(.inverse) body {
 
 .ring-off {
   stroke: var(--line);
+}
+
+/* Today's preview (spec 6.21): what today can still add is gray #8a8a8a. */
+.ring-max {
+  stroke: #8a8a8a;
 }
 
 .ring-mid {
@@ -3420,6 +3496,55 @@ p.tl-fold {
   overflow-wrap: anywhere;
 }
 
+/* Target & step takes the whole row (5.8 item 7). */
+.set-wide {
+  grid-column: 1 / -1;
+}
+
+.ts-cell {
+  align-items: stretch;
+}
+
+.ts-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.ts-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.ts-col {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.ts-value {
+  white-space: nowrap;
+}
+
+.ts-big {
+  font-size: 1.375rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.ts-arrow {
+  align-self: center;
+  padding-top: 14px;
+}
+
+.ts-rule {
+  align-self: stretch;
+  width: 1px;
+  margin-left: auto;
+  background: var(--line);
+}
+
 .row-log .row-main {
   min-width: 0;
 }
@@ -4132,5 +4257,200 @@ button.today-title {
 }
 
 .parts-row.on .row-label {
+  font-weight: 600;
+}
+
+/* The Ascendant (spec 5.22): a newspaper, light gray paper and black type in every theme. */
+html:has(.paper),
+html:has(.paper) body {
+  background: #efefef;
+}
+
+.paper {
+  --paper-ink: #111;
+  --paper-gray: #5c5c5c;
+  min-height: calc(100dvh - var(--top-pad) - var(--bottom-space));
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  color: var(--paper-ink);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+.paper .serif {
+  font-family: "New York", ui-serif, Georgia, serif;
+}
+
+.paper-mast {
+  text-align: center;
+  border-bottom: 3px double var(--paper-ink);
+  padding-bottom: 4px;
+}
+
+.paper-name {
+  margin: 0 0 6px;
+  font-size: 2.25rem;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.paper-dateline {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+  padding: 4px 0;
+  border-top: 1px solid var(--paper-ink);
+  font-size: 0.6875rem;
+  letter-spacing: 0.06em;
+}
+
+.paper-kicker {
+  margin: 0 0 4px;
+  color: var(--paper-gray);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+}
+
+.paper-headline {
+  margin: 0 0 6px;
+  font-size: 1.875rem;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.paper-lead {
+  margin: 0 0 8px;
+  font-style: italic;
+  font-size: 1.0625rem;
+  line-height: 1.35;
+}
+
+.paper-reward {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 0 0 8px;
+  padding: 6px 0;
+  border-top: 1px solid var(--paper-ink);
+  border-bottom: 1px solid var(--paper-ink);
+  font-size: 0.8125rem;
+}
+
+.paper-columns {
+  display: grid;
+  grid-template-columns: 1fr 1px 1fr;
+  gap: 0 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--paper-ink);
+}
+
+.paper-columns.one {
+  grid-template-columns: 1fr;
+}
+
+.paper-columns:not(.one) .paper-col:first-child {
+  grid-column: 1;
+}
+
+.paper-columns:not(.one) .paper-col:last-child {
+  grid-column: 3;
+  grid-row: 1;
+}
+
+.paper-columns:not(.one)::before {
+  content: "";
+  grid-column: 2;
+  grid-row: 1;
+  background: var(--paper-ink);
+}
+
+.paper-col {
+  min-width: 0;
+}
+
+.paper-col-title {
+  margin: 0 0 4px;
+  font-size: 1.0625rem;
+  font-weight: 700;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.paper-col-body {
+  margin: 0 0 6px;
+  font-size: 0.875rem;
+  line-height: 1.35;
+}
+
+.paper-read {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--paper-ink);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-align: left;
+}
+
+.paper-block {
+  padding-top: 10px;
+  border-top: 1px solid var(--paper-ink);
+}
+
+.paper-forecast {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px;
+  text-align: center;
+}
+
+.paper-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+
+.paper-cell-icon svg {
+  width: 20px;
+  height: 20px;
+}
+
+.paper-cell b {
+  font-size: 1rem;
+  white-space: nowrap;
+}
+
+.paper-cell-note {
+  color: var(--paper-gray);
+  font-size: 0.6875rem;
+  line-height: 1.2;
+}
+
+.paper-brief {
+  margin: 0 0 4px;
+  font-size: 0.9375rem;
+}
+
+.paper-space {
+  flex: 1;
+}
+
+.paper-start {
+  min-height: 50px;
+  border: 0;
+  border-radius: 0;
+  background: #111;
+  color: #fff;
+  font: inherit;
+  font-size: 1.0625rem;
   font-weight: 600;
 }

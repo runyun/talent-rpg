@@ -20,7 +20,7 @@ import {
 import { dimLabel } from '../model/dims.js';
 import { recordAt } from '../model/records.js';
 import { relinkAfter, settingFor, settingName } from '../model/anchors.js';
-import { STAR, challengeEntry } from '../model/challenge.js';
+import { STAR, anyTimeChallenge, challengeEntry } from '../model/challenge.js';
 import { redistribute, stepLimit, hasRankValues } from '../model/ranks.js';
 import { easesTomorrow } from '../model/today.js';
 import {
@@ -295,10 +295,35 @@ function recordsCard(t) {
 }
 
 /** A Settings cell (5.8 item 7): a small title, the value under it; tap to change. */
-function settingCell(label, value, onClick) {
-  return el('button', { type: 'button', class: 'set-cell', onclick: onClick },
+function settingCell(label, value, onClick, { wide = false } = {}) {
+  return el('button', { type: 'button', class: `set-cell${wide ? ' set-wide' : ''}`, onclick: onClick },
     el('span', { class: 'set-label muted small' }, label),
     el('span', { class: 'set-value' }, value || '—'));
+}
+
+/**
+ * Target & step across the row (5.8 item 7): › at the top right; Start (big value, gray unit),
+ * → in the middle, Goal; a thin line; Each step (big +step, unit). No sentence.
+ */
+function targetStepCell(t) {
+  const L132 = raw('L132');
+  const unit = t.unit ? el('span', { class: 'muted small' }, ` ${t.unit}`) : null;
+  const start = t.start ?? t.estimate;
+  const big = (v) => el('span', { class: 'ts-big num' }, v === null || v === undefined ? '—' : fmtNumber(v, t.wholeNumbers));
+  const col = (label, ...value) => el('span', { class: 'ts-col' },
+    el('span', { class: 'set-label muted small' }, label),
+    el('span', { class: 'ts-value' }, ...value));
+  const step = t.step ? `${dirOf(t) < 0 ? '−' : '+'}${fmtNumber(t.step, t.wholeNumbers)}` : '—';
+  return el('button', { type: 'button', class: 'set-cell set-wide ts-cell', onclick: () => app.targetStep(t.id) },
+    el('span', { class: 'ts-head' },
+      el('span', { class: 'set-label muted small' }, raw('L128')[1]),
+      el('span', { class: 'chev muted', 'aria-hidden': 'true' }, '›')),
+    el('span', { class: 'ts-row' },
+      col(L132[1], big(start), unit && unit.cloneNode(true)),
+      el('span', { class: 'ts-arrow muted', 'aria-hidden': 'true' }, '→'),
+      col(L132[2], big(t.goal), unit && unit.cloneNode(true)),
+      el('span', { class: 'ts-rule', 'aria-hidden': 'true' }),
+      col(raw('L227'), el('span', { class: 'ts-big num' }, step), unit && unit.cloneNode(true))));
 }
 
 function roleValue(t) {
@@ -338,9 +363,9 @@ export function renderTalent(root, talentId, { openChecks = false } = {}) {
   if (entry) {
     top.push(entry.ready
       ? el('button', { type: 'button', class: 'hint hint-tap', onclick: () => app.challenge(t.id) },
-        el('span', { class: 'hint-lines' }, el('span', {}, entry.rank === STAR ? text('S211') : text('S144', { rank: entry.rank })), el('span', { class: 'muted small' }, text('S145'))),
+        el('span', { class: 'hint-lines' }, el('span', {}, entry.rank === STAR ? text('S211') : text('S144', { rank: entry.rank, value: fmtValue(t, entry.value) })), el('span', { class: 'muted small' }, text(anyTimeChallenge(t) ? 'S501' : 'S145'))),
         el('span', { class: 'chev muted' }, '›'))
-      : el('div', { class: 'hint' }, el('span', { class: 'hint-lines' }, el('span', {}, text('S146', { rank: entry.rank === STAR ? 'S' : entry.rank })))));
+      : el('div', { class: 'hint' }, el('span', { class: 'hint-lines' }, el('span', {}, text('S146', { rank: entry.rank === STAR ? 'S' : entry.rank, value: fmtValue(t, entry.value) })))));
   }
   if (t.plateau && t.plateau.active && !t.plateau.noteShown) {
     top.push(el('p', { class: 'muted small' }, text('S225', { step: fmtStep(t, t.step, dirOf(t)) })));
@@ -363,16 +388,11 @@ export function renderTalent(root, talentId, { openChecks = false } = {}) {
       el('span', { class: 'row-label' }, raw('L130'))));
   }
 
-  // Settings (5.8 item 7): a grid of cells.
-  const dir = dirOf(t);
-  const start = t.start ?? t.estimate;
+  // Settings (5.8 item 7): Mon–Fri and Sat–Sun; Target & step across the whole row; Part and Role.
   const settings = el('div', { class: 'set-grid' },
-    t.needsSetup ? settingCell(raw('L105'), null, () => app.setup(t.id))
-      : settingCell(L128[1], t.step ? text('S382', {
-        start: fmtNumber(start, t.wholeNumbers), goal: fmtValue(t, t.goal), step: fmtStep(t, t.step, dir),
-      }) : null, () => app.targetStep(t.id)),
     settingCell(L128[2], anchorText(t, 'weekday'), () => anchorSheet(t, rerender, { type: 'weekday' })),
     settingCell(L128[3], anchorText(t, 'weekend'), () => anchorSheet(t, rerender, { type: 'weekend' })),
+    t.needsSetup ? settingCell(raw('L105'), null, () => app.setup(t.id), { wide: true }) : targetStepCell(t),
     settingCell(L128[4], t.dimension ? dimLabel(t.dimension) : null, () => dimensionSheet(t, rerender)),
     settingCell(L128[5], roleValue(t), () => roleSheet(t, (o) => {
       if (o && o.soft) app.refresh();

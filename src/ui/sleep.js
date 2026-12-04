@@ -10,7 +10,7 @@ import { dimLabel, lastNights, ringOf } from '../model/dims.js';
 import {
   applyNight, fmtOff, nightRecord, normBedtime, targetOf, weeklyOff,
 } from '../model/sleep.js';
-import { dimRing } from './icons.js';
+import { bigRing } from './icons.js';
 import {
   backButton, group, navRow, openSheet, closeSheet, showNote,
 } from './widgets.js';
@@ -182,7 +182,7 @@ export function renderSleepPage(root) {
   });
   mount(root, el('section', { class: 'page fade-in sleep-page' },
     el('div', { class: 'page-top' }, backButton(() => app.back())),
-    el('div', { class: 'big-ring' }, dimRing('sleep', ringOf(state, 'sleep', now), { size: 120 })),
+    bigRing('sleep', ringOf(state, 'sleep', now)),
     el('h1', { class: 'page-title' }, dimLabel('sleep')),
     el('p', { class: 'muted' }, dimension('D01').meaning),
     bedtimeSpan(target),

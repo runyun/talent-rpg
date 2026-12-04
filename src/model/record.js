@@ -15,7 +15,7 @@ import {
 import {
   autoNumbers, drawFor, releasePending, revealDraws,
 } from './vault.js';
-import { recordAt, recordDate } from './records.js';
+import { DAY_KINDS, recordAt, recordDate } from './records.js';
 import {
   dimLabel, practiceLv, ringOf, safeUntil, slotsOf,
 } from './dims.js';
@@ -65,6 +65,7 @@ export function finishRecord({
     Object.assign(view, {
       old: r.old, new: r.new, changed: r.changed, eased: r.eased,
     });
+    if (r.backTo !== null && r.backTo !== undefined) view.backTo = r.backTo; // S508 (spec 6.16)
     if (passed) {
       if (t.bestValue === null || t.bestValue === undefined || (atLeast(t, talent.target, t.bestValue) && talent.target !== t.bestValue)) {
         if (t.bestValue !== null && t.bestValue !== undefined) view.newBest = talent.target;
@@ -164,6 +165,8 @@ export function finishRecord({
     }
     if (result === 'passed') t.challenge.lastAttemptDate = today;
   }
+  // A counted practice ends a run of missed scheduled days (spec 6.16).
+  if (['practice', 'challenge', 'findStart'].includes(kind)) t.missedScheduled = 0;
   view.talentAfter = t;
   view.next = kind === 'checkIn' ? null : t.target;
   view.preview = kind === 'quick' || kind === 'checkIn' ? null : rankPreview(t);
@@ -184,9 +187,9 @@ export function finishRecord({
     note: String(note || '').trim(),
     checksMissed,
     checks: (talent.checks || []).length, // checks the talent had (TI04 Clean Form)
-    // The first record after Welcome back eased this talent one step (spec 4.5, 6.16).
+    // The first counted record after this talent was eased one step (spec 4.5, 6.16).
     eased: Boolean(talent.awayEasedAt) && !state.sessions.some((r) => r.talentId === talent.id
-      && recordAt(r) >= new Date(`${talent.awayEasedAt}T00:00`).getTime()),
+      && DAY_KINDS.includes(r.kind) && recordAt(r) >= new Date(`${talent.awayEasedAt}T00:00`).getTime()),
   };
   if (kind === 'challenge') {
     record.challengeRank = challengeRank === STAR ? 'S' : challengeRank;
@@ -204,7 +207,11 @@ export function finishRecord({
   const dim = t.dimension;
   const after = { ...state, talents: state.talents.map((x) => (x.id === t.id ? t : x)), sessions: [...state.sessions, record] };
   if (dim) {
-    if (kind === 'quick') view.safeUntil = safeUntil(after, dim, now);
+    if (kind === 'quick') {
+      // A Quick covers only its own day: no "Safe until" once the grace has ended (spec 6.5).
+      const until = safeUntil(after, dim, now);
+      view.safeUntil = until && dateKey(until) >= today ? until : null;
+    }
     // A Quick on a part's last grace day kept its ring (TI23 Small Is Enough).
     if (kind === 'quick' && ringOf(state, dim, now).last) Object.assign(player, bumpStats(player, { quickSave: true }));
     const lvAfter = practiceLv(after, dim, now);

@@ -15,7 +15,7 @@ import {
   state, savePlayer, saveTalent, newId, talentById, saveWeek,
 } from '../store.js';
 import {
-  todayPlan, cardKind, needsEasing, easeAway, showsWelcomeBack, stillFixedItem, answerStillFixed,
+  todayPlan, cardKind, easeMissed, showsWelcomeBack, comingBack, stillFixedItem, answerStillFixed,
   withRest, doneToday, easesTomorrow,
 } from '../model/today.js';
 import { dirOf, shownTarget, stepToward } from '../model/practice.js';
@@ -117,18 +117,37 @@ const chev = () => el('span', { class: 'chev muted', 'aria-hidden': 'true' }, '�
  */
 function ringAlt(dim, ring) {
   const lv = Math.max(0, Math.min(5, ring.lv || 0));
+  // Today's preview (spec 6.21): gray up to today's most, the part that drops tomorrow hollow.
+  const pos = ring.pos !== undefined ? ring.pos : lv + (lv < 5 ? ring.progress || 0 : 0);
+  const lit = ring.dropPos !== null && ring.dropPos !== undefined && ring.dropPos < pos ? ring.dropPos : pos;
+  const most = ring.maxPos !== null && ring.maxPos !== undefined ? ring.maxPos : pos;
+  const share = (end, i) => Math.max(0, Math.min(1, end - i));
   const cells = Array.from({ length: 5 }, (_, i) => {
-    if (i < lv) return el('span', { class: 'dc on' });
-    if (i === lv && ring.progress > 0) return el('span', { class: 'dc part', style: `--p:${Math.round(ring.progress * 100)}%` });
-    return el('span', { class: 'dc' });
+    const l = share(lit, i);
+    const d = share(pos, i);
+    const m = share(most, i);
+    const cls = ['dc'];
+    const style = [];
+    if (l >= 1) cls.push('on');
+    else if (l > 0) {
+      cls.push('part');
+      style.push(`--p:${Math.round(l * 100)}%`);
+    }
+    if (d > l) cls.push('drop');
+    if (m > Math.max(l, d)) {
+      cls.push('max');
+      style.push(`--q:${Math.round(m * 100)}%`);
+    }
+    return el('span', { class: cls.join(' '), style: style.join(';') || undefined });
   });
+  const more = (ring.maxLv || 0) > lv;
   return el('span', { class: `dalt lv-${lv}${ring.last ? ' is-last' : ''}`, 'aria-hidden': 'true' },
     el('span', { class: 'dalt-icon' }, dimIcon(dim)),
     el('span', { class: 'dalt-name' }, dimLabel(dim)),
     el('span', { class: 'dalt-lead' }),
     el('span', { class: 'dalt-cells' }, cells),
-    el('span', { class: 'dalt-num num' }, String(lv)),
-    el('span', { class: 'dalt-lv num' }, text('S497', { lv })));
+    el('span', { class: 'dalt-num num' }, String(lv), more ? el('span', { class: 'dalt-next' }, `→${ring.maxLv}`) : null),
+    el('span', { class: 'dalt-lv num' }, text('S497', { lv }), more ? el('span', { class: 'dalt-next' }, ` →${ring.maxLv}`) : null));
 }
 
 /** Orbit (theme 13): the five rings as one set of circles, Sleep outside, Spiritual inside. */
@@ -139,17 +158,25 @@ function orbitArt(rings) {
     const c = 2 * Math.PI * r;
     const gap = 3;
     const seg = (c * 0.86) / 5;
-    const lv = (rings[d] && rings[d].lv) || 0;
-    const prog = (rings[d] && rings[d].progress) || 0;
+    const ring = rings[d] || { lv: 0, progress: 0 };
+    const lv = ring.lv || 0;
+    const pos = ring.pos !== undefined ? ring.pos : lv + (lv < 5 ? ring.progress || 0 : 0);
+    const lit = ring.dropPos !== null && ring.dropPos !== undefined && ring.dropPos < pos ? ring.dropPos : pos;
+    const most = ring.maxPos !== null && ring.maxPos !== undefined ? ring.maxPos : pos;
+    const len = seg - gap;
+    const part = (i, from, to, cls, width) => {
+      const a = Math.max(0, from - i);
+      const b = Math.min(1, to - i);
+      if (b <= a + 1e-6) return '';
+      const l = len * (b - a);
+      const off = -(c * 0.14 + i * seg + len * a);
+      return `<circle class="${cls}" cx="50" cy="50" r="${r}" fill="none" stroke-width="${width}" stroke-dasharray="${l.toFixed(1)} ${(c - l).toFixed(1)}" stroke-dashoffset="${off.toFixed(1)}" transform="rotate(-90 50 50)"/>`;
+    };
     for (let i = 0; i < 5; i += 1) {
-      const len = seg - gap;
-      const off = -(c * 0.14 + i * seg);
-      const cls = i < lv ? 'ring-on' : 'ring-off';
-      marks += `<circle class="${cls}" cx="50" cy="50" r="${r}" fill="none" stroke-width="5" stroke-dasharray="${len.toFixed(1)} ${(c - len).toFixed(1)}" stroke-dashoffset="${off.toFixed(1)}" transform="rotate(-90 50 50)"/>`;
-      if (i === lv && prog > 0) {
-        const part = len * prog;
-        marks += `<circle class="ring-on" cx="50" cy="50" r="${r}" fill="none" stroke-width="5" stroke-dasharray="${part.toFixed(1)} ${(c - part).toFixed(1)}" stroke-dashoffset="${off.toFixed(1)}" transform="rotate(-90 50 50)"/>`;
-      }
+      marks += part(i, 0, 1, 'ring-off', 5);
+      marks += part(i, 0, lit, 'ring-on', 5);
+      marks += part(i, lit, pos, 'ring-on', 1.5); // drops tomorrow: a thin line (spec 6.21)
+      marks += part(i, pos, most, 'ring-max', 5); // today's most: gray
     }
   });
   const node = svg(marks, '0 0 100 100');
@@ -262,10 +289,13 @@ function hintFor(t, now) {
   const entry = challengeEntry(state, t, now);
   if (entry) {
     const out = [];
+    const value = fmtValue(t, entry.value);
     if (entry.ready) {
-      out.push(hintBox(entry.rank === STAR ? text('S211') : text('S144', { rank: entry.rank }), text('S145'), () => app.challenge(t.id)));
+      // Physical: any time today (spec 7.3, S501); other parts: today's first try (S145).
+      const second = t.dimension === 'physical' ? text('S501') : text('S145');
+      out.push(hintBox(entry.rank === STAR ? text('S211') : text('S144', { rank: entry.rank, value }), second, () => app.challenge(t.id)));
     } else {
-      out.push(hintBox(text('S146', { rank: entry.rank === STAR ? 'S' : entry.rank }), null, null));
+      out.push(hintBox(text('S146', { rank: entry.rank === STAR ? 'S' : entry.rank, value }), null, null));
     }
     const seen = state.player.seenExplanations || [];
     if (!seen.includes('S185')) {
@@ -345,11 +375,7 @@ function stillFixedPart(t, now) {
 function checkInCard(t) {
   return el('div', { class: 'card card-big card-checkin' },
     el('p', { class: 'card-top small' }, text('S375')),
-    el('div', { class: 'card-head' },
-      el('div', { class: 'card-name' },
-        el('span', { class: 'talent-name' }, t.name),
-        t.dimension ? deco('part', `--part=${dimLabel(t.dimension)}`) : null,
-        t.dimension ? dimIcon(t.dimension, { label: true }) : null)),
+    nameRow(t, { mastered: true }),
     targetRow(t, t.goal),
     t.focus ? el('p', { class: 'card-focus muted' }, t.focus) : null,
     el('p', { class: 'muted small' }, text('S376')));
@@ -382,44 +408,84 @@ function gaugeArt(t) {
   return deco('gauge', node);
 }
 
+/** The rank letter of the big card ("S ★2" after stars); none before Find your start (5.1.1 item 2). */
+function rankLetter(t) {
+  if (!t.rank || t.start === null || t.start === undefined) return null;
+  return t.rank === 'S' && t.stars ? `S ★${t.stars}` : t.rank;
+}
+
+/**
+ * The name row (5.1.1 item 2): the name and a gray ›, then the rank letter and the part icon. The
+ * whole row (44pt) opens the talent page. Themes restyle it (Terminal: guitar --rank=c).
+ */
+function nameRow(t, { mastered = false } = {}) {
+  const letter = rankLetter(t);
+  const inner = [
+    deco('col', raw('L151')[0]),
+    el('span', { class: 'card-name' },
+      el('span', { class: 'talent-name' }, t.name),
+      el('span', { class: 'name-chev muted', 'aria-hidden': 'true' }, '›'),
+      letter ? deco('rank', `--rank=${letter.toLowerCase()}`) : null,
+      el('span', { class: 'card-name-right' },
+        letter ? el('span', { class: 'card-rank', 'aria-label': rankText(t) }, deco('rank-word', `${raw('L48').replace(/\s*\{rank\}/, '')} `), letter) : null,
+        t.dimension ? dimIcon(t.dimension, { label: true }) : null)),
+  ];
+  const open = () => (mastered ? app.mastered(t.id) : app.talent(t.id));
+  if (cur.preview) return el('div', { class: 'card-head' }, inner);
+  return el('button', { type: 'button', class: 'card-head name-tap', onclick: open }, inner);
+}
+
+/** Method checks (5.1.1 item 4): a thin rule under the focus, one line each with a small ✓. */
+function checksPart(t) {
+  const checks = (t.checks || []).filter((c) => c && String(c).trim());
+  if (!checks.length) return null;
+  return el('div', { class: 'card-checks muted small' },
+    deco('col', raw('L151')[3]),
+    el('span', { class: 'check-lines' },
+      checks.map((c) => el('span', { class: 'check-line' }, el('span', { class: 'check-mark', 'aria-hidden': 'true' }, '✓'), el('span', { class: 'check-text' }, c)))));
+}
+
+/** The top line of the big card, one at most (5.1.1 item 1): S486 > S507 > S340 > S412. */
+function topLine(t, now, kind) {
+  if (!cur.preview && kind === 'task') {
+    if (easesTomorrow(state, t, now)) return el('p', { class: 'card-top small warn-box' }, text('S486', { value: fmtValue(t, t.target) }));
+    const back = comingBack(t);
+    if (back) return el('p', { class: 'card-top small' }, text('S507', { value: fmtValue(t, back.value), n: back.n }));
+    if (showsWelcomeBack(state, t)) return el('p', { class: 'card-top small' }, text('S340'));
+  }
+  if (oneThingOf(now) === t.id) return oneThingTop(t, now);
+  return null;
+}
+
 function bigCard(t, now) {
   if (t.role === 'mastered') return checkInCard(t);
   const kind = cardKind(t);
-  const parts = [];
-  // Top line, one at most (5.1.1 item 1): S486 (eases tomorrow, inverted) > S340 (Welcome back).
-  if (!cur.preview && kind === 'task' && easesTomorrow(state, t, now)) {
-    parts.push(el('p', { class: 'card-top small warn-box' }, text('S486', { value: fmtValue(t, t.target) })));
-  } else if (!cur.preview && kind === 'task' && showsWelcomeBack(state, t)) {
-    parts.push(el('p', { class: 'card-top small' }, text('S340')));
-  } else if (oneThingOf(now) === t.id) {
-    parts.push(oneThingTop(t, now));
-  }
+  const parts = [topLine(t, now, kind)];
+  const letter = rankLetter(t);
   parts.push(
     deco('titlebar', el('span', { class: 'tb-box' }), el('span', { class: 'tb-name' }, t.name)),
     deco('binding', [1, 2, 3, 4].map(() => el('span', { class: 'hole' }))),
     deco('quest', raw('L150')),
-    deco('stamp', t.dimension ? dimIcon(t.dimension) : null),
-    deco('emblem', t.dimension ? dimIcon(t.dimension) : null),
-    el('div', { class: 'card-head' }, deco('col', raw('L151')[0]),
-      el('div', { class: 'card-name' },
-        el('span', { class: 'talent-name' }, t.name),
-        t.dimension ? deco('part', `--part=${dimLabel(t.dimension)}`) : null,
-        t.dimension ? dimIcon(t.dimension, { label: true }) : null)),
+    deco('stamp', letter ? [el('span', { class: 'stamp-word' }, raw('L48').replace(/\s*\{rank\}/, '')), el('span', { class: 'stamp-letter' }, letter)] : null),
+    deco('emblem', letter),
+    nameRow(t),
     t.identity ? el('p', { class: 'card-identity muted small' }, text('S487', { identity: t.identity })) : null,
   );
   if (kind === 'setup') {
     parts.push(el('p', { class: 'setup-line' }, text('S157', { talent: t.name })));
-    return el('div', { class: 'card card-big' }, parts);
+    return el('div', { class: 'card card-big' }, parts.filter(Boolean));
   }
   if (kind === 'findStart') {
     parts.push(targetRow(t, shownTarget(t), { approx: true }));
     if (t.focus) parts.push(el('p', { class: 'card-focus muted' }, deco('col', raw('L151')[2]), t.focus));
+    parts.push(checksPart(t));
     parts.push(el('p', { class: 'muted small' }, text('S341')));
-    return el('div', { class: 'card card-big' }, parts);
+    return el('div', { class: 'card card-big' }, parts.filter(Boolean));
   }
   parts.push(targetRow(t, t.target));
   parts.push(gaugeArt(t), deco('tear'));
   if (t.focus) parts.push(el('p', { class: 'card-focus muted' }, deco('col', raw('L151')[2]), t.focus));
+  parts.push(checksPart(t));
   const dots = previewDots(t);
   const nw = needsWorkLink(t);
   if (dots || nw) parts.push(el('div', { class: 'card-line' }, dots, nw));
@@ -474,7 +540,8 @@ function doneLine(plan, now) {
     'aria-expanded': open ? 'true' : 'false',
     onclick: cur.preview ? null : () => { ui.doneOpen = !ui.doneOpen; app.refresh({ force: true }); },
   }, text('S346', { n: plan.done.length }), ` ${open ? '⌃' : '⌄'}`);
-  const rows = open ? plan.done.map((t) => row(t, { done: true, onTap: () => app.talent(t.id) })) : [];
+  // A done talent becomes the big card again: it can be practiced once more (spec 5.1 item 2.2).
+  const rows = open ? plan.done.map((t) => row(t, { done: true, onTap: () => focusTalent(t.id) })) : [];
   if (open && night) {
     rows.unshift(el('button', { type: 'button', class: 'tl-row tl-done', onclick: () => app.sleep() },
       el('span', { class: 'tl-row-name clip' }, sleepDoneText(night)),
@@ -761,15 +828,20 @@ function build(plan, now, rings, { fresh = true } = {}) {
     bottom(plan, now, ask));
 }
 
-/** Welcome back (spec 6.16): the next talent eases one step before it becomes the big card. */
-function easeIfAway(plan, now) {
-  const t = plan.next;
-  if (!t || !needsEasing(state, t, now)) return false;
-  const eased = easeAway(t, now);
-  const i = state.talents.findIndex((x) => x.id === t.id);
-  if (i >= 0) state.talents[i] = eased;
-  saveTalent(eased);
-  return true;
+/**
+ * Steps back due after missed scheduled days (spec 6.16), checked when Today opens and when the
+ * day changes. Returns true when a talent changed.
+ */
+function easeMissedTalents(now) {
+  let changed = false;
+  state.talents.forEach((t, i) => {
+    const eased = easeMissed(state, t, now);
+    if (!eased) return;
+    state.talents[i] = eased;
+    saveTalent(eased);
+    changed = true;
+  });
+  return changed;
 }
 
 /**
@@ -781,8 +853,8 @@ export function renderToday(root, { refresh = false } = {}) {
   const now = new Date();
   if (ui.pickedId && !state.talents.some((t) => t.id === ui.pickedId && ['active', 'mastered'].includes(t.role))) ui.pickedId = null;
   if (ui.filter && !PRACTICE_DIMENSIONS.includes(ui.filter)) ui.filter = null;
-  let plan = todayPlan(state, now, ui.pickedId);
-  if (easeIfAway(plan, now)) plan = todayPlan(state, now, ui.pickedId);
+  easeMissedTalents(now);
+  const plan = todayPlan(state, now, ui.pickedId);
   const rings = allRings(state, now);
   const section = build(plan, now, rings, { fresh: !refresh });
   // "in 45 min" is left out of the comparison: a new minute only swaps those words (5.1 item 2.5).
@@ -848,7 +920,7 @@ export function todayPreview() {
   const guitar = {
     id: 'x1', name, rank, stars: 0, role: 'active', dimension: 'mental', unit: n.unit, wholeNumbers: true,
     start: n.start, target: n.target, goal: n.target + 20, step: n.next - n.target, estimate: n.start,
-    focus: x('X08'), checks: [], needsWork: [], passStreak: 1, createdAt: 1,
+    focus: x('X08'), checks: x('X09').split(' · '), needsWork: [], passStreak: 1, createdAt: 1,
   };
   const others = x('X11').split(' · ').map((s, i) => {
     const m = s.match(/^(.*)\s+\((\w+)\)$/) || [s, s, 'Mental'];

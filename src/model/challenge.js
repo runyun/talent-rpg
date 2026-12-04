@@ -66,14 +66,20 @@ export function practicedTodayTalent(state, talentId, now) {
   return state.sessions.some((r) => r.talentId === talentId && recordDate(r) === today);
 }
 
+/** Physical talents may warm up and practice before a challenge (spec 7.3). */
+export function anyTimeChallenge(t) {
+  return t.dimension === 'physical';
+}
+
 /**
  * The challenge entry of a talent: null, or { rank, value, ready } where ready = it can be done
- * now (today's first try; after a failure, another day and one practice or Quick in between).
+ * now (today's first try, except Physical; after a failure, another day and one practice or Quick
+ * in between).
  */
 export function challengeEntry(state, t, now) {
   const c = ch(t);
   if (!c.openRank || t.role !== 'active' || !t.rankValues) return null;
-  let ready = !practicedTodayTalent(state, t.id, now);
+  let ready = anyTimeChallenge(t) || !practicedTodayTalent(state, t.id, now);
   if (c.failedAt && (c.failedAt >= dateKey(now) || !c.practicedSinceFail)) ready = false;
   return { rank: c.openRank, value: challengeValue(t, c.openRank), ready };
 }

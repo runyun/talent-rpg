@@ -8,7 +8,7 @@ import {
   state, talentById, newId, commitRecord, updateOpenMetric, saveTalent, addMetric,
 } from '../store.js';
 import { finishRecord } from '../model/record.js';
-import { STAR, challengeEntry } from '../model/challenge.js';
+import { STAR, anyTimeChallenge, challengeEntry } from '../model/challenge.js';
 import { dimLabel } from '../model/dims.js';
 import { congratsBlock } from './companions.js';
 import { backButton } from './widgets.js';
@@ -20,8 +20,12 @@ import { app } from './app.js';
 const rankWord = (rank) => (rank === STAR ? 'S' : rank);
 
 function rulesList(talent) {
+  // Physical (spec 7.3): rule 1 is S502, without S196.
+  const first = anyTimeChallenge(talent)
+    ? el('li', {}, el('p', {}, text('S502')))
+    : el('li', {}, el('p', {}, text('S195', { talent: talent.name })), el('p', { class: 'muted small' }, text('S196')));
   return el('ol', { class: 'rules' },
-    el('li', {}, el('p', {}, text('S195', { talent: talent.name })), el('p', { class: 'muted small' }, text('S196'))),
+    first,
     el('li', {}, el('p', {}, text('S197'))),
     el('li', {}, el('p', {}, text('S198'))));
 }
@@ -60,7 +64,7 @@ export function renderChallengeIntro(root, talentId) {
     el('p', { class: 'muted small' }, text('S199')),
     el('p', { class: 'muted small' }, text('S200')),
     el('div', { class: 'stack full-bottom' },
-      entry.ready ? null : el('p', { class: 'muted small' }, text('S146', { rank: rankWord(entry.rank) })),
+      entry.ready ? null : el('p', { class: 'muted small' }, text('S146', { rank: rankWord(entry.rank), value: fmtValue(t, entry.value) })),
       start,
       el('button', { type: 'button', class: 'btn btn-text-wide', onclick: () => app.challengeBack() }, raw('L10')))));
 }

@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.1.0 (stage-18)
+
+The daily paper, easing by scheduled days, and a clearer big card. No data schema change (new optional fields: talent.awayFrom, talent.awayEases, talent.missedScheduled, player.paperShown, player.paperLog).
+
+- Big card (spec 5.1.1): the name line opens the talent page; the Rank letter sits on the right; each method check has its own line under the focus. Every theme draws the Rank and the checks its own way (dashes, boxes, diamonds, circles, a receipt leader ...). Number themes show `→{lv}` when today can raise a ring.
+- Done line (spec 5.1): tapping a done talent makes it the big card again.
+- Talent page Settings (spec 5.8 item 7): Mon–Fri and Sat–Sun on the first row; Target & step across the second row as Start → Goal | Each step; Part and Role on the third. "Dimension" is now "Part".
+- Physical challenges (spec 7.3): any time of the day, after a warm-up or a practice; the hint uses S501 and the rules use S502.
+- Easing (spec 6.16): two missed scheduled days in a row take today's target one step back at the start of the next scheduled day (rest days, Off days and days before the talent came back do not count). S486 shows the day before. After a step back, every Passed walks one step up (Easy two) until the old target; the big card shows S507 and the finish screen shows S508 when it is back.
+- Quick (spec 6.5, 6.21): Quick only covers its own day; it no longer starts two days of grace. The rings show today's preview: a gray part for what today can still add, and a thin part for what drops tomorrow on the last grace day.
+- Rest today (spec 6.23): a confirm sheet first (S503, S504).
+- Ask AI (spec 5.6.1): the prompt includes "I'm becoming ..." when it is filled in, and asks for Unit and Becoming only when they are blank; the unit keeps its first word; each check starts with a capital letter; a Becoming answer fills a blank I'm becoming.
+- The Ascendant (spec 5.22): a daily paper, once a day after the morning question and the jackpot screen, before Today. Not on the first day, on Sundays or on the 1st of a month. A headline, two columns, the ring forecast (S509-S512) and up to two briefs, picked from N01-N43 with the date as the seed; the same story is not told twice. Read › opens the story's page; Start today closes it.
+- Copy: S144 and S146 name the value; new S501-S512; L223-L227; the singular rule looks up to three words ahead (`1 more counted practice`).
+
 ## 1.0.1
 
 Answers from the researcher on the stage 17 questions.

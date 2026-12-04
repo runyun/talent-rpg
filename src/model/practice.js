@@ -110,12 +110,28 @@ export function shownTarget(t) {
 
 /**
  * Apply a practice (Passed / Not yet) to today's target (spec 6.4).
- * Returns { talent, old, new, changed, eased }.
+ * Returns { talent, old, new, changed, eased, backTo } (backTo: awayFrom reached, spec 6.16).
  */
 export function applyPractice(t, passed, at, { easy = false } = {}) {
   const out = { ...t, bounces: { ...(t.bounces || {}) } };
   const old = t.target;
-  if (passed) {
+  let backTo = null;
+  const away = t.awayFrom !== null && t.awayFrom !== undefined && t.step
+    && dirOf(t) * (t.awayFrom - t.target) > EPS;
+  if (passed && away) {
+    // Coming back after a step back (spec 6.16): each pass is one step (Easy two), up to awayFrom.
+    out.passStreak = 0;
+    out.missStreak = 0;
+    out.lastPass = { value: t.target, at };
+    let v = t.target;
+    for (let i = 0; i < (easy ? 2 : 1); i += 1) v = stepToward(t, v);
+    if (dirOf(t) * (v - t.awayFrom) >= -EPS) {
+      v = t.awayFrom;
+      backTo = t.awayFrom;
+      out.awayFrom = null;
+    }
+    out.target = v;
+  } else if (passed) {
     // Easy counts as two passes; what is over 2 is not kept (spec 6.4).
     out.passStreak = (t.passStreak || 0) + (easy ? 2 : 1);
     out.missStreak = 0;
@@ -139,7 +155,7 @@ export function applyPractice(t, passed, at, { easy = false } = {}) {
     }
   }
   return {
-    talent: out, old, new: out.target, changed: out.target !== old, eased: passed ? false : out.target !== old,
+    talent: out, old, new: out.target, changed: out.target !== old, eased: passed ? false : out.target !== old, backTo,
   };
 }
 

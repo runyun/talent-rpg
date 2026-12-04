@@ -10,7 +10,7 @@ import { shownTarget } from '../model/practice.js';
 import {
   dimKey, dimLabel, ringCountsByDay, ringOf, slotUse, windowDays,
 } from '../model/dims.js';
-import { dimRing } from './icons.js';
+import { bigRing } from './icons.js';
 import { backButton, group } from './widgets.js';
 import { renderSleepPage } from './sleep.js';
 import { app } from './app.js';
@@ -54,7 +54,7 @@ export function renderDimension(root, dim) {
     el('span', { class: 'chev muted', 'aria-hidden': 'true' }, '›')));
   mount(root, el('section', { class: 'page fade-in dim-page' },
     el('div', { class: 'page-top' }, backButton(() => app.back())),
-    el('div', { class: 'big-ring' }, dimRing(dim, ringOf(state, dim, now), { size: 120 })),
+    bigRing(dim, ringOf(state, dim, now)),
     el('h1', { class: 'page-title' }, dimLabel(dim)),
     el('p', { class: 'muted' }, dimension(dimKey(dim)).meaning),
     group(text('S472'), [el('div', { class: 'row row-chart' }, dayGrid(dim, now))]),

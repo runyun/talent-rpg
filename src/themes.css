@@ -76,6 +76,40 @@
   background: currentColor;
 }
 
+/* Today's preview (spec 6.21): what today can still add is gray; what drops tomorrow is hollow. */
+[data-theme] .dc.max::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: var(--q);
+  background: #8a8a8a;
+}
+
+[data-theme] .dc.drop {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+
+/* Number themes (Receipt, Outline, Split, Emblem, Scoreboard, Swiss, Stamp, Tear-off) write only the
+   Lv; "→{lv}" follows when today can still raise it. Stamp, Emblem and Outline have no room. */
+[data-theme] .dalt-next {
+  display: none;
+}
+
+[data-theme="receipt"] .dalt-lv .dalt-next,
+[data-theme="split"] .dalt-num .dalt-next,
+[data-theme="scoreboard"] .dalt-num .dalt-next,
+[data-theme="swiss"] .dalt-num .dalt-next,
+[data-theme="tear-off"] .dalt-num .dalt-next {
+  display: inline;
+  margin-left: 1px;
+  font-size: 0.6875rem;
+  font-weight: 400;
+  color: var(--muted);
+}
+
 /* Themes that draw the rings with .dalt instead of the round ring. */
 [data-theme="polaroid"] .today-rings .ring, [data-theme="poster"] .today-rings .ring,
 [data-theme="terminal"] .today-rings .ring, [data-theme="label"] .today-rings .ring,
@@ -227,8 +261,8 @@
 [data-theme="terminal"] .card-big .deco-short::after { content: ": "; }
 [data-theme="terminal"] .card-big .target-big { font-weight: 400; }
 [data-theme="terminal"] .today-bottom .btn-main::before { content: "> "; }
-[data-theme="terminal"] .card-big .deco-part { display: inline; margin-left: 1ch; color: var(--muted); }
-[data-theme="terminal"] .card-big .card-name .dim-icon { display: none; }
+[data-theme="terminal"] .card-big .deco-rank { display: inline; margin-left: 1ch; color: var(--muted); }
+[data-theme="terminal"] .card-big .card-name-right { display: none; }
 [data-theme="terminal"] .card-big .card-name { justify-content: flex-start; }
 [data-theme="terminal"] .today-bottom .btn-main::after { content: "_"; }
 [data-theme="terminal"] .dalt-name { display: block; width: 5ch; overflow: hidden; white-space: nowrap; font-size: 0.75rem; }
@@ -353,9 +387,6 @@
 [data-theme="split"] .today-rings .ring-btn + .ring-btn { border-left: 1px solid #000000; }
 [data-theme="split"] .today-rings .dalt { flex-direction: column; gap: 0; width: 28px; }
 [data-theme="split"] .dalt-icon { display: flex; justify-content: center; width: 100%; padding: 3px 0; border-bottom: 1px solid #000000; }
-[data-theme="split"] .dalt.lv-3 .dalt-icon,
-[data-theme="split"] .dalt.lv-4 .dalt-icon,
-[data-theme="split"] .dalt.lv-5 .dalt-icon { background: #000000; color: #ffffff; }
 [data-theme="split"] .dalt-num { display: block; font-size: 0.8rem; padding: 1px 0; }
 
 /* ---- 13 Orbit: rounded; the five rings as one set of circles ---- */
@@ -392,18 +423,14 @@
 [data-theme="emblem"] .card-big .target-big { font-family: var(--font-serif); }
 [data-theme="emblem"] .card-big { border-color: #484848; }
 [data-theme="emblem"] .card-big .deco-emblem { display: flex; float: left; align-items: center; justify-content: center; width: 38px; height: 42px; margin-right: 10px; background: #ffffff; color: #000000; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
-[data-theme="emblem"] .card-big .deco-emblem .dim-icon { width: 18px; height: 18px; stroke: #000000; }
+[data-theme="emblem"] .card-big .deco-emblem { font-family: var(--font-serif); font-weight: 800; font-size: 1.1rem; }
 [data-theme="emblem"] .card-big .talent-name { text-transform: uppercase; letter-spacing: 0.04em; }
 [data-theme="emblem"] .today-rings { gap: 4px; }
 [data-theme="emblem"] .today-rings .dalt { flex-direction: column; justify-content: center; gap: 0; width: 28px; height: 32px; background: #ffffff; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
 [data-theme="emblem"] .today-rings .dalt::before { content: ""; position: absolute; inset: 1.5px; background: #0d0d0d; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
-[data-theme="emblem"] .today-rings .dalt.lv-3::before,
-[data-theme="emblem"] .today-rings .dalt.lv-4::before,
-[data-theme="emblem"] .today-rings .dalt.lv-5::before { display: none; }
 [data-theme="emblem"] .dalt-icon,
 [data-theme="emblem"] .dalt-num { display: flex; position: relative; z-index: 1; color: #ffffff; }
 [data-theme="emblem"] .dalt-num { font-size: 0.75rem; font-weight: 700; line-height: 1; }
-[data-theme="emblem"] .dalt.lv-3 > *, [data-theme="emblem"] .dalt.lv-4 > *, [data-theme="emblem"] .dalt.lv-5 > * { color: #000000; }
 
 /* ---- 16 Scoreboard: each digit on a flip tile ---- */
 
@@ -450,10 +477,12 @@
 [data-theme="stamp"] .card-big .talent-name { font-family: var(--font-serif); }
 [data-theme="stamp"] .card-big { border: 1px solid #c7c7c7; position: relative; }
 [data-theme="stamp"] .card-big .deco-stamp { display: flex; align-items: center; justify-content: center; position: absolute; top: 40px; right: 14px; width: 56px; height: 56px; border: 2px solid #000000; border-radius: 50%; transform: rotate(-12deg); }
-[data-theme="stamp"] .card-big .deco-stamp .dim-icon { width: 24px; height: 24px; }
+[data-theme="stamp"] .card-big .deco-stamp { flex-direction: column; line-height: 1; }
+[data-theme="stamp"] .card-big .stamp-word { font-size: 0.6rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; }
+[data-theme="stamp"] .card-big .stamp-letter { font-family: var(--font-serif); font-size: 1.4rem; font-weight: 800; }
+[data-theme="stamp"] .card-big .card-rank { display: none; }
 [data-theme="stamp"] .today-rings { gap: 3px; }
-[data-theme="stamp"] .today-rings .dalt { flex-direction: column; justify-content: center; gap: 0; width: 30px; height: 30px; border: 1px solid #8a8a8a; border-radius: 50%; color: #595959; }
-[data-theme="stamp"] .today-rings .dalt:not(.lv-0):not(.lv-1) { border: 2px solid #000000; color: #000000; }
+[data-theme="stamp"] .today-rings .dalt { flex-direction: column; justify-content: center; gap: 0; width: 30px; height: 30px; border: 2px solid #000000; border-radius: 50%; color: #000000; }
 [data-theme="stamp"] .today-rings .ring-btn:nth-child(3n) .dalt { transform: rotate(-8deg); }
 [data-theme="stamp"] .today-rings .ring-btn:nth-child(3n+1) .dalt { transform: rotate(6deg); }
 [data-theme="stamp"] .dalt-icon { display: flex; }
@@ -629,3 +658,60 @@
 [data-theme] .last-pass .deco-short {
   display: none !important;
 }
+
+/* Poster's bars grow upward: today's gray grows upward too. */
+[data-theme="poster"] .dalt .dc.max::before { top: auto; right: 0; width: auto; height: var(--q); }
+
+/* Emblem: the last grace day fills the hexagon (the inner dark face is removed). */
+[data-theme="emblem"] .today-rings .dalt.is-last::before { display: none; }
+[data-theme="emblem"] .today-rings .dalt.is-last > * { color: #000000; }
+
+/* "→{lv}" next to a part page's big ring: only in Stamp, Emblem and Outline (spec 6.21). */
+.big-ring-next { display: none; }
+[data-theme="stamp"] .big-ring-next,
+[data-theme="emblem"] .big-ring-next,
+[data-theme="outline"] .big-ring-next { display: block; margin-top: 4px; text-align: center; font-size: 0.875rem; }
+
+/* ---- Rank and method checks on the big card (spec 5.1.1; copy sheet theme table) ---- */
+
+[data-theme] .card-big .check-mark { display: inline; }
+[data-theme="polaroid"] .card-big .check-lines { flex-direction: row; flex-wrap: wrap; gap: 2px 12px; }
+[data-theme="polaroid"] .card-big .card-checks { border-top: none; padding-top: 0; }
+[data-theme="poster"] .card-big .check-mark,
+[data-theme="terminal"] .card-big .check-mark,
+[data-theme="system"] .card-big .check-mark,
+[data-theme="outline"] .card-big .check-mark,
+[data-theme="emblem"] .card-big .check-mark,
+[data-theme="stamp"] .card-big .check-mark,
+[data-theme="tear-off"] .card-big .check-mark,
+[data-theme="receipt"] .card-big .check-mark { font-size: 0; }
+[data-theme="poster"] .card-big .check-mark::before { content: "\2014"; font-size: 0.875rem; }
+[data-theme="terminal"] .card-big .check-mark::before { content: "[ ]"; font-size: 0.875rem; }
+[data-theme="system"] .card-big .check-mark::before { content: "\25C7"; font-size: 0.875rem; }
+[data-theme="outline"] .card-big .check-mark::before { content: "\25CB"; font-size: 0.875rem; }
+[data-theme="emblem"] .card-big .check-mark::before { content: "\25C6"; font-size: 0.875rem; }
+[data-theme="stamp"] .card-big .check-mark::before { content: "\2610"; font-size: 0.875rem; }
+[data-theme="tear-off"] .card-big .check-mark::before { content: "\25A1"; font-size: 0.875rem; }
+/* Receipt: each check runs a dotted leader to a box on the right. */
+[data-theme="receipt"] .card-big .check-line::after { content: "\25A1"; margin-left: 6px; }
+[data-theme="receipt"] .card-big .check-text { flex: 1 1 auto; border-bottom: 1px dotted #595959; }
+/* Metro: a round rank badge in the black station bar. */
+[data-theme="metro"] .card-big .card-rank { display: inline-flex; align-items: center; justify-content: center; min-width: 26px; height: 26px; padding: 0 6px; border-radius: 999px; background: #ffffff; color: #000000; font-family: var(--font); font-size: 0.875rem; }
+/* Chapter: the rank in italics. */
+[data-theme="chapter"] .card-big .card-rank { font-style: italic; font-weight: 400; }
+/* Label: RANK and CHECK on label-maker tape. */
+[data-theme="label"] .card-big .deco-rank-word,
+[data-theme="label"] .card-big .card-checks > .deco-col { display: inline-block; width: fit-content; margin-right: 6px; padding: 1px 6px; background: #000000; color: #ffffff; font-family: var(--font-mono); font-size: 0.7rem; font-weight: 400; text-transform: uppercase; border-radius: 2px; vertical-align: middle; }
+[data-theme="label"] .card-big .card-checks { border-top: none; padding-top: 0; }
+/* Emblem and Tear-off: RANK C beside the name; Classic: Rank C. */
+[data-theme="emblem"] .card-big .deco-rank-word,
+[data-theme="tear-off"] .card-big .deco-rank-word,
+[data-theme="classic"] .card-big .deco-rank-word { display: inline; }
+[data-theme="emblem"] .card-big .card-rank,
+[data-theme="tear-off"] .card-big .card-rank { text-transform: uppercase; font-size: 0.8rem; letter-spacing: 0.06em; font-family: var(--font); }
+[data-theme="classic"] .card-big .card-rank { font-family: var(--font-mono); font-size: 0.875rem; }
+/* Scoreboard: labels in capitals. */
+[data-theme="scoreboard"] .card-big .card-checks { text-transform: uppercase; }
+/* Swiss: Check is one more table row. */
+[data-theme="swiss"] .card-big > .card-checks { display: grid; grid-template-columns: 5em 1fr; align-items: baseline; border-top: none; border-bottom: 1px solid #000000; padding: 8px 0; margin: 0; }
+[data-theme="swiss"] .card-big .card-checks .check-mark { display: none; }

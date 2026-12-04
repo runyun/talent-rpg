@@ -1,15 +1,17 @@
 // What Today shows and in what order (spec 5.1, 6.6, 6.8, 6.9, 6.16, 6.23): the day's plan by
-// anchors, the next talent, done talents, rest days, Welcome back and Still fixed?.
+// anchors, the next talent, done talents, rest days, easing after missed days and Still fixed?.
 
 import { CONFIG } from '../config.js';
 import {
-  DAY, addDays, dateKey, fromDateKey, startOfDay, sundayKey,
+  DAY, addDays, dateKey, dayType, fromDateKey, startOfDay, sundayKey,
 } from '../time.js';
 import { DAY_KINDS, recordAt, recordDate } from './records.js';
 import { checkInsDue } from './mastery.js';
-import { dayPlan } from './anchors.js';
-import { needsFindStart, needsSetup, stepBack } from './practice.js';
-import { ringOf } from './dims.js';
+import { dayPlan, isOff, settingFor } from './anchors.js';
+import {
+  dirOf, needsFindStart, needsSetup, stepBack,
+} from './practice.js';
+import { restOn, ringOf } from './dims.js';
 
 /** 'setup' | 'findStart' | 'task' */
 export function cardKind(talent) {
@@ -118,7 +120,7 @@ export function withRest(player, now, on) {
   return { ...player, restDays: days, restCancelled: [...(player.restCancelled || []), key] };
 }
 
-// ---- Welcome back (spec 6.16) ----
+// ---- Easing after missed days, and coming back (spec 6.16) ----
 
 /** The time of a talent's last record of any kind (0 when it has none). */
 export function lastRecordAt(state, talentId) {
@@ -127,49 +129,103 @@ export function lastRecordAt(state, talentId) {
   return last;
 }
 
-/** The last record, or the day a Mastered talent was brought back when that is later (6.16, 6.24). */
-function lastActiveAt(state, t) {
-  const last = lastRecordAt(state, t.id);
-  return last && t.broughtBackAt ? Math.max(last, t.broughtBackAt) : last;
+/** The last day (date key) of a talent's counted practice: practice, challenge or Find your start. */
+function lastCountedDay(state, talentId) {
+  let last = null;
+  for (const r of state.sessions) {
+    if (r.talentId !== talentId || !DAY_KINDS.includes(r.kind)) continue;
+    const day = recordDate(r);
+    if (!last || day > last) last = day;
+  }
+  return last;
+}
+
+/** A scheduled day of a talent: its anchor that day is not Off and it is not a rest day. */
+function scheduledOn(state, t, d) {
+  return !isOff(settingFor(t, dayType(d))) && !restOn(state, dateKey(d));
 }
 
 /**
- * Does this talent ease one step now? Active, practiced before, 7 days or more since its last
- * record, and not eased yet for this time away (one step only).
+ * Where a talent stands in its run of missed scheduled days (spec 6.16), or null when the rule does
+ * not apply (not Active, not set up, no counted practice yet, or still to find its start).
+ * Counting starts the day after its last counted practice, and never before the day it last
+ * became Active (awakened, brought back). Returns { since, missed, todayScheduled, due, doneToday }:
+ * missed: scheduled days before today without a counted practice; due: how many steps back are due
+ * by now (one at the start of each scheduled day that follows 2, 4, 6 ... missed ones).
  */
-export function needsEasing(state, t, now) {
-  if (t.role !== 'active' || needsSetup(t) || needsFindStart(t)) return false;
-  const last = lastActiveAt(state, t);
-  if (!last) return false;
-  if (startOfDay(now) - startOfDay(new Date(last)) < CONFIG.returnAfterDays * DAY) return false;
-  return !(t.awayEasedAt && fromDateKey(t.awayEasedAt).getTime() > last);
-}
-
-/**
- * The day before it eases (spec 6.16): 6 days since its last record and not eased yet for this
- * time away. The card shows S486 and the target on its rows is inverted; a practice today ends it.
- */
-export function easesTomorrow(state, t, now) {
-  if (t.role !== 'active' || needsSetup(t) || needsFindStart(t)) return false;
-  const last = lastActiveAt(state, t);
-  if (!last) return false;
-  const days = Math.round((startOfDay(now) - startOfDay(new Date(last))) / DAY);
-  if (days !== CONFIG.returnAfterDays - 1) return false;
-  return !(t.awayEasedAt && fromDateKey(t.awayEasedAt).getTime() > last);
-}
-
-/** One step back (not past the start), both streaks to 0, awayEasedAt = today. */
-export function easeAway(t, now) {
+export function missedRun(state, t, now) {
+  if (t.role !== 'active' || needsSetup(t) || needsFindStart(t)) return null;
+  const last = lastCountedDay(state, t.id);
+  if (!last) return null;
+  const today = startOfDay(now);
+  const todayKey = dateKey(today);
+  if (last >= todayKey) {
+    return {
+      since: last, missed: 0, todayScheduled: scheduledOn(state, t, today), due: 0, doneToday: true,
+    };
+  }
+  let d = addDays(fromDateKey(last), 1);
+  if (t.roleSince && t.roleSince > dateKey(d)) d = fromDateKey(t.roleSince);
+  let missed = 0;
+  for (let guard = 0; d < today && guard < 800; guard += 1, d = addDays(d, 1)) {
+    if (scheduledOn(state, t, d)) missed += 1;
+  }
+  const todayScheduled = scheduledOn(state, t, today);
+  const top = todayScheduled ? missed : missed - 1; // index of the last scheduled day up to today
   return {
-    ...t, target: stepBack(t, t.target), passStreak: 0, missStreak: 0, awayEasedAt: dateKey(now),
+    since: last, missed, todayScheduled, due: Math.max(0, Math.floor(top / CONFIG.easeAfterMissed)), doneToday: false,
   };
 }
 
-/** S340 shows until the talent's next record of any kind. */
+/**
+ * The talent after the steps back due by now (spec 6.16), or null when none is due. Each step:
+ * one step back (not past the start), both streaks to 0. The first one keeps awayFrom (today's
+ * target before it) and starts S340 (awayEasedAt).
+ */
+export function easeMissed(state, t, now) {
+  const run = missedRun(state, t, now);
+  if (!run || !run.due) return null;
+  const applied = t.awayEases && t.awayEases.since === run.since ? t.awayEases.n || 0 : 0;
+  if (run.due <= applied) return null;
+  let out = { ...t };
+  for (let i = applied; i < run.due; i += 1) {
+    const next = stepBack(out, out.target);
+    if (out.awayFrom === null || out.awayFrom === undefined) {
+      if (next !== out.target) out.awayFrom = out.target;
+    }
+    out = {
+      ...out, target: next, passStreak: 0, missStreak: 0,
+    };
+  }
+  if (out.target !== t.target) out.awayEasedAt = dateKey(now);
+  out.awayEases = { since: run.since, n: run.due };
+  out.missedScheduled = run.missed;
+  return out;
+}
+
+/**
+ * S486 (spec 6.16): today is scheduled, there is no counted practice yet today, and missing today
+ * would take it one step back (one scheduled day missed already, or one more after a step back).
+ */
+export function easesTomorrow(state, t, now) {
+  const run = missedRun(state, t, now);
+  if (!run || run.doneToday || !run.todayScheduled || (run.missed + 1) % CONFIG.easeAfterMissed !== 0) return false;
+  return stepBack(t, t.target) !== t.target;
+}
+
+/** S340 shows after a step back until the talent's next counted practice. */
 export function showsWelcomeBack(state, t) {
   if (!t.awayEasedAt) return false;
   const since = fromDateKey(t.awayEasedAt).getTime();
-  return !state.sessions.some((r) => r.talentId === t.id && recordAt(r) >= since);
+  return !state.sessions.some((r) => r.talentId === t.id && DAY_KINDS.includes(r.kind) && recordAt(r) >= since);
+}
+
+/** S507 (spec 6.16): coming back to awayFrom; { value, n } with n = passes still needed, or null. */
+export function comingBack(t) {
+  if (t.awayFrom === null || t.awayFrom === undefined || !t.step || t.target === null || t.target === undefined) return null;
+  const left = dirOf(t) * (t.awayFrom - t.target);
+  if (left <= 1e-9) return null;
+  return { value: t.awayFrom, n: Math.ceil(left / t.step - 1e-9) };
 }
 
 // ---- Still fixed? (spec 6.6) ----

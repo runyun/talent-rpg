@@ -2,7 +2,7 @@
 // and Set up for talents from before data v5 (6.19: pages 3-5, prefilled, Save on page 5).
 
 import { el, mount, svg } from '../dom.js';
-import { text, raw } from '../text.js';
+import { text, raw, fill } from '../text.js';
 import { CONFIG } from '../config.js';
 import { dateKey } from '../time.js';
 import {
@@ -157,8 +157,9 @@ const LABELS = [
   ['goal', 'goal|target'],
   ['step', 'step'],
   ['checks', 'checks?'],
+  ['becoming', "i[’']m becoming|i am becoming|becoming"],
 ];
-const LABEL_RE = new RegExp(`(?:^|[^a-z])(${LABELS.map(([, p]) => p).join('|')})\\s*:`, 'gi');
+const LABEL_RE = new RegExp(`(?:^|[^a-z’'])(${LABELS.map(([, p]) => p).join('|')})\\s*:`, 'gi');
 
 function keyOfLabel(word) {
   const w = word.toLowerCase();
@@ -207,7 +208,9 @@ export function parseAiAnswer(answer) {
     if (dim) out.part = dim;
   }
   if (found.focus) out.focus = found.focus;
-  if (found.unit) out.unit = found.unit;
+  // Unit: the first word only ("BPM (beats per minute)" -> "BPM"; spec 5.6.1 item 3).
+  if (found.unit) out.unit = found.unit.split(/[\s(),;]+/).filter(Boolean)[0] || found.unit;
+  if (found.becoming) out.becoming = found.becoming;
   for (const k of ['now', 'goal', 'step']) {
     if (found[k] === undefined) continue;
     const num = firstNumber(found[k]);
@@ -230,23 +233,34 @@ export function parseAiAnswer(answer) {
   }
   if (found.checks) {
     const sep = found.checks.includes(';') ? ';' : ',';
-    const checks = found.checks.split(sep).map((x) => cleanValue(x)).filter(Boolean).slice(0, 3);
+    // The first letter of each check in capitals, the rest as written (spec 5.6.1 item 5).
+    const checks = found.checks.split(sep).map((x) => cleanValue(x)).filter(Boolean).slice(0, 3)
+      .map((x) => x.charAt(0).toUpperCase() + x.slice(1));
     if (checks.length) out.checks = checks;
   }
   return out;
 }
 
 /**
- * The prompt to copy (S230 with {goalLine}, {nowLine} and {unitLine}; " · " becomes a new line).
- * goal: page 1; now: the Ask AI page; unit: page 1 (the number of {now} uses it too).
+ * The prompt to copy (S230; " · " becomes a new line). goal, unit, identity: page 1; now: the Ask AI
+ * page (the number of {now} uses the unit too). A unit or I'm becoming typed on page 1 is written
+ * out and not asked for; a blank one is asked for, and {lines} counts the lines asked for.
  */
-export function aiPrompt(name, goal, unit, now = null) {
+export function aiPrompt(name, goal, unit, now = null, identity = '') {
   const withUnit = (v) => (unit ? `${fmtNumber(v)} ${unit}` : fmtNumber(v));
+  const who = (identity || '').trim();
   const goalLine = goal === null || goal === undefined ? text('S230_GOAL_LINE', {}, 1) : text('S230_GOAL_LINE', { goal: withUnit(goal) }, 0);
   const nowLine = now === null || now === undefined ? text('S230_NOW_LINE', {}, 1) : text('S230_NOW_LINE', { now: withUnit(now) }, 0);
   const unitLine = unit ? text('S230_UNIT_LINE', { unit }, 0) : text('S230_UNIT_LINE', {}, 1);
-  return text('S230', {
-    talent: name, goalLine, nowLine, unitLine,
+  const extra = (unit ? 0 : 1) + (who ? 0 : 1);
+  // The optional parts go in first, so a blank one does not take a " · " line with it.
+  const template = raw('S230')
+    .replace('{becomingLine}', who ? text('S230_BECOMING_LINE', { identity: who }) : '')
+    .replace('{unitAsk}', unit ? '' : raw('S230_UNIT_ASK'))
+    .replace('{becomingAsk}', who ? '' : raw('S230_BECOMING_ASK'))
+    .replace(/ {2,}/g, ' ');
+  return fill(template, {
+    talent: name, goalLine, nowLine, unitLine, lines: raw('S230_LINES')[extra],
   }).split(' · ').join('\n');
 }
 
@@ -272,6 +286,8 @@ export function mergeAiAnswer(f, got, userNow) {
     out.wholeNumbers = [out.now, out.goal, step].every((v) => v === null || v === undefined || Number.isInteger(v));
   }
   if (got.checks) out.checks = got.checks;
+  // I'm becoming typed on page 1 wins; a blank one takes the AI's Becoming (spec 5.6.1 item 6).
+  if (got.becoming && !(f.identity || '').trim()) out.identity = got.becoming;
   const read = Object.keys(got).filter((k) => k !== 'wholeNumbersGiven').length
     + (userGoal ? 1 : 0) + (userNow !== null && userNow !== undefined ? 1 : 0);
   return { f: out, step, read };
@@ -664,7 +680,7 @@ export function renderAddTalent(root, {
     const promptBox = el('pre', { class: 'prompt-box' });
     let prompt = '';
     const paintPrompt = () => {
-      prompt = aiPrompt(f.name.trim(), f.goal, unit, aiNow);
+      prompt = aiPrompt(f.name.trim(), f.goal, unit, aiNow, f.identity);
       promptBox.textContent = prompt;
     };
     paintPrompt();

@@ -33,7 +33,8 @@ export const CONFIG = Object.freeze({
   awakenFindStartDays: 7, // dormant this long or longer: Find your start again (spec 6.18)
 
   checkInDays: 28, // a Mastered talent's Check-in every 28 days (spec 6.24)
-  returnAfterDays: 7, // a talent 7 days without practice eases one step, once (spec 6.16)
+  returnAfterDays: 7, // back after 7 days or more without any practice: C3 and TI20 (spec 6.16)
+  easeAfterMissed: 2, // scheduled days missed in a row before a talent eases one step (spec 6.16)
 
   restPerWeek: 1, // Rest today, Sunday to Saturday (spec 6.23)
 

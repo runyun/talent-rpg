@@ -50,6 +50,19 @@ export function dueScreen(state, now) {
   return sunday ? { kind: 'week', withWeek: false } : null;
 }
 
+/**
+ * Is today a day of the week start / new month / quarter / year screen (shown or not)? The Ascendant
+ * does not come out on those days (spec 5.22).
+ */
+export function periodDay(state, now) {
+  const p = state.player;
+  if (!p || !p.onboardingDone) return false;
+  const today = dateKey(now);
+  const first = p.firstOpenedAt ? dateKey(new Date(p.firstOpenedAt)) : today;
+  if (!pastFirstWeek(p, now)) return false;
+  return now.getDay() === 0 || (now.getDate() === 1 && first < today);
+}
+
 /** The player after a screen was closed (periodShown / weekStartShown). */
 export function markShown(player, due, now) {
   const today = dateKey(now);
