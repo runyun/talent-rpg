@@ -286,3 +286,15 @@ export function releasePending(player, today) {
     line: { key: 'S45', vars: { m, r: remaining } },
   };
 }
+
+/**
+ * Draws where one of your tickets won the jackpot are revealed at the next open, not at the next
+ * practice (spec 7.8): 50 now, the rest later, the jackpot screen queued. Prize tickets of the
+ * same draw are paid with it. Returns null, or { player, revealed }.
+ */
+export function revealJackpots(player, draws) {
+  const won = (draws || []).filter((d) => !d.revealed && d.you && d.you.jackpots > 0).sort((a, b) => a.draw - b.draw);
+  if (!won.length) return null;
+  const rv = revealDraws(player, won);
+  return { player: rv.player, revealed: won.map((d) => ({ ...d, revealed: true })) };
+}

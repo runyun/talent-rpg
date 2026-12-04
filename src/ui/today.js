@@ -111,9 +111,56 @@ const chev = () => el('span', { class: 'chev muted', 'aria-hidden': 'true' }, 'â
 
 // ---- Header (5.1 item 1) ----
 
+/**
+ * The same ring drawn another way, for themes (spec 3.2, hidden in Mono): the icon, the name, 5 cells
+ * (the next one lit as far as its progress), and the Lv as a number and as S497.
+ */
+function ringAlt(dim, ring) {
+  const lv = Math.max(0, Math.min(5, ring.lv || 0));
+  const cells = Array.from({ length: 5 }, (_, i) => {
+    if (i < lv) return el('span', { class: 'dc on' });
+    if (i === lv && ring.progress > 0) return el('span', { class: 'dc part', style: `--p:${Math.round(ring.progress * 100)}%` });
+    return el('span', { class: 'dc' });
+  });
+  return el('span', { class: `dalt lv-${lv}${ring.last ? ' is-last' : ''}`, 'aria-hidden': 'true' },
+    el('span', { class: 'dalt-icon' }, dimIcon(dim)),
+    el('span', { class: 'dalt-name' }, dimLabel(dim)),
+    el('span', { class: 'dalt-lead' }),
+    el('span', { class: 'dalt-cells' }, cells),
+    el('span', { class: 'dalt-num num' }, String(lv)),
+    el('span', { class: 'dalt-lv num' }, text('S497', { lv })));
+}
+
+/** Orbit (theme 13): the five rings as one set of circles, Sleep outside, Spiritual inside. */
+function orbitArt(rings) {
+  let marks = '';
+  DIMENSIONS.forEach((d, k) => {
+    const r = 46 - k * 8;
+    const c = 2 * Math.PI * r;
+    const gap = 3;
+    const seg = (c * 0.86) / 5;
+    const lv = (rings[d] && rings[d].lv) || 0;
+    const prog = (rings[d] && rings[d].progress) || 0;
+    for (let i = 0; i < 5; i += 1) {
+      const len = seg - gap;
+      const off = -(c * 0.14 + i * seg);
+      const cls = i < lv ? 'ring-on' : 'ring-off';
+      marks += `<circle class="${cls}" cx="50" cy="50" r="${r}" fill="none" stroke-width="5" stroke-dasharray="${len.toFixed(1)} ${(c - len).toFixed(1)}" stroke-dashoffset="${off.toFixed(1)}" transform="rotate(-90 50 50)"/>`;
+      if (i === lv && prog > 0) {
+        const part = len * prog;
+        marks += `<circle class="ring-on" cx="50" cy="50" r="${r}" fill="none" stroke-width="5" stroke-dasharray="${part.toFixed(1)} ${(c - part).toFixed(1)}" stroke-dashoffset="${off.toFixed(1)}" transform="rotate(-90 50 50)"/>`;
+      }
+    }
+  });
+  const node = svg(marks, '0 0 100 100');
+  node.classList.add('orbit-art');
+  return deco('orbit', node);
+}
+
 function ringButton(dim, ring) {
   const node = dimRing(dim, ring);
-  if (cur.preview) return node;
+  node.append(ringAlt(dim, ring));
+  if (cur.preview) return el('span', { class: 'ring-btn' }, node);
   if (dim === 'sleep') {
     return el('button', { type: 'button', class: 'ring-btn', onclick: () => app.sleep() }, node);
   }
@@ -128,6 +175,15 @@ function ringButton(dim, ring) {
   }, node);
 }
 
+/** "Wed 2": the date drawn large by Tear-off (spec 3.2: themes may change the date size). */
+function bigDate(now) {
+  if (cur.preview) {
+    const m = raw('X01').match(/^(\w+),\s*\w+\s+(\d+)/);
+    return m ? `${m[1]} ${m[2]}` : raw('X01');
+  }
+  return `${weekdayLabel(isoWeekday(now))} ${now.getDate()}`;
+}
+
 function header(now, rings) {
   const p = cur.st.player;
   const inUse = p.titleInUse && titleEntry(p.titleInUse);
@@ -135,10 +191,13 @@ function header(now, rings) {
   return el('header', { class: 'today-top' },
     el('div', { class: 'today-head' },
       el('p', { class: 'muted small today-date' }, cur.preview ? raw('X01') : weekdayDate(now)),
+      deco('bigdate', bigDate(now)),
       name && !cur.preview
         ? el('button', { type: 'button', class: 'today-title clip', onclick: () => openTitleSheet() }, name)
         : (name ? el('p', { class: 'today-title clip' }, name) : null)),
-    el('div', { class: 'today-rings' }, DIMENSIONS.map((d) => ringButton(d, rings[d]))));
+    el('div', { class: 'today-rings' },
+      orbitArt(rings),
+      DIMENSIONS.map((d) => ringButton(d, rings[d]))));
 }
 
 // ---- The big card (5.1.1) ----
@@ -255,6 +314,33 @@ function checkInCard(t) {
     el('p', { class: 'muted small' }, text('S376')));
 }
 
+/**
+ * Gauge (theme 14): a ruler from the start to the goal under the big number; big ticks carry
+ * values, a triangle points at today's target; the walked part is in the main color.
+ */
+function gaugeArt(t) {
+  const from = t.start ?? t.estimate;
+  const to = t.goal;
+  if (![from, to, t.target].every((v) => typeof v === 'number') || from === to) return null;
+  const n = Math.min(40, Math.max(4, Math.round(Math.abs(to - from) / (t.step || 1))));
+  const big = Math.max(1, Math.round(n / 4));
+  const x = (v) => 6 + ((v - from) / (to - from)) * 288;
+  let marks = '';
+  for (let i = 0; i <= n; i += 1) {
+    const v = from + ((to - from) * i) / n;
+    const xi = x(v);
+    const walked = (to > from ? v <= t.target : v >= t.target);
+    const tall = i % big === 0 || i === n;
+    marks += `<line class="${walked ? 'g-on' : 'g-off'}" x1="${xi.toFixed(1)}" y1="${tall ? 2 : 8}" x2="${xi.toFixed(1)}" y2="18"/>`;
+    if (tall) marks += `<text class="g-val" x="${xi.toFixed(1)}" y="32" text-anchor="middle">${fmtNumber(v, t.wholeNumbers)}</text>`;
+  }
+  const xt = x(Math.max(Math.min(t.target, Math.max(from, to)), Math.min(from, to)));
+  marks += `<path class="g-mark" d="M${(xt - 5).toFixed(1)} 0 L${(xt + 5).toFixed(1)} 0 L${xt.toFixed(1)} 7 Z"/>`;
+  const node = svg(marks, '0 0 300 36');
+  node.classList.add('gauge-art');
+  return deco('gauge', node);
+}
+
 function bigCard(t, now) {
   if (t.role === 'mastered') return checkInCard(t);
   const kind = cardKind(t);
@@ -271,8 +357,8 @@ function bigCard(t, now) {
     deco('titlebar', el('span', { class: 'tb-box' }), el('span', { class: 'tb-name' }, t.name)),
     deco('binding', [1, 2, 3, 4].map(() => el('span', { class: 'hole' }))),
     deco('quest', raw('L150')),
-    deco('stamp', text('L48', { rank: t.rank })),
-    deco('emblem', t.rank),
+    deco('stamp', t.dimension ? dimIcon(t.dimension) : null),
+    deco('emblem', t.dimension ? dimIcon(t.dimension) : null),
     el('div', { class: 'card-head' }, deco('col', raw('L151')[0]),
       el('div', { class: 'card-name' },
         el('span', { class: 'talent-name' }, t.name),
@@ -290,6 +376,7 @@ function bigCard(t, now) {
     return el('div', { class: 'card card-big' }, parts);
   }
   parts.push(targetRow(t, t.target));
+  parts.push(gaugeArt(t), deco('tear'));
   if (t.focus) parts.push(el('p', { class: 'card-focus muted' }, deco('col', raw('L151')[2]), t.focus));
   const dots = previewDots(t);
   const nw = needsWorkLink(t);

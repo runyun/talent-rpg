@@ -9,6 +9,7 @@ import { state, applyUpdates, savePlayer } from '../store.js';
 import { PRACTICE_DIMENSIONS, dimLabel, finishDimensions } from '../model/dims.js';
 import { targetOf, wheelTimes } from '../model/sleep.js';
 import { dimIcon } from './icons.js';
+import { pageDots } from './widgets.js';
 
 /** Does the app still need the part of some talent? */
 export function needsDimensions() {
@@ -66,7 +67,7 @@ export function renderDimensionPick(root, onDone) {
 }
 
 /** Bedtime (5.17 step 3): S463, S464, a 15-minute wheel (default 23:30), S465, L204 "Set {time}". */
-export function renderBedtime(root, onDone) {
+export function renderBedtime(root, onDone, { firstUse = false } = {}) {
   let value = targetOf(state.player) ?? CONFIG.sleep.defaultTarget;
   // A native select is the iPhone time wheel; times run from noon to the next noon
   // (after midnight stored as 24:00 and later, spec 4.1).
@@ -96,5 +97,5 @@ export function renderBedtime(root, onDone) {
     el('p', { class: 'muted' }, text('S464')),
     wheel,
     el('p', { class: 'muted small' }, text('S465')),
-    el('div', { class: 'full-bottom' }, go)));
+    el('div', { class: 'full-bottom' }, firstUse ? pageDots(3, 1) : null, go)));
 }

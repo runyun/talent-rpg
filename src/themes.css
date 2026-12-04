@@ -1,10 +1,13 @@
 /* The 20 themes (spec 3.2, copy sheet part 9 "Themes"). Black, white and gray only: no color,
-   glow, gradient or texture. Every theme shows the same information and copy as Mono; it only
-   changes looks, case, label symbols and decorations (.deco elements, hidden by default).
-   Fonts: SF Pro, SF Pro Rounded, New York, SF Mono (Menlo where missing). Numbers are tabular.
+   glow, gradient or texture. Every theme shows the same information and copy as Mono; it changes
+   the colors, fonts, case, label symbols, the big card's shape, how the five rings are drawn and
+   the timeline's line and stops. Other timeline rows only change font and color.
+   Today carries hidden hooks for this: .deco elements (decorations) and .dalt (a ring drawn as
+   icon, name, 5 cells and Lv). Mono uses none of them.
    A [data-theme] attribute works on <html> and on any element (Appearance previews). */
 
-.deco {
+.deco,
+.dalt {
   display: none;
 }
 
@@ -12,293 +15,493 @@
   --font-round: ui-rounded, "SF Pro Rounded", -apple-system, system-ui, sans-serif;
   --font-serif: ui-serif, "New York", Georgia, serif;
   --btn-radius: var(--radius);
-  --check-mark: "";
-}
-
-[data-theme] .check-line::before {
-  content: var(--check-mark);
 }
 
 [data-theme] .btn-primary {
   border-radius: var(--btn-radius);
 }
 
-/* Light themes: black text, #595959 secondary gray (AA on their card colors). */
-[data-theme="polaroid"], [data-theme="poster"], [data-theme="folder"], [data-theme="label"],
-[data-theme="receipt"], [data-theme="ticket"], [data-theme="split"], [data-theme="swiss"],
+/* ---- Light themes: black text; secondary gray #595959 (AA on their backgrounds and cards) ---- */
+
+[data-theme="polaroid"], [data-theme="poster"], [data-theme="metro"], [data-theme="chapter"],
+[data-theme="label"], [data-theme="ticket"], [data-theme="split"], [data-theme="swiss"],
 [data-theme="stamp"], [data-theme="classic"], [data-theme="tear-off"] {
   --fg: #000000;
   --muted: #595959;
   --muted-inverse: #8a8a8a;
   --line: #b0b0b0;
+  --line-strong: #000000;
   --card: #ffffff;
 }
 
-/* 2 Polaroid: a slightly tilted instant photo; dark photo area on top. */
-[data-theme="polaroid"] { --bg: #e3e3e3; --radius: 12px; --check-mark: "\2713  "; }
-[data-theme="polaroid"] .card { transform: rotate(-1.2deg); padding: 12px 12px 18px; border: none; }
-[data-theme="polaroid"] .card-head,
-[data-theme="polaroid"] .card-target { background: #141414; color: #ffffff; padding: 10px 12px; margin: 0 -2px; }
-[data-theme="polaroid"] .card-head { border-radius: 4px 4px 0 0; }
-[data-theme="polaroid"] .card-target { margin-top: -6px; border-radius: 0 0 4px 4px; }
-[data-theme="polaroid"] .card-head .muted,
-[data-theme="polaroid"] .card-target .muted { color: #8a8a8a; }
-[data-theme="polaroid"] .card-head .tag-solid { background: #ffffff; color: #000000; border-color: #ffffff; }
-[data-theme="polaroid"] .target-big { font-weight: 200; font-size: 3.6em; }
-[data-theme="polaroid"] .card-checks { flex-direction: row; flex-wrap: wrap; gap: 4px 12px; }
+/* ---- Rings drawn another way (.dalt): shared parts ---- */
 
-/* 3 Poster: the card is a solid black block; heavy upper-case type. */
-[data-theme="poster"] { --bg: #f2f2f2; --radius: 0; --btn-radius: 0; --check-mark: "\2014  "; }
-[data-theme="poster"] .big-title,
-[data-theme="poster"] .card-name,
-[data-theme="poster"] .btn-main { text-transform: uppercase; font-weight: 900; }
-[data-theme="poster"] .card { background: #000000; color: #ffffff; border: none; }
-[data-theme="poster"] .card .muted { color: #8a8a8a; }
-[data-theme="poster"] .card .tag-solid { background: #ffffff; color: #000000; border-color: #ffffff; }
-[data-theme="poster"] .card .line-tap { border-color: #555555; }
-[data-theme="poster"] .target-big { font-weight: 900; letter-spacing: -0.03em; font-size: 3.3em; }
-[data-theme="poster"] .part-label { text-transform: uppercase; }
-[data-theme="poster"] .week-box { height: 24px; border-radius: 0; }
-
-/* 4 Message: chat bubbles from the system; the main button is a reply bubble on the right. */
-[data-theme="message"] { --bg: #000000; --card: #2c2c2c; --radius: 18px; }
-[data-theme="message"] .card { border: none; border-bottom-left-radius: 4px; }
-[data-theme="message"] .deco-sender { display: block; font-size: 0.7em; color: var(--muted); text-transform: uppercase; }
-[data-theme="message"] .today-bottom .btn-main { width: 66%; margin-left: auto; border-radius: 18px 18px 4px 18px; }
-[data-theme="message"] .today-bottom .btn-pair { justify-content: flex-end; }
-[data-theme="message"] .today-bottom .btn-pair .btn { flex: 0 0 auto; width: auto; min-width: 92px; border-radius: 999px; }
-
-/* 5 Folder: a folder per talent with tabs for every card; table-like fields. */
-[data-theme="folder"] { --bg: #f4f4f4; --radius: 10px; }
-[data-theme="folder"] .big-title { font-family: var(--font-serif); }
-[data-theme="folder"] .card { border: 1px solid #000000; border-top-left-radius: 0; }
-[data-theme="folder"] .deco-tabs { display: flex; gap: 4px; margin-bottom: -12px; overflow: hidden; }
-[data-theme="folder"] .ftab { min-height: 44px; padding: 6px 12px; border: 1px solid #000000; border-bottom: none; border-radius: 8px 8px 0 0; background: #dcdcdc; color: #000000; }
-[data-theme="folder"] .ftab.on { background: #ffffff; font-weight: 700; }
-[data-theme="folder"] .card-foot .muted { display: none; }
-[data-theme="folder"] .deco-col { display: block; font-size: 0.7em; text-transform: uppercase; color: var(--muted); }
-[data-theme="folder"] .card-head > .deco-col { display: none; }
-[data-theme="folder"] .target-big { font-family: var(--font-serif); font-size: 2.6em; }
-[data-theme="folder"] .card-target > .part-label,
-[data-theme="folder"] .card-checks > .part-label { display: none; }
-
-/* 6 Terminal: command line; lower case, mono, a white line on the left. */
-[data-theme="terminal"] { --font: var(--font-mono); --radius: 0; --btn-radius: 0; --check-mark: "[ ] "; }
-[data-theme="terminal"] body,
-[data-theme="terminal"] .today,
-[data-theme="terminal"] .card { font-family: var(--font-mono); }
-[data-theme="terminal"] .today { text-transform: lowercase; }
-[data-theme="terminal"] .title-word::before { content: "> "; }
-[data-theme="terminal"] .card { background: transparent; border: none; border-left: 2px solid #ffffff; border-radius: 0; }
-[data-theme="terminal"] .card-target .label-word { display: none; }
-[data-theme="terminal"] .card-target .deco-short { display: inline; }
-[data-theme="terminal"] .card-target .deco-short::after { content: ":"; }
-[data-theme="terminal"] .btn-main::before { content: "> "; }
-[data-theme="terminal"] .btn-main::after { content: "_"; }
-[data-theme="terminal"] .week-box { border-radius: 0; }
-
-/* 7 Label: label-maker tape for the title and small labels. */
-[data-theme="label"] { --bg: #e5e5e5; --radius: 4px; }
-[data-theme="label"] .big-title .title-word,
-[data-theme="label"] .part-label,
-[data-theme="label"] .tag { background: #000000; color: #ffffff; padding: 1px 6px; border-radius: 2px; font-family: var(--font-mono); text-transform: uppercase; display: inline-block; width: fit-content; border-color: #000000; }
-[data-theme="label"] .part-label { font-size: 0.7em; }
-
-/* 8 System: a game system window with corner marks. */
-[data-theme="system"] { --bg: #000000; --card: #0d0d0d; --radius: 0; --btn-radius: 0; --check-mark: "\25C7  "; }
-[data-theme="system"] .deco-system-title { display: block; font-family: var(--font-mono); font-size: 0.45em; letter-spacing: 0.2em; color: var(--muted); }
-[data-theme="system"] .card { border: none; position: relative; background-image: none; box-shadow: none; }
-[data-theme="system"] .card::before,
-[data-theme="system"] .card::after { content: ""; position: absolute; width: 16px; height: 16px; border: 0 solid #ffffff; }
-[data-theme="system"] .card::before { top: 0; left: 0; border-top-width: 2px; border-left-width: 2px; }
-[data-theme="system"] .card::after { bottom: 0; right: 0; border-bottom-width: 2px; border-right-width: 2px; }
-[data-theme="system"] .deco-quest { display: block; text-align: center; font-family: var(--font-mono); font-size: 0.75em; letter-spacing: 0.2em; }
-[data-theme="system"] .deco-quest::before { content: "\2014  "; }
-[data-theme="system"] .deco-quest::after { content: "  \2014"; }
-[data-theme="system"] .card-target { align-items: center; text-align: center; }
-[data-theme="system"] .target-big,
-[data-theme="system"] .part-label { font-family: var(--font-mono); }
-[data-theme="system"] .deco-accept { display: inline; }
-[data-theme="system"] .btn-main { text-transform: uppercase; }
-
-/* 9 Receipt: a white receipt strip on a dark gray table; dotted leaders. */
-[data-theme="receipt"] { --bg: #1a1a1a; --radius: 0; --btn-radius: 0; --font: var(--font-mono); }
-[data-theme="receipt"] .today-top,
-[data-theme="receipt"] .week-head { color: #ffffff; }
-[data-theme="receipt"] .today-top .muted,
-[data-theme="receipt"] .week-letter,
-[data-theme="receipt"] .card-foot .muted { color: #8a8a8a; }
-[data-theme="receipt"] .week-box { border-color: #8a8a8a; }
-[data-theme="receipt"] .week-cell.done .week-box { background: #ffffff; }
-[data-theme="receipt"] .week-cell.is-today .week-box { border-color: #ffffff; }
-[data-theme="receipt"] .card { font-family: var(--font-mono); border: none; border-bottom: 3px dotted #1a1a1a; }
-[data-theme="receipt"] .card-head { border-top: 1px solid #000000; border-bottom: 1px solid #000000; padding: 4px 0; }
-[data-theme="receipt"] .card-target .label-word { display: none; }
-[data-theme="receipt"] .card-target .deco-short { display: inline; text-transform: uppercase; }
-[data-theme="receipt"] .check-line { display: flex; gap: 6px; }
-[data-theme="receipt"] .check-line::after { content: "\25A1"; margin-left: auto; }
-[data-theme="receipt"] .btn-main { text-transform: uppercase; background: #ffffff; color: #000000; border-color: #ffffff; }
-[data-theme="receipt"] .dot.on { background: #ffffff; border-color: #ffffff; }
-
-/* 10 Outline: no card fill; the big number is drawn as an outline. */
-[data-theme="outline"] { --card: #000000; --radius: 8px; --check-mark: "\25CB  "; }
-[data-theme="outline"] .card { border: 1px solid #ffffff; }
-[data-theme="outline"] .target-num { color: transparent; -webkit-text-stroke: 1.5px #ffffff; font-weight: 900; font-size: 1.15em; }
-
-/* 11 Ticket: notches on both sides and a dotted tear line. */
-[data-theme="ticket"] { --bg: #e5e5e5; --radius: 10px; --check-mark: "\2713  "; }
-[data-theme="ticket"] .card { position: relative; border: none; }
-[data-theme="ticket"] .card > .rule { border-top: 2px dotted #8a8a8a; margin: 10px -14px; width: auto; position: relative; }
-[data-theme="ticket"] .card > .rule::before,
-[data-theme="ticket"] .card > .rule::after { content: ""; position: absolute; top: -10px; width: 18px; height: 18px; border-radius: 50%; background: var(--bg); }
-[data-theme="ticket"] .card > .rule::before { left: -9px; }
-[data-theme="ticket"] .card > .rule::after { right: -9px; }
-[data-theme="ticket"] .target-big { font-family: var(--font-serif); }
-
-/* 12 Split: left 42% black with the target, right white with the rest. */
-[data-theme="split"] { --bg: #f2f2f2; --radius: 0; --btn-radius: 0; }
-[data-theme="split"] .card { display: grid; grid-template-columns: 42% 1fr; column-gap: 12px; border: 1px solid #000000; padding: 0 12px 0 0; }
-[data-theme="split"] .card > * { grid-column: 2; }
-[data-theme="split"] .card > .card-target { grid-column: 1; grid-row: 1 / span 8; background: #000000; color: #ffffff; padding: 12px; justify-content: center; margin: 0; }
-[data-theme="split"] .card > .card-target .muted { color: #8a8a8a; }
-[data-theme="split"] .card > .card-head { padding-top: 12px; }
-[data-theme="split"] .card-target .label-word { display: none; }
-[data-theme="split"] .card-target .deco-short { display: inline; text-transform: uppercase; }
-[data-theme="split"] .target-big { font-size: 2.4em; }
-
-/* 13 Dial: this week as a 7-part ring around the big number. */
-[data-theme="dial"] { --bg: #0d0d0d; --card: #1c1c1c; --radius: 20px; --btn-radius: 999px; --font: var(--font-round); }
-[data-theme="dial"] body,
-[data-theme="dial"] .today { font-family: var(--font-round); }
-[data-theme="dial"] .card-target { position: relative; align-items: center; text-align: center; padding: 26px 0; }
-[data-theme="dial"] .deco-ring { display: block; position: absolute; left: 50%; top: 50%; width: 190px; height: 190px; transform: translate(-50%, -50%); pointer-events: none; }
-[data-theme="dial"] .ring path { fill: none; stroke-width: 5; stroke-linecap: round; }
-[data-theme="dial"] .ring .seg-done { stroke: #ffffff; }
-[data-theme="dial"] .ring .seg-today { stroke: #ffffff; stroke-width: 1.5; }
-[data-theme="dial"] .ring .seg-off { stroke: #3a3a3a; }
-
-/* 14 Stack: card edges below while more cards wait; "1 / 2" instead of dots. */
-[data-theme="stack"] { --card: #1c1c1c; --radius: 18px; --font: var(--font-round); }
-[data-theme="stack"] .card { border-color: #484848; }
-[data-theme="stack"] .card.has-next { box-shadow: 0 6px 0 -3px #1c1c1c, 0 6px 0 -2px #484848, 0 12px 0 -6px #1c1c1c, 0 12px 0 -5px #484848; margin-bottom: 14px; }
-[data-theme="stack"] .deco-pos { display: block; text-align: right; font-size: 0.75em; color: var(--muted); margin-bottom: -18px; margin-right: 60px; }
-[data-theme="stack"] .dots { display: none; }
-
-/* 15 Emblem: a hexagon badge with the rank letter. */
-[data-theme="emblem"] { --bg: #0d0d0d; --card: #1c1c1c; --radius: 0; --btn-radius: 0; --check-mark: "\25C6  "; }
-[data-theme="emblem"] .card { border-color: #484848; }
-[data-theme="emblem"] .big-title,
-[data-theme="emblem"] .target-big { font-family: var(--font-serif); }
-[data-theme="emblem"] .deco-emblem { display: flex; align-items: center; justify-content: center; width: 40px; height: 44px; float: left; margin-right: 10px; background: #ffffff; color: #000000; font-weight: 800; font-family: var(--font-serif); clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
-[data-theme="emblem"] .card-name { text-transform: uppercase; letter-spacing: 0.04em; }
-
-/* 16 Scoreboard: each digit on a flip tile. */
-[data-theme="scoreboard"] { --card: #000000; --radius: 4px; --font: var(--font-mono); }
-[data-theme="scoreboard"] .card { border: none; font-family: var(--font-mono); }
-[data-theme="scoreboard"] .part-label,
-[data-theme="scoreboard"] .btn-main { text-transform: uppercase; }
-[data-theme="scoreboard"] .dg { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 44px; margin-right: 3px; border-radius: 4px; background: #2c2c2c; font-size: 0.6em; position: relative; }
-[data-theme="scoreboard"] .dg::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; border-top: 1px solid #000000; }
-[data-theme="scoreboard"] .target-unit { font-size: 0.4em; }
-
-/* 17 Swiss: no card; a two-column table with black rules. */
-[data-theme="swiss"] { --bg: #ffffff; --card: #ffffff; --radius: 0; --btn-radius: 0; }
-[data-theme="swiss"] .big-title { font-weight: 900; }
-[data-theme="swiss"] .card { border: none; border-top: 1px solid #000000; padding: 0; gap: 0; }
-[data-theme="swiss"] .card > .card-head,
-[data-theme="swiss"] .card > .card-target,
-[data-theme="swiss"] .card > .card-checks { display: grid; grid-template-columns: 5.5em 1fr; border-bottom: 1px solid #000000; padding: 8px 0; align-items: baseline; }
-[data-theme="swiss"] .deco-col { display: block; grid-column: 1; grid-row: 1 / span 6; font-size: 0.75em; font-weight: 700; }
-[data-theme="swiss"] .card-target > :not(.deco-col),
-[data-theme="swiss"] .card-checks > :not(.deco-col) { grid-column: 2; }
-[data-theme="swiss"] .card-focus .deco-col { display: none; }
-[data-theme="swiss"] .card > .rule { display: none; }
-[data-theme="swiss"] .btn-main { text-align: left; padding-left: 16px; }
-[data-theme="swiss"] .btn-main::after { content: "  \2192"; }
-
-/* 18 Stamp: a round stamp with the rank in the corner (still, never animated). */
-[data-theme="stamp"] { --bg: #ececec; --radius: 0; --btn-radius: 0; --check-mark: "\2610  "; }
-[data-theme="stamp"] .card { border: 1px solid #c7c7c7; position: relative; }
-[data-theme="stamp"] .big-title,
-[data-theme="stamp"] .target-big { font-family: var(--font-serif); }
-[data-theme="stamp"] .deco-stamp { display: flex; align-items: center; justify-content: center; position: absolute; top: 34px; right: 10px; width: 64px; height: 64px; border: 2px solid #000000; border-radius: 50%; transform: rotate(-12deg); font-size: 0.7em; font-weight: 800; text-transform: uppercase; text-align: center; }
-
-/* 19 Classic: an early computer window with a title bar and offset shadow. */
-[data-theme="classic"] { --bg: #d9d9d9; --radius: 0; --btn-radius: 8px; }
-[data-theme="classic"] .card { border: 2px solid #000000; box-shadow: 3px 3px 0 #000000; padding-top: 0; }
-[data-theme="classic"] .deco-titlebar { display: flex; align-items: center; gap: 8px; margin: 0 -14px 6px; padding: 4px 8px; border-bottom: 2px solid #000000; font-family: var(--font-mono); font-size: 0.8em; }
-[data-theme="classic"] .deco-titlebar::before,
-[data-theme="classic"] .deco-titlebar::after { content: ""; flex: 1 1 auto; border-top: 4px double #000000; }
-[data-theme="classic"] .tb-box { width: 12px; height: 12px; border: 2px solid #000000; background: #ffffff; flex: 0 0 auto; }
-[data-theme="classic"] .tb-name { padding: 0 6px; font-weight: 700; }
-[data-theme="classic"] .tb-box { order: -1; }
-[data-theme="classic"] .target-big { font-family: var(--font-mono); }
-[data-theme="classic"] .btn-main { background: #ffffff; color: #000000; border: 2px solid #000000; box-shadow: 3px 3px 0 #000000; }
-
-/* 20 Tear-off: today's page of a tear-off calendar with a binding and holes. */
-[data-theme="tear-off"] { --bg: #ebebeb; --radius: 0; --btn-radius: 4px; }
-[data-theme="tear-off"] .card { border: 1px solid #d5d5d5; padding-top: 0; }
-[data-theme="tear-off"] .card.has-next { box-shadow: 0 4px 0 -2px #ffffff, 0 4px 0 -1px #d5d5d5, 0 8px 0 -4px #ffffff, 0 8px 0 -3px #d5d5d5; margin-bottom: 10px; }
-[data-theme="tear-off"] .deco-binding { display: flex; justify-content: space-around; align-items: center; height: 18px; margin: 0 -14px 8px; background: #000000; }
-[data-theme="tear-off"] .deco-binding .hole { width: 7px; height: 7px; border-radius: 50%; background: #ebebeb; }
-[data-theme="tear-off"] .card-name { text-transform: uppercase; letter-spacing: 0.06em; }
-[data-theme="tear-off"] .card-target { align-items: center; text-align: center; }
-[data-theme="tear-off"] .target-big { font-family: var(--font-serif); font-size: 4em; font-weight: 700; }
-[data-theme="tear-off"] .card-target .part-label { order: 3; letter-spacing: 0.15em; }
-[data-theme="tear-off"] .deco-date { display: block; }
-[data-theme="tear-off"] .week-box { display: none; }
-[data-theme="tear-off"] .week-letter { border: 1px solid #d5d5d5; width: 100%; text-align: center; padding: 2px 0; }
-[data-theme="tear-off"] .week-cell.done .week-letter { background: #000000; color: #ffffff; }
-[data-theme="tear-off"] .week-cell.is-today .week-letter { border: 2px solid #000000; }
-[data-theme="tear-off"] .check-line::before { content: "\25A1  "; }
-
-/* Light themes: the tab bar and status strip stay readable. */
-[data-theme="polaroid"] .tab.on, [data-theme="poster"] .tab.on, [data-theme="folder"] .tab.on,
-[data-theme="label"] .tab.on, [data-theme="ticket"] .tab.on, [data-theme="split"] .tab.on,
-[data-theme="swiss"] .tab.on, [data-theme="stamp"] .tab.on, [data-theme="classic"] .tab.on,
-[data-theme="tear-off"] .tab.on { color: #000000; }
-
-/* Appearance: a small Today card drawn in each theme (spec 5.13). */
-.theme-preview {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 8px;
-  border: 1px solid #3a3a3a;
-  border-radius: 10px;
-  background: var(--bg);
-  color: var(--fg);
-  font-size: 0.6em;
-  overflow: hidden;
+[data-theme] .dalt > * {
+  display: none;
 }
 
-.theme-preview .card {
-  padding: 8px;
+[data-theme] .dalt .dim-icon {
+  width: 12px;
+  height: 12px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+[data-theme] .dalt-cells {
   gap: 2px;
 }
 
-.theme-preview .target-big {
-  font-size: 2.4em;
+[data-theme] .dc {
+  position: relative;
+  display: block;
+  width: 7px;
+  height: 7px;
+  background: var(--line);
 }
 
-.theme-preview .btn-main {
-  min-height: 0;
-  padding: 6px;
-  font-size: 1em;
+[data-theme] .dc.on {
+  background: currentColor;
 }
 
-.theme-preview .week-cells {
-  gap: 3px;
+[data-theme] .dc.part::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: var(--p);
+  background: currentColor;
 }
 
-.theme-preview .week-box {
-  height: 8px;
+/* Themes that draw the rings with .dalt instead of the round ring. */
+[data-theme="polaroid"] .today-rings .ring, [data-theme="poster"] .today-rings .ring,
+[data-theme="terminal"] .today-rings .ring, [data-theme="label"] .today-rings .ring,
+[data-theme="system"] .today-rings .ring, [data-theme="receipt"] .today-rings .ring,
+[data-theme="outline"] .today-rings .ring, [data-theme="ticket"] .today-rings .ring,
+[data-theme="split"] .today-rings .ring, [data-theme="orbit"] .today-rings .ring,
+[data-theme="emblem"] .today-rings .ring, [data-theme="scoreboard"] .today-rings .ring,
+[data-theme="swiss"] .today-rings .ring, [data-theme="stamp"] .today-rings .ring,
+[data-theme="classic"] .today-rings .ring, [data-theme="tear-off"] .today-rings .ring {
+  width: auto !important;
+  height: auto !important;
 }
 
-.theme-preview.big {
-  font-size: 0.9em;
-  padding: 14px;
+[data-theme="polaroid"] .today-rings .ring > :not(.dalt), [data-theme="poster"] .today-rings .ring > :not(.dalt),
+[data-theme="terminal"] .today-rings .ring > :not(.dalt), [data-theme="label"] .today-rings .ring > :not(.dalt),
+[data-theme="system"] .today-rings .ring > :not(.dalt), [data-theme="receipt"] .today-rings .ring > :not(.dalt),
+[data-theme="outline"] .today-rings .ring > :not(.dalt), [data-theme="ticket"] .today-rings .ring > :not(.dalt),
+[data-theme="split"] .today-rings .ring > :not(.dalt), [data-theme="orbit"] .today-rings .ring > :not(.dalt),
+[data-theme="emblem"] .today-rings .ring > :not(.dalt), [data-theme="scoreboard"] .today-rings .ring > :not(.dalt),
+[data-theme="swiss"] .today-rings .ring > :not(.dalt), [data-theme="stamp"] .today-rings .ring > :not(.dalt),
+[data-theme="classic"] .today-rings .ring > :not(.dalt), [data-theme="tear-off"] .today-rings .ring > :not(.dalt) {
+  display: none;
 }
+
+[data-theme="polaroid"] .today-rings .dalt,
+[data-theme="poster"] .today-rings .dalt,
+[data-theme="terminal"] .today-rings .dalt,
+[data-theme="label"] .today-rings .dalt,
+[data-theme="system"] .today-rings .dalt,
+[data-theme="receipt"] .today-rings .dalt,
+[data-theme="outline"] .today-rings .dalt,
+[data-theme="ticket"] .today-rings .dalt,
+[data-theme="split"] .today-rings .dalt,
+[data-theme="orbit"] .today-rings .dalt,
+[data-theme="emblem"] .today-rings .dalt,
+[data-theme="scoreboard"] .today-rings .dalt,
+[data-theme="swiss"] .today-rings .dalt,
+[data-theme="stamp"] .today-rings .dalt,
+[data-theme="classic"] .today-rings .dalt,
+[data-theme="tear-off"] .today-rings .dalt {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  position: relative;
+}
+
+/* List rings (one line per part): Terminal, Label, System, Receipt, Ticket, Classic. */
+[data-theme="terminal"] .today-rings, [data-theme="label"] .today-rings, [data-theme="system"] .today-rings,
+[data-theme="receipt"] .today-rings, [data-theme="ticket"] .today-rings, [data-theme="classic"] .today-rings {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+}
+
+[data-theme="terminal"] .today-rings .ring-btn, [data-theme="label"] .today-rings .ring-btn,
+[data-theme="system"] .today-rings .ring-btn, [data-theme="receipt"] .today-rings .ring-btn,
+[data-theme="ticket"] .today-rings .ring-btn, [data-theme="classic"] .today-rings .ring-btn {
+  min-height: 18px;
+  margin: 0;
+  justify-content: flex-end;
+}
+
+[data-theme] .ring-btn.on .dalt {
+  outline: 1.5px solid currentColor;
+  outline-offset: 1px;
+}
+
+/* ---- 2 Polaroid: a slightly tilted instant photo; dark photo area on top ---- */
+
+[data-theme="polaroid"] { --bg: #e3e3e3; --radius: 12px; --btn-radius: 12px; }
+[data-theme="polaroid"] .card-big { transform: rotate(-1.2deg); padding: 10px 10px 16px; border: none; box-shadow: 0 1px 0 #c7c7c7; }
+[data-theme="polaroid"] .card-big > .card-head,
+[data-theme="polaroid"] .card-big > .card-target { background: #141414; color: #ffffff; padding: 10px 12px; margin: 0; }
+[data-theme="polaroid"] .card-big > .card-head { border-radius: 2px 2px 0 0; }
+[data-theme="polaroid"] .card-big > .card-target { margin-top: -6px; border-radius: 0 0 2px 2px; padding-bottom: 14px; }
+[data-theme="polaroid"] .card-big > .card-head .muted,
+[data-theme="polaroid"] .card-big > .card-target .muted { color: #8a8a8a; }
+[data-theme="polaroid"] .card-big .target-big { font-weight: 200; }
+[data-theme="polaroid"] .today-rings { gap: 6px; }
+[data-theme="polaroid"] .today-rings .dalt { flex-direction: column; gap: 2px; padding: 2px 2px 3px; background: #ffffff; box-shadow: 0 0 0 1px #c7c7c7; }
+[data-theme="polaroid"] .today-rings .ring-btn:nth-child(odd) .dalt { transform: rotate(-4deg); }
+[data-theme="polaroid"] .today-rings .ring-btn:nth-child(even) .dalt { transform: rotate(3deg); }
+[data-theme="polaroid"] .dalt-icon { display: flex; align-items: center; justify-content: center; width: 24px; height: 20px; background: #141414; color: #ffffff; }
+[data-theme="polaroid"] .dalt-cells { display: flex; gap: 1px; }
+[data-theme="polaroid"] .dalt .dc { width: 4px; height: 4px; background: #c7c7c7; }
+[data-theme="polaroid"] .dalt .dc.on { background: #000000; }
+
+/* ---- 3 Poster: the card is a solid black block; heavy upper-case type ---- */
+
+[data-theme="poster"] { --bg: #f2f2f2; --radius: 0; --btn-radius: 0; }
+[data-theme="poster"] .today-date,
+[data-theme="poster"] .timeline,
+[data-theme="poster"] .card-big,
+[data-theme="poster"] .today-bottom .btn-main { text-transform: uppercase; }
+[data-theme="poster"] .today-bottom .btn-main,
+[data-theme="poster"] .card-big .talent-name { font-weight: 900; }
+[data-theme="poster"] .card-big { background: #000000; color: #ffffff; border: none; }
+[data-theme="poster"] .card-big .muted { color: #8a8a8a; }
+[data-theme="poster"] .card-big .line-tap,
+[data-theme="poster"] .card-big .hint { color: #ffffff; border-color: #8a8a8a; }
+[data-theme="poster"] .card-big .target-big { font-size: 3.6rem; font-weight: 900; letter-spacing: -0.03em; }
+[data-theme="poster"] .today-rings { gap: 3px; align-items: flex-end; }
+[data-theme="poster"] .today-rings .dalt { flex-direction: column-reverse; gap: 3px; }
+[data-theme="poster"] .dalt-icon { display: flex; }
+[data-theme="poster"] .dalt-cells { display: flex; flex-direction: column-reverse; gap: 0; }
+[data-theme="poster"] .dalt .dc { width: 22px; height: 10px; background: #c7c7c7; }
+[data-theme="poster"] .dalt .dc.on { background: #000000; }
+[data-theme="poster"] .dalt .dc.part::after { top: auto; right: 0; width: auto; height: var(--p); background: #000000; }
+
+/* ---- 4 Metro: a thick line with stations; the big card is a station sign ---- */
+
+[data-theme="metro"] { --bg: #ffffff; --card: #ffffff; --radius: 4px; --btn-radius: 999px; --line: #c7c7c7; }
+[data-theme="metro"] .tl-group::before { width: 6px; left: -19px; background: #000000; }
+[data-theme="metro"] .tl-stop { width: 16px; height: 16px; left: -24px; top: 2px; border: 3px solid #000000; background: #ffffff; }
+[data-theme="metro"] .tl-stop-past,
+[data-theme="metro"] .tl-past .tl-stop { background: #8a8a8a; border-color: #8a8a8a; }
+[data-theme="metro"] .tl-stop-now { width: 20px; height: 20px; left: -26px; top: 0; border: 4px solid #000000; background: #ffffff; }
+[data-theme="metro"] .tl-name { font-weight: 700; color: #000000; }
+[data-theme="metro"] .card-big { border: 2px solid #000000; padding-top: 0; }
+[data-theme="metro"] .card-big > .card-head { margin: 0 -14px 6px; padding: 10px 14px; background: #000000; color: #ffffff; }
+[data-theme="metro"] .card-big > .card-head .dim-icon { stroke: #ffffff; }
+
+/* ---- 5 Chapter: the opening of a book chapter; New York everywhere ---- */
+
+[data-theme="chapter"] { --bg: #fafafa; --card: #fafafa; --radius: 0; --btn-radius: 0; --font: var(--font-serif); }
+[data-theme="chapter"] body,
+[data-theme="chapter"] .today,
+[data-theme="chapter"] .btn { font-family: var(--font-serif); }
+[data-theme="chapter"] .tl-name { font-style: italic; }
+[data-theme="chapter"] .card-big { background: transparent; border: none; border-top: 1px solid #000000; border-bottom: 1px solid #000000; padding: 12px 2px; }
+[data-theme="chapter"] .card-big .talent-name { text-transform: uppercase; letter-spacing: 0.18em; font-weight: 400; }
+[data-theme="chapter"] .card-big .target-start { font-style: italic; }
+[data-theme="chapter"] .card-big .target-big { font-size: 5.2rem; font-weight: 400; }
+[data-theme="chapter"] .card-big .target-unit { font-style: italic; }
+[data-theme="chapter"] .card-big .card-focus { font-style: italic; }
+[data-theme="chapter"] .card-big .card-focus::before { content: "\201C"; }
+[data-theme="chapter"] .card-big .card-focus::after { content: "\201D"; }
+
+/* ---- 6 Terminal: a command line; lower case, SF Mono, a white line on the left ---- */
+
+[data-theme="terminal"] { --font: var(--font-mono); --radius: 0; --btn-radius: 0; }
+[data-theme="terminal"] body,
+[data-theme="terminal"] .today,
+[data-theme="terminal"] .btn { font-family: var(--font-mono); }
+[data-theme="terminal"] .today { text-transform: lowercase; }
+[data-theme="terminal"] .today-title { font-family: var(--font-mono); }
+[data-theme="terminal"] .card-big { background: transparent; border: none; border-left: 2px solid #ffffff; border-radius: 0; }
+[data-theme="terminal"] .card-big .deco-short { display: inline; }
+[data-theme="terminal"] .card-big .deco-short::after { content: ": "; }
+[data-theme="terminal"] .card-big .target-big { font-weight: 400; }
+[data-theme="terminal"] .today-bottom .btn-main::before { content: "> "; }
+[data-theme="terminal"] .today-bottom .btn-main::after { content: "_"; }
+[data-theme="terminal"] .dalt-name { display: block; width: 5ch; overflow: hidden; white-space: nowrap; font-size: 0.75rem; }
+[data-theme="terminal"] .dalt-cells { display: flex; gap: 3px; }
+[data-theme="terminal"] .dalt .dc { width: 8px; height: 10px; background: transparent; box-shadow: inset 0 0 0 1px #ffffff; }
+[data-theme="terminal"] .dalt .dc.on { background: #ffffff; }
+
+/* ---- 7 Label: label-maker tape for the small labels ---- */
+
+[data-theme="label"] { --bg: #e5e5e5; --radius: 4px; --btn-radius: 4px; }
+[data-theme="label"] .tl-name,
+[data-theme="label"] .card-big .card-target > .deco-col { display: inline-block; width: fit-content; padding: 1px 6px; background: #000000; color: #ffffff; font-family: var(--font-mono); font-size: 0.7rem; text-transform: uppercase; border-radius: 2px; }
+[data-theme="label"] .today-rings .dalt { padding: 1px 6px; background: #000000; color: #ffffff; font-family: var(--font-mono); font-size: 0.68rem; gap: 5px; border-radius: 2px; }
+[data-theme="label"] .dalt-icon { display: flex; }
+[data-theme="label"] .dalt-name { display: block; width: 5ch; overflow: hidden; white-space: nowrap; text-transform: uppercase; font-weight: 700; }
+[data-theme="label"] .dalt-cells { display: flex; gap: 1px; }
+[data-theme="label"] .dalt .dc { width: 6px; height: 6px; background: #595959; }
+[data-theme="label"] .dalt .dc.on { background: #ffffff; }
+[data-theme="label"] .dalt .dc.part::after { background: #ffffff; }
+
+/* ---- 8 System: a game system window with L-shaped corners ---- */
+
+[data-theme="system"] { --bg: #000000; --card: #0d0d0d; --radius: 0; --btn-radius: 0; }
+[data-theme="system"] .card-big { border: none; position: relative; }
+[data-theme="system"] .card-big::before,
+[data-theme="system"] .card-big::after,
+[data-theme="system"] .today-rings::before,
+[data-theme="system"] .today-rings::after { content: ""; position: absolute; width: 14px; height: 14px; border: 0 solid #ffffff; pointer-events: none; }
+[data-theme="system"] .card-big::before,
+[data-theme="system"] .today-rings::before { top: 0; left: 0; border-top-width: 2px; border-left-width: 2px; }
+[data-theme="system"] .card-big::after,
+[data-theme="system"] .today-rings::after { bottom: 0; right: 0; border-bottom-width: 2px; border-right-width: 2px; }
+[data-theme="system"] .card-big .deco-quest { display: block; text-align: center; font-family: var(--font-mono); font-size: 0.75rem; letter-spacing: 0.2em; color: var(--muted); }
+[data-theme="system"] .card-big .deco-quest::before { content: "\2014  "; }
+[data-theme="system"] .card-big .deco-quest::after { content: "  \2014"; }
+[data-theme="system"] .card-big .card-target { align-items: center; text-align: center; }
+[data-theme="system"] .card-big .target-big,
+[data-theme="system"] .card-big .target-start,
+[data-theme="system"] .dalt-num { font-family: var(--font-mono); }
+[data-theme="system"] .today-bottom .deco-accept { display: inline; }
+[data-theme="system"] .today-bottom .btn-main { text-transform: uppercase; font-family: var(--font-mono); }
+[data-theme="system"] .today-rings { position: relative; padding: 6px 10px; }
+[data-theme="system"] .dalt-icon,
+[data-theme="system"] .dalt-cells { display: flex; }
+[data-theme="system"] .dalt .dc { width: 9px; height: 6px; background: #3a3a3a; }
+[data-theme="system"] .dalt .dc.on { background: #ffffff; }
+[data-theme="system"] .dalt-num { display: block; width: 1.2em; text-align: right; font-size: 0.75rem; }
+
+/* ---- 9 Receipt: a white receipt strip on a dark table; mono; dotted leaders ---- */
+
+[data-theme="receipt"] { --bg: #1a1a1a; --card: #1a1a1a; --radius: 0; --btn-radius: 0; --font: var(--font-mono); }
+[data-theme="receipt"] .today { font-family: var(--font-mono); }
+[data-theme="receipt"] .today-date,
+[data-theme="receipt"] .today-title { text-transform: uppercase; font-family: var(--font-mono); }
+[data-theme="receipt"] .card-big { --muted: #595959; background: #ffffff; color: #000000; border: none; border-bottom: 4px dotted #1a1a1a; font-family: var(--font-mono); }
+[data-theme="receipt"] .card-big .dim-icon { stroke: #000000; }
+[data-theme="receipt"] .card-big .line-tap,
+[data-theme="receipt"] .card-big .hint { color: #000000; border-color: #595959; }
+[data-theme="receipt"] .card-big > .card-head { border-top: 1px solid #000000; border-bottom: 1px solid #000000; padding: 4px 0; text-transform: uppercase; }
+[data-theme="receipt"] .card-big .card-target { align-items: center; text-align: center; }
+[data-theme="receipt"] .card-big .deco-short { display: inline; text-transform: uppercase; }
+[data-theme="receipt"] .card-big .deco-short::after { content: " "; }
+[data-theme="receipt"] .card-big .card-focus { display: flex; gap: 6px; }
+[data-theme="receipt"] .card-big .card-focus > .deco-col { display: block; flex: 1 1 auto; text-transform: uppercase; border-bottom: 1px dotted #595959; }
+[data-theme="receipt"] .today-bottom .btn-main { text-transform: uppercase; }
+[data-theme="receipt"] .today-rings { min-width: 150px; }
+[data-theme="receipt"] .today-rings .ring-btn { justify-content: stretch; }
+[data-theme="receipt"] .today-rings .ring { flex: 1 1 auto; }
+[data-theme="receipt"] .today-rings .dalt { font-size: 0.68rem; font-weight: 700; gap: 3px; }
+[data-theme="receipt"] .dalt-name { display: block; text-transform: uppercase; }
+[data-theme="receipt"] .dalt-lead { display: block; flex: 1 1 auto; align-self: flex-end; margin-bottom: 3px; border-bottom: 1px dotted currentColor; min-width: 8px; }
+[data-theme="receipt"] .dalt-lv { display: block; text-transform: uppercase; }
+
+/* ---- 10 Outline: no fill; the big number is drawn as an outline ---- */
+
+[data-theme="outline"] { --card: #000000; --radius: 8px; --btn-radius: 8px; }
+[data-theme="outline"] .card-big { border: 1px solid #ffffff; }
+[data-theme="outline"] .card-big .target-num { color: transparent; -webkit-text-stroke: 1.5px #ffffff; font-weight: 900; }
+[data-theme="outline"] .today-rings .dalt { flex-direction: column; justify-content: center; gap: 0; width: 30px; height: 30px; border: 1.5px solid #ffffff; border-radius: 50%; }
+[data-theme="outline"] .dalt-icon { display: flex; }
+[data-theme="outline"] .dalt .dim-icon { width: 9px; height: 9px; }
+[data-theme="outline"] .dalt-num { display: block; color: transparent; -webkit-text-stroke: 1px #ffffff; font-weight: 900; font-size: 0.8rem; line-height: 1; }
+
+/* ---- 11 Ticket: notches on both sides and a dotted tear line ---- */
+
+[data-theme="ticket"] { --bg: #e5e5e5; --radius: 10px; --btn-radius: 10px; }
+[data-theme="ticket"] .card-big { border: none; overflow: visible; }
+[data-theme="ticket"] .card-big .deco-tear { display: block; position: relative; margin: 6px -14px; border-top: 2px dotted #8a8a8a; }
+[data-theme="ticket"] .card-big .deco-tear::before,
+[data-theme="ticket"] .card-big .deco-tear::after { content: ""; position: absolute; top: -10px; width: 18px; height: 18px; border-radius: 50%; background: var(--bg); }
+[data-theme="ticket"] .card-big .deco-tear::before { left: -9px; }
+[data-theme="ticket"] .card-big .deco-tear::after { right: -9px; }
+[data-theme="ticket"] .card-big .target-big { font-family: var(--font-serif); }
+[data-theme="ticket"] .today-rings { padding: 6px 8px; background: #ffffff; border-radius: 6px; }
+[data-theme="ticket"] .dalt-icon,
+[data-theme="ticket"] .dalt-cells { display: flex; }
+[data-theme="ticket"] .dalt .dc { width: 8px; height: 8px; border-radius: 50%; background: transparent; box-shadow: inset 0 0 0 1px #000000; overflow: hidden; }
+[data-theme="ticket"] .dalt .dc.on { background: #000000; }
+
+/* ---- 12 Split: left 42% black with the target, right white with the rest ---- */
+
+[data-theme="split"] { --bg: #f2f2f2; --radius: 0; --btn-radius: 0; }
+[data-theme="split"] .card-big { display: grid; grid-template-columns: 42% 1fr; grid-auto-flow: row dense; column-gap: 12px; row-gap: 0; border: 1px solid #000000; padding: 0 12px 0 0; }
+[data-theme="split"] .card-big > * { grid-column: 2; }
+[data-theme="split"] .card-big > .card-head { padding-top: 12px; }
+[data-theme="split"] .card-big > :last-child { padding-bottom: 12px; }
+[data-theme="split"] .card-big > .card-target,
+[data-theme="split"] .card-big > .card-line { grid-column: 1; background: #000000; color: #ffffff; padding: 12px; margin: 0; }
+[data-theme="split"] .card-big > .card-target { grid-row: 1 / span 3; justify-content: flex-start; padding-bottom: 4px; }
+[data-theme="split"] .card-big > .card-line { grid-row: 4 / span 6; align-items: flex-start; padding-top: 0; }
+[data-theme="split"] .card-big > .card-target .muted,
+[data-theme="split"] .card-big > .card-line .muted { color: #8a8a8a; }
+[data-theme="split"] .card-big > .card-line .line-tap { color: #ffffff; }
+[data-theme="split"] .card-big .target-line { flex-direction: column; align-items: flex-start; gap: 0; }
+[data-theme="split"] .card-big .target-start { margin: 0; font-size: 0.85rem; }
+[data-theme="split"] .card-big .target-big { font-size: 2.8rem; font-weight: 700; }
+[data-theme="split"] .card-big .deco-short { display: inline; text-transform: uppercase; font-size: 0.7rem; }
+[data-theme="split"] .card-big .deco-short::after { content: " "; }
+[data-theme="split"] .today-rings { gap: 0; border: 1px solid #000000; }
+[data-theme="split"] .today-rings .ring-btn { margin: 0; min-height: 44px; }
+[data-theme="split"] .today-rings .ring-btn + .ring-btn { border-left: 1px solid #000000; }
+[data-theme="split"] .today-rings .dalt { flex-direction: column; gap: 0; width: 28px; }
+[data-theme="split"] .dalt-icon { display: flex; justify-content: center; width: 100%; padding: 3px 0; border-bottom: 1px solid #000000; }
+[data-theme="split"] .dalt.lv-3 .dalt-icon,
+[data-theme="split"] .dalt.lv-4 .dalt-icon,
+[data-theme="split"] .dalt.lv-5 .dalt-icon { background: #000000; color: #ffffff; }
+[data-theme="split"] .dalt-num { display: block; font-size: 0.8rem; padding: 1px 0; }
+
+/* ---- 13 Orbit: rounded; the five rings as one set of circles ---- */
+
+[data-theme="orbit"] { --bg: #000000; --card: #1c1c1c; --radius: 22px; --btn-radius: 999px; --font: var(--font-round); }
+[data-theme="orbit"] body,
+[data-theme="orbit"] .today,
+[data-theme="orbit"] .btn { font-family: var(--font-round); }
+[data-theme="orbit"] .card-big .target-big { font-size: 3.6rem; font-weight: 700; }
+[data-theme="orbit"] .today-rings { position: relative; width: 112px; height: 112px; flex-direction: column; align-items: flex-start; gap: 0; padding: 2px 0 0 4px; }
+[data-theme="orbit"] .today-rings .deco-orbit { display: block; position: absolute; inset: 0; }
+[data-theme="orbit"] .orbit-art { width: 100%; height: 100%; }
+[data-theme="orbit"] .today-rings .ring-btn { position: relative; z-index: 1; min-height: 18px; min-width: 18px; margin: 0; justify-content: flex-start; }
+[data-theme="orbit"] .dalt-icon { display: flex; }
+[data-theme="orbit"] .dalt .dim-icon { width: 11px; height: 11px; }
+
+/* ---- 14 Gauge: a ruler under the big number ---- */
+
+[data-theme="gauge"] { --bg: #0d0d0d; --card: #1c1c1c; --radius: 6px; --btn-radius: 6px; }
+[data-theme="gauge"] .card-big .target-big,
+[data-theme="gauge"] .card-big .target-start { font-family: var(--font-mono); }
+[data-theme="gauge"] .card-big .deco-gauge { display: block; }
+[data-theme="gauge"] .gauge-art { display: block; width: 100%; height: 36px; overflow: visible; }
+[data-theme="gauge"] .gauge-art line { stroke-width: 1.5; }
+[data-theme="gauge"] .gauge-art .g-on { stroke: #ffffff; }
+[data-theme="gauge"] .gauge-art .g-off { stroke: #595959; }
+[data-theme="gauge"] .gauge-art .g-val { fill: #8a8a8a; font: 11px var(--font-mono); }
+[data-theme="gauge"] .gauge-art .g-mark { fill: #ffffff; }
+
+/* ---- 15 Emblem: hexagon badges ---- */
+
+[data-theme="emblem"] { --bg: #0d0d0d; --card: #1c1c1c; --radius: 0; --btn-radius: 0; }
+[data-theme="emblem"] .today-title,
+[data-theme="emblem"] .card-big .target-big { font-family: var(--font-serif); }
+[data-theme="emblem"] .card-big { border-color: #484848; }
+[data-theme="emblem"] .card-big .deco-emblem { display: flex; float: left; align-items: center; justify-content: center; width: 38px; height: 42px; margin-right: 10px; background: #ffffff; color: #000000; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
+[data-theme="emblem"] .card-big .deco-emblem .dim-icon { width: 18px; height: 18px; stroke: #000000; }
+[data-theme="emblem"] .card-big .talent-name { text-transform: uppercase; letter-spacing: 0.04em; }
+[data-theme="emblem"] .today-rings { gap: 4px; }
+[data-theme="emblem"] .today-rings .dalt { flex-direction: column; justify-content: center; gap: 0; width: 28px; height: 32px; background: #ffffff; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
+[data-theme="emblem"] .today-rings .dalt::before { content: ""; position: absolute; inset: 1.5px; background: #0d0d0d; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
+[data-theme="emblem"] .today-rings .dalt.lv-3::before,
+[data-theme="emblem"] .today-rings .dalt.lv-4::before,
+[data-theme="emblem"] .today-rings .dalt.lv-5::before { display: none; }
+[data-theme="emblem"] .dalt-icon,
+[data-theme="emblem"] .dalt-num { display: flex; position: relative; z-index: 1; color: #ffffff; }
+[data-theme="emblem"] .dalt-num { font-size: 0.75rem; font-weight: 700; line-height: 1; }
+[data-theme="emblem"] .dalt.lv-3 > *, [data-theme="emblem"] .dalt.lv-4 > *, [data-theme="emblem"] .dalt.lv-5 > * { color: #000000; }
+
+/* ---- 16 Scoreboard: each digit on a flip tile ---- */
+
+[data-theme="scoreboard"] { --card: #000000; --radius: 4px; --btn-radius: 4px; --font: var(--font-mono); }
+[data-theme="scoreboard"] .today,
+[data-theme="scoreboard"] .btn { font-family: var(--font-mono); }
+[data-theme="scoreboard"] .card-big { border: none; padding-left: 0; padding-right: 0; }
+[data-theme="scoreboard"] .card-big .talent-name,
+[data-theme="scoreboard"] .tl-name,
+[data-theme="scoreboard"] .today-bottom .btn-main { text-transform: uppercase; }
+[data-theme="scoreboard"] .card-big .dg { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 44px; margin-right: 3px; border-radius: 4px; background: #2c2c2c; font-size: 1.9rem; font-weight: 600; position: relative; }
+[data-theme="scoreboard"] .card-big .dg::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; border-top: 1px solid #000000; }
+[data-theme="scoreboard"] .today-rings { gap: 3px; }
+[data-theme="scoreboard"] .today-rings .dalt { flex-direction: column; gap: 1px; }
+[data-theme="scoreboard"] .dalt-icon,
+[data-theme="scoreboard"] .dalt-num { display: flex; align-items: center; justify-content: center; width: 26px; background: #2c2c2c; border-radius: 3px; }
+[data-theme="scoreboard"] .dalt-icon { height: 18px; }
+[data-theme="scoreboard"] .dalt-num { height: 20px; font-size: 0.95rem; font-weight: 600; }
+
+/* ---- 17 Swiss: no card; a two-column table with black rules ---- */
+
+[data-theme="swiss"] { --bg: #ffffff; --card: #ffffff; --radius: 0; --btn-radius: 0; }
+[data-theme="swiss"] .card-big { border: none; border-top: 1px solid #000000; padding: 0; gap: 0; }
+[data-theme="swiss"] .card-big > .card-head,
+[data-theme="swiss"] .card-big > .card-target,
+[data-theme="swiss"] .card-big > .card-focus { display: grid; grid-template-columns: 5em 1fr; align-items: baseline; border-bottom: 1px solid #000000; padding: 8px 0; margin: 0; }
+[data-theme="swiss"] .card-big .deco-col { display: block; grid-column: 1; font-size: 0.8rem; font-weight: 700; color: #000000; }
+[data-theme="swiss"] .card-big > * > :not(.deco-col) { grid-column: 2; }
+[data-theme="swiss"] .card-big > .card-line { padding: 6px 0 6px 5em; }
+[data-theme="swiss"] .today-bottom .btn-main { text-align: left; padding-left: 16px; }
+[data-theme="swiss"] .today-bottom .btn-main::after { content: "  \2192"; }
+[data-theme="swiss"] .today-rings { gap: 0; border-top: 2px solid #000000; }
+[data-theme="swiss"] .today-rings .ring-btn { margin: 0; align-items: flex-start; }
+[data-theme="swiss"] .today-rings .ring-btn + .ring-btn { border-left: 1px solid #000000; }
+[data-theme="swiss"] .today-rings .dalt { flex-direction: column; align-items: flex-start; gap: 0; padding: 2px 6px 0 3px; }
+[data-theme="swiss"] .dalt-icon { display: flex; }
+[data-theme="swiss"] .dalt-num { display: block; font-size: 1.4rem; font-weight: 800; line-height: 1; }
+
+/* ---- 18 Stamp: round stamps, still (never animated) ---- */
+
+[data-theme="stamp"] { --bg: #ececec; --radius: 0; --btn-radius: 0; }
+[data-theme="stamp"] .today-title,
+[data-theme="stamp"] .card-big .target-big,
+[data-theme="stamp"] .card-big .talent-name { font-family: var(--font-serif); }
+[data-theme="stamp"] .card-big { border: 1px solid #c7c7c7; position: relative; }
+[data-theme="stamp"] .card-big .deco-stamp { display: flex; align-items: center; justify-content: center; position: absolute; top: 40px; right: 14px; width: 56px; height: 56px; border: 2px solid #000000; border-radius: 50%; transform: rotate(-12deg); }
+[data-theme="stamp"] .card-big .deco-stamp .dim-icon { width: 24px; height: 24px; }
+[data-theme="stamp"] .today-rings { gap: 3px; }
+[data-theme="stamp"] .today-rings .dalt { flex-direction: column; justify-content: center; gap: 0; width: 30px; height: 30px; border: 1px solid #8a8a8a; border-radius: 50%; color: #595959; }
+[data-theme="stamp"] .today-rings .dalt:not(.lv-0):not(.lv-1) { border: 2px solid #000000; color: #000000; }
+[data-theme="stamp"] .today-rings .ring-btn:nth-child(3n) .dalt { transform: rotate(-8deg); }
+[data-theme="stamp"] .today-rings .ring-btn:nth-child(3n+1) .dalt { transform: rotate(6deg); }
+[data-theme="stamp"] .dalt-icon { display: flex; }
+[data-theme="stamp"] .dalt .dim-icon { width: 9px; height: 9px; }
+[data-theme="stamp"] .dalt-num { display: block; font-family: var(--font-serif); font-size: 0.75rem; font-weight: 700; line-height: 1; }
+
+/* ---- 19 Classic: an early computer window with a title bar and offset shadow ---- */
+
+[data-theme="classic"] { --bg: #d9d9d9; --radius: 0; --btn-radius: 8px; }
+[data-theme="classic"] .card-big { border: 2px solid #000000; box-shadow: 3px 3px 0 #000000; padding-top: 0; }
+[data-theme="classic"] .card-big .deco-titlebar { display: flex; align-items: center; gap: 8px; margin: 0 -14px 6px; padding: 4px 8px; border-bottom: 2px solid #000000; font-family: var(--font-mono); font-size: 0.8rem; }
+[data-theme="classic"] .card-big .deco-titlebar::before,
+[data-theme="classic"] .card-big .deco-titlebar::after { content: ""; flex: 1 1 auto; border-top: 4px double #000000; order: 1; }
+[data-theme="classic"] .card-big .deco-titlebar::after { order: 3; }
+[data-theme="classic"] .tb-box { width: 12px; height: 12px; border: 2px solid #000000; background: #ffffff; flex: 0 0 auto; order: 0; }
+[data-theme="classic"] .tb-name { padding: 0 6px; font-weight: 700; order: 2; }
+[data-theme="classic"] .card-big .target-big,
+[data-theme="classic"] .card-big .target-start { font-family: var(--font-mono); }
+[data-theme="classic"] .today-bottom .btn-main { background: #ffffff; color: #000000; border: 2px solid #000000; box-shadow: 3px 3px 0 #000000; }
+[data-theme="classic"] .today-rings { padding: 6px 8px; background: #ffffff; border: 2px solid #000000; box-shadow: 3px 3px 0 #000000; }
+[data-theme="classic"] .dalt-icon,
+[data-theme="classic"] .dalt-cells { display: flex; }
+[data-theme="classic"] .dalt-cells { gap: 0; border: 1px solid #000000; padding: 1px; }
+[data-theme="classic"] .dalt .dc { width: 10px; height: 6px; background: #ffffff; }
+[data-theme="classic"] .dalt .dc.on { background: #000000; }
+
+/* ---- 20 Tear-off: today's page of a tear-off calendar ---- */
+
+[data-theme="tear-off"] { --bg: #ebebeb; --radius: 0; --btn-radius: 4px; }
+[data-theme="tear-off"] .today-date { display: none; }
+[data-theme="tear-off"] .today-head .deco-bigdate { display: block; font-family: var(--font-serif); font-size: 1.5rem; font-weight: 700; line-height: 1.1; }
+[data-theme="tear-off"] .card-big { border: 1px solid #d5d5d5; padding-top: 0; box-shadow: 0 4px 0 -2px #ffffff, 0 4px 0 -1px #d5d5d5, 0 8px 0 -4px #ffffff, 0 8px 0 -3px #d5d5d5; margin-bottom: 8px; }
+[data-theme="tear-off"] .card-big .deco-binding { display: flex; justify-content: space-around; align-items: center; height: 18px; margin: 0 -14px 8px; background: #000000; }
+[data-theme="tear-off"] .card-big .hole { width: 7px; height: 7px; border-radius: 50%; background: #ebebeb; }
+[data-theme="tear-off"] .card-big .talent-name { text-transform: uppercase; letter-spacing: 0.06em; }
+[data-theme="tear-off"] .card-big .card-target { align-items: center; text-align: center; }
+[data-theme="tear-off"] .card-big .target-big { font-family: var(--font-serif); font-size: 4.6rem; font-weight: 700; }
+[data-theme="tear-off"] .today-rings { gap: 3px; }
+[data-theme="tear-off"] .today-rings .dalt { flex-direction: column; gap: 0; width: 26px; border: 1px solid #d5d5d5; background: #ffffff; }
+[data-theme="tear-off"] .dalt-icon { display: flex; justify-content: center; width: 100%; padding: 2px 0; background: #000000; color: #ffffff; }
+[data-theme="tear-off"] .dalt .dim-icon { width: 10px; height: 10px; }
+[data-theme="tear-off"] .dalt-num { display: block; font-family: var(--font-serif); font-size: 1rem; font-weight: 700; line-height: 1.2; }
+
+/* Light themes: the tab bar's current tab stays black. */
+[data-theme="polaroid"] .tab.on, [data-theme="poster"] .tab.on, [data-theme="metro"] .tab.on,
+[data-theme="chapter"] .tab.on, [data-theme="label"] .tab.on, [data-theme="ticket"] .tab.on,
+[data-theme="split"] .tab.on, [data-theme="swiss"] .tab.on, [data-theme="stamp"] .tab.on,
+[data-theme="classic"] .tab.on, [data-theme="tear-off"] .tab.on { color: #000000; }
+
+/* The last grace day (spec 6.21): the drawn part is inverted in every theme. */
+[data-theme] .dalt.is-last { background: currentColor; outline: 2px solid currentColor; }
+[data-theme] .dalt.is-last > * { color: var(--bg); }
 
 /* ---- Finish effects (spec 3.3): one play, each part <= 300 ms, then still ---- */
 
@@ -421,15 +624,3 @@
 [data-theme] .last-pass .deco-short {
   display: none !important;
 }
-
-/* Dial: a bigger ring with room for the lines inside it. */
-[data-theme="dial"] .card-target { padding: 64px 0 56px; }
-[data-theme="dial"] .deco-ring { width: 250px; height: 250px; }
-[data-theme="dial"] .card-target > :not(.deco-ring) { position: relative; z-index: 1; max-width: 170px; }
-[data-theme="dial"] .target-big { font-size: 2.4em; }
-
-/* Appearance tiles stay compact. */
-.theme-preview:not(.big) { height: 150px; }
-.theme-preview .card { flex: 1 1 auto; min-height: 0; overflow: hidden; transform: none; }
-.theme-preview .card-target { padding: 0; }
-.theme-preview .deco-ring { display: none; }

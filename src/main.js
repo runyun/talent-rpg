@@ -4,13 +4,14 @@ import { openDb, requestPersistence, touchOpen, put } from './db.js';
 import { mount } from './dom.js';
 import { raw } from './text.js';
 import {
-  state, loadState, savePlayer, saveSettings, saveWorld, practicesSince, saveVaultCatchUp,
+  state, loadState, savePlayer, saveSettings, saveWorld, practicesSince, saveVaultCatchUp, saveRevealedDraws,
 } from './store.js';
 import {
   renderCompanion, renderGreeting, needsGreeting, companionsOn,
 } from './ui/companions.js';
 import { initialWorld, catchUp, ensureJoined } from './model/companionSim.js';
-import { vaultCatchUp } from './model/vault.js';
+import { vaultCatchUp, revealJackpots } from './model/vault.js';
+import { jackpotDue, renderJackpot } from './ui/jackpot.js';
 import { renderVaultRules, vaultVisible } from './ui/vault.js';
 import { applyTheme, renderAppearance } from './ui/appearance.js';
 import { dateKey } from './time.js';
@@ -217,6 +218,9 @@ async function vaultCatchUpNow(now) {
   const changed = !state.vault || out.newTickets.length || out.draws.length
     || JSON.stringify(out.vault) !== JSON.stringify(state.vault);
   if (changed) await saveVaultCatchUp(out);
+  // Your jackpot is revealed now; its screen shows before Today (spec 7.8).
+  const jp = revealJackpots(state.player, state.draws);
+  if (jp) await saveRevealedDraws(jp.player, jp.revealed);
 }
 
 async function companionCatchUp(now) {
@@ -224,7 +228,7 @@ async function companionCatchUp(now) {
   const startDay = dateKey(new Date(state.player.firstOpenedAt));
   const world = state.world ? structuredClone(state.world) : initialWorld(startDay);
   // The first companions (spec 7.9.1); later ones join when a ring first reaches a new Lv.
-  const joinedNow = ensureJoined(world, startDay, 0);
+  const joinedNow = ensureJoined(world, startDay);
   if (world.global.simulatedThrough >= today && !joinedNow) return;
   const items = catchUp(world, today);
   await saveWorld(world, items);
@@ -240,9 +244,16 @@ app.tab = (name, { refresh = false } = {}) => {
     return;
   }
   if (name === 'today') {
-    // Week start, new month / quarter / year: full screen, after the morning question (spec 5.19).
     const now = new Date();
-    const due = state.player && !needsSleepQuestion(state, now) ? periodDue(now) : null;
+    const asked = state.player && !needsSleepQuestion(state, now);
+    // Your jackpot, once: after the morning question, before Today (spec 7.8).
+    if (asked && jackpotDue()) {
+      show({ name: 'jackpot' })();
+      renderJackpot(root, () => app.home());
+      return;
+    }
+    // Week start, new month / quarter / year: full screen, after the morning question (spec 5.19).
+    const due = asked ? periodDue(now) : null;
     if (due) {
       show({ name: 'period' })();
       renderPeriod(root, due, () => app.home());
@@ -350,7 +361,7 @@ app.welcome = () => {
     onContinue: () => {
       // Bedtime (5.17 step 3), then the first talent.
       show({ name: 'bedtime' })();
-      renderBedtime(root, () => app.addTalent({ onboarding: true }));
+      renderBedtime(root, () => app.addTalent({ onboarding: true }), { firstUse: true });
     },
   }));
 };

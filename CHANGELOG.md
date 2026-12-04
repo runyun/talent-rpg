@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.0.0 (stage-17)
+
+Everything is in. No data schema change.
+
+- World Feed (spec 5.4, 7.11): each day shows up to 5 companion items (events and companion jackpots first, then rank-ups, then returns, then practices drawn by seed). Your milestones are not counted and are all shown, in bold with a white dot. Companion items start with the companion's part icon; the companion's name is underlined and opens their page. Every item has its time.
+- Companions (spec 5.4, 5.9, 7.9.1): each companion has a part of life (from the copy sheet). The list shows its icon; the profile shows the icon with "Guitar · Rank D · together 6 weeks". New installs start with 3 companions; 3 more join each time a ring first reaches a new Lv, up to 30. Companions who already joined stay.
+- "{name} also practiced {talent} today" (spec 7.10.1): on Passed and Not yet, when a joined companion of the same part practiced today before now. It comes before "Vote n for ...".
+- Congratulations (spec 7.10): when no joined companion practiced today, any joined companion can congratulate.
+- Jackpot (spec 7.8): a draw where your ticket won the jackpot is revealed at the next open. The jackpot screen shows once, after the morning question and before Today: the draw, a burst, Jackpot, the 3 numbers, the total, a bar with "50 now" and "then +10 on each practice day", and 2 companions. It closes only with Wow, thanks. 50 is paid now (all of it when less), then 10 on each practice day.
+- Vault page (spec 5.4): the pool large with Mana, the next draw as "Mon 00:00", your tickets as 3 number circles (Lucky marked), the last draw as 3 filled balls with No jackpot or Jackpot, the last 10 draws, and Rules.
+- Finish screen tiles use the copy entries S497-S499.
+- Themes (spec 3.2, 5.13): all 20 themes are drawn for the new Today, each with its own big card and its own way to draw the five parts (bars, tapes, a status window, receipt lines, punched holes, hexagons, flip tiles, stamps, calendar pages, one set of circles for Orbit ...). Metro, Chapter, Orbit and Gauge are new. Appearance offers all 20; the tile in use has a frame.
+- First use (spec 5.17): the welcome page shows an empty ring for each part and page dots; the bedtime page has the dots too; "You're not practicing alone." shows the first 3 companions as cards (part icon, hello, talent and rank) and closes with Go to Today.
+- The weekly practice bars on the talent and Mastered pages have S374 as their title above.
+
 ## 0.14.0 (stage-16)
 
 Weekly and monthly reviews. No data schema change (new optional fields: player.titleStats, record.checks, talent.dormantTarget; monthly reviews are kept in the meta store as `review:{kind}:{period}`).
@@ -13,7 +28,7 @@ Weekly and monthly reviews. No data schema change (new optional fields: player.t
 - Guide: Check-up and Monthly review unlock with the same steps.
 - History's calendar starts on Sunday.
 - Changing a check during a plateau is remembered (Fresh Eyes); the target a talent had when it went Dormant is kept (Welcome Home).
-- New copy entry S496 (Monthly reviews page note), waiting for the copy table.
+- New copy entry S496 (Monthly reviews page note).
 
 ## 0.13.0 (stage-15)
 

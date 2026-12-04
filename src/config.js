@@ -90,8 +90,8 @@ export const CONFIG = Object.freeze({
     newTeacherGrowthBoost: 1.5,
     congratsMin: 1,
     congratsMax: 3,
-    joinFirst: 10,
-    joinPerWin: 5,
+    joinFirst: 3, // spec 7.9.1: 3 at the first open
+    joinPerLv: 3, // then 3 more each time a ring first reaches a new Lv
     highRankWeeksFactor: 2,
     rankLogMax: 10,
     storyWeeks: [0, 4, 10],
@@ -99,7 +99,7 @@ export const CONFIG = Object.freeze({
     recentDays: 14,
   },
 
-  feed: { perDay: 10 },
+  feed: { perDay: 5 }, // companion items a day; your milestones are not counted (spec 7.11)
 
   undoMs: 3000, // Saved · Undo note (spec 5.3.2)
   finishStayMs: 2000, // finish screen stays about 2 s

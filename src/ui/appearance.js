@@ -12,7 +12,6 @@ import { CONFIG } from '../config.js';
 import { state, savePlayer } from '../store.js';
 import { DEFAULT_THEME, THEME_IDS } from '../themes.js';
 
-const LATER_THEMES = ['metro', 'chapter', 'orbit', 'gauge'];
 import { FINISH_EFFECTS } from '../data/room.js';
 import { effectSvg } from './effects.js';
 import { backButton } from './widgets.js';
@@ -196,7 +195,7 @@ function openPreview(items, index) {
 
 function tile(items, i) {
   const item = items[i];
-  return el('button', { type: 'button', class: 'preview-tile', onclick: () => openPreview(item.swipe ? items : [item], item.swipe ? i : 0) },
+  return el('button', { type: 'button', class: `preview-tile${isInUse(item) ? ' in-use' : ''}`, onclick: () => openPreview(item.swipe ? items : [item], item.swipe ? i : 0) },
     item.tile(),
     el('span', { class: 'tile-name small muted' }, status(item)));
 }
@@ -220,7 +219,6 @@ export function renderAppearance(root) {
   const L68 = raw('L68');
   const prices = CONFIG.prices;
 
-  // Metro, Chapter, Orbit and Gauge are drawn in stage 17; until then they are not offered.
   const themes = THEME_IDS.map((code, i) => ({
     kind: 'themes',
     slot: 'theme',
@@ -230,7 +228,7 @@ export function renderAppearance(root) {
     swipe: true,
     tile: () => themeShot(code),
     big: () => themeShot(code, { ...screenSize(), lazy: false }),
-  })).filter((x) => !LATER_THEMES.includes(x.code));
+  }));
   const effects = FINISH_EFFECTS.map((f) => ({
     kind: 'finishEffects', slot: 'finishEffect', code: f.code, name: f.name, price: f.price, tile: () => effectTile(f.code), big: () => effectDemo(f.code),
   }));

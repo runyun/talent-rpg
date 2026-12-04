@@ -3341,8 +3341,9 @@ p.tl-fold {
 
 .week-bars {
   display: flex;
-  align-items: flex-end;
-  gap: 10px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
 }
 
 .week-bars-label {
@@ -3897,4 +3898,229 @@ button.today-title {
   background: none;
   color: var(--fg);
   font: inherit;
+}
+
+/* ---- Jackpot screen (spec 7.8, 3.3): inverted; burst, Jackpot, balls, count, congratulations ---- */
+
+.jp-body {
+  align-items: center;
+  text-align: center;
+}
+
+.jp-top {
+  letter-spacing: 0.2em;
+}
+
+.jp-burst {
+  width: 200px;
+  height: 200px;
+  margin: -8px 0 -14px;
+}
+
+.jp-ray {
+  stroke: currentColor;
+  stroke-linecap: round;
+  fill: currentColor;
+  transform-box: view-box;
+  transform-origin: 100px 100px;
+  animation: jp-spread 300ms ease-out both;
+}
+
+.jp-star {
+  fill: currentColor;
+}
+
+.jp-title {
+  margin: 0;
+  font-size: 3.4em;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  animation: jp-pop 300ms ease-out 300ms both;
+}
+
+.jackpot .balls .ball {
+  width: 44px;
+  height: 44px;
+  font-size: 1.15em;
+  font-weight: 700;
+  animation: jp-drop 300ms ease-out both;
+}
+
+.jp-sum {
+  margin: 10px 0 0;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.jp-amount {
+  font-size: 3.6em;
+  font-weight: 200;
+  line-height: 1;
+}
+
+.jp-paid {
+  width: 100%;
+}
+
+.jp-paid .bar {
+  height: 8px;
+  border-radius: 4px;
+}
+
+.jp-paid-labels {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.jp-cheer {
+  width: 100%;
+  text-align: left;
+  animation: fade-in 300ms ease-out 1350ms both;
+}
+
+@keyframes jp-spread {
+  from { opacity: 0; transform: scale(0.4); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes jp-pop {
+  from { opacity: 0; transform: scale(0.6); }
+  70% { transform: scale(1.08); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes jp-drop {
+  from { opacity: 0; transform: translateY(-40px); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .jp-ray,
+  .jp-title,
+  .jackpot .balls .ball,
+  .jp-cheer {
+    animation: fade-in 150ms ease-out both !important;
+  }
+}
+
+/* Appearance (spec 5.13): the tile in use has a 2px frame in the main color. */
+.preview-tile.in-use .theme-shot,
+.preview-tile.in-use .fx-tile {
+  outline: 2px solid var(--fg);
+  outline-offset: 2px;
+}
+
+/* ---- World (spec 5.4) and first use (5.17), 1.0.0 ---- */
+
+/* Feed rows: a small icon (the companion's part, or a white dot for your milestones), then the line. */
+.feed-item {
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.feed-icon {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+}
+
+.feed-icon .dim-icon {
+  width: 18px;
+  height: 18px;
+}
+
+.you-dot {
+  display: block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--fg);
+}
+
+.world-dot {
+  display: block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+
+.feed-item .row-label.strong {
+  font-weight: 600;
+}
+
+/* A companion's name is tappable: a 1px underline (spec 3.1). */
+.name-link {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-decoration-color: var(--muted);
+  text-underline-offset: 3px;
+}
+
+.icon-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.icon-line .dim-icon-wrap {
+  display: inline-flex;
+}
+
+/* Vault: the pool card, number balls. */
+.vault-card {
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: flex-end;
+}
+
+.vault-pool,
+.vault-next {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.vault-next {
+  text-align: right;
+}
+
+.pool-num {
+  font-size: 3.2em;
+  font-weight: 300;
+  line-height: 1;
+}
+
+.vault .balls .ball {
+  width: 30px;
+  height: 30px;
+  font-weight: 600;
+}
+
+/* Companions say hello (5.17 step 5). */
+.greet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.greet-head .dim-icon {
+  width: 18px;
+  height: 18px;
+}
+
+.greet-line {
+  font-size: 1.15em;
+}
+
+.full-bottom .page-dots {
+  margin: 0 0 12px;
 }

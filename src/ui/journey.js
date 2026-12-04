@@ -145,7 +145,7 @@ export function weeklyCounts(t, until = Date.now()) {
   return { weeks: weeks.slice(-MAX_WEEKS), total };
 }
 
-/** Small bars, one per week, with S374 on the left. */
+/** Small bars, one per week, with S374 as their title above (5.8, 5.8.4). */
 export function weeklyBars(t, { until = Date.now() } = {}) {
   const { weeks, total } = weeklyCounts(t, until);
   const max = Math.max(1, ...weeks.map((w) => w.n));

@@ -395,3 +395,9 @@ export function exampleBox(key, textOf) {
     el('span', { class: 'example-title small' }, raw('L86')),
     el('span', { class: 'muted small' }, textOf(key)));
 }
+
+/** Page dots of a short flow (n dots, the one at index `on` filled). */
+export function pageDots(n, on) {
+  return el('div', { class: 'dots page-dots', 'aria-hidden': 'true' },
+    Array.from({ length: n }, (_, i) => el('span', { class: `dot${i === on ? ' on' : ''}` })));
+}

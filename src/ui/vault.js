@@ -1,9 +1,9 @@
-// System Vault screens (spec 5.2 item 5, 5.10 item 3, 5.11).
+// System Vault screens (spec 5.4 item 4, 5.10 item 3, 5.11) and the jackpot screen (7.8).
 // A draw where you had tickets stays hidden until it is revealed on the finish screen.
 
 import { el, mount } from '../dom.js';
 import { text, raw } from '../text.js';
-import { fromDateKey, monthDay } from '../time.js';
+import { fromDateKey, isoWeekday, weekdayLabel } from '../time.js';
 import { state, saveSettings } from '../store.js';
 import {
   currentPool, drawDate,
@@ -12,8 +12,6 @@ import {
   backButton, openSheet, closeSheet,
 } from './widgets.js';
 import { app } from './app.js';
-
-const fmtDate = (key) => monthDay(fromDateKey(key));
 
 export function vaultVisible() {
   return state.player.vaultUnlocked && !(state.settings && state.settings.vaultOn === false);
@@ -33,36 +31,55 @@ function resultLabel(d) {
   return L67[6];
 }
 
+/** 3 number balls: outlined (a ticket) or filled (drawn numbers). */
+export function balls(numbers, { filled = false } = {}) {
+  return el('span', { class: 'balls num' }, numbers.map((n) => el('span', { class: `ball${filled ? ' on' : ''}` }, String(n))));
+}
+
+/** The result of a draw (5.4 item 4): No jackpot, or Jackpot with the number of jackpot tickets. */
+function drawResult(d) {
+  const L67 = raw('L67');
+  const n = (d.jackpotOwners || []).length;
+  if (!n) return L67[3];
+  return n > 1 ? `${L67[4]} · ${n}` : L67[4];
+}
+
 export function renderVaultSection() {
   if (!vaultVisible() || !state.vault) return null;
   const L67 = raw('L67');
   const now = new Date();
   const next = state.vault.lastDraw + 1;
+  const nextDay = fromDateKey(drawDate(next));
   const mine = state.tickets.filter((t) => t.draw === next && t.owner === 0);
   const lucky = state.settings && state.settings.luckyNumbers;
   const isLucky = (t) => lucky && lucky.length === 3 && lucky.slice().sort((a, b) => a - b).join() === t.numbers.join();
   const draws = visibleDraws();
   const last = draws[0];
-  const drawRow = (d) => {
-    // The draw's 3 numbers and its pool (S71).
-    return el('div', { class: 'row' },
-      el('span', { class: 'row-label num small' }, `${d.numbers.join(' · ')} · `, text('S71', { pool: d.poolBefore })),
-      el('span', { class: 'row-value muted small' }, resultLabel(d) || ''));
-  };
+  // Past draws (S71): the 3 numbers and the pool, with your result when you had tickets.
+  const drawRow = (d) => el('div', { class: 'row' },
+    el('span', { class: 'row-label num small' }, `${d.numbers.join(' · ')} · `, text('S71', { pool: d.poolBefore })),
+    el('span', { class: 'row-value muted small' }, resultLabel(d) || ''));
   return el('div', { class: 'vault' },
     el('section', { class: 'card vault-card' },
-      el('div', { class: 'mana-line' }, el('span', { class: 'small muted' }, L67[0]), el('span', { class: 'small muted' }, L67[1])),
-      el('div', { class: 'mana-line' },
-        el('span', { class: 'level-big num' }, String(currentPool(state.vault, state.tickets, now))),
-        el('span', { class: 'num' }, `${fmtDate(drawDate(next))} 00:00`))),
+      el('div', { class: 'vault-pool' },
+        el('span', { class: 'small muted' }, L67[0]),
+        el('span', {}, el('span', { class: 'pool-num num' }, String(currentPool(state.vault, state.tickets, now))), ' ',
+          el('span', { class: 'muted' }, raw('L174')[1]))),
+      el('div', { class: 'vault-next' },
+        el('span', { class: 'small muted' }, L67[1]),
+        el('span', { class: 'num' }, `${weekdayLabel(isoWeekday(nextDay))} 00:00`))),
     el('section', { class: 'group' },
       el('h2', { class: 'group-title' }, text('S281', { count: mine.length })),
       mine.length ? el('div', { class: 'group-card' }, mine.map((t) => el('div', { class: 'row' },
-        el('span', { class: 'row-label num' }, t.numbers.join(' · ')),
+        balls(t.numbers),
         isLucky(t) ? el('span', { class: 'row-value muted small' }, L67[2]) : null))) : null,
       el('p', { class: 'muted small' }, text('S253'))),
     last ? el('section', { class: 'group' },
       el('h2', { class: 'group-title' }, text('S282', { draw: last.draw })),
+      el('div', { class: 'group-card' }, el('div', { class: 'row' },
+        balls(last.numbers, { filled: true }),
+        el('span', { class: 'row-value muted' }, drawResult(last))))) : null,
+    draws.length ? el('section', { class: 'group' },
       el('div', { class: 'group-card' }, draws.slice(0, 10).map(drawRow))) : null,
     el('section', { class: 'group' }, el('div', { class: 'group-card' },
       el('button', { type: 'button', class: 'row row-tap', onclick: () => app.vaultRules() },

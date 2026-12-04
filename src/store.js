@@ -274,6 +274,16 @@ export async function saveNight({
   if (feedItems.length) await loadFeed();
 }
 
+/** Save the player with draws revealed outside a practice (a jackpot, revealed at the next open, spec 7.8). */
+export async function saveRevealedDraws(player, draws) {
+  await transact(state.db, ['player', 'draws'], (tx) => {
+    tx.objectStore('player').put(player);
+    for (const d of draws) tx.objectStore('draws').put(d);
+  });
+  state.player = player;
+  for (const d of draws) replaceIn(state.draws, d, 'draw');
+}
+
 /** Save the player with feed items of your own (titles earned outside a practice, spec 7.12). */
 export async function savePlayerFeed(player, feedItems = []) {
   await transact(state.db, ['player', 'feed'], (tx) => {

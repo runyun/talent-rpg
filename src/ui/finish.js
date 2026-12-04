@@ -7,13 +7,16 @@ import { el, mount, svg } from '../dom.js';
 import { text, raw } from '../text.js';
 import { CONFIG } from '../config.js';
 import { fmtNumber, fmtValue } from '../format.js';
-import { DAY, dayLabel } from '../time.js';
+import {
+  DAY, dayLabel, dateKey, hm,
+} from '../time.js';
 import {
   state, talentById, newId, commitRecord, undoRecord, updateOpenMetric,
 } from '../store.js';
 import { finishRecord } from '../model/record.js';
 import { dimLabel, ringOf } from '../model/dims.js';
 import { stepToward } from '../model/practice.js';
+import { practicedTogether } from '../model/companionSim.js';
 import { congratsBlock, companionsOn } from './companions.js';
 import { effectSvg } from './effects.js';
 import { dimIcon, dimRing } from './icons.js';
@@ -144,7 +147,7 @@ function tiles(view, t, { part = true, best = true, mana = true } = {}) {
   if (part && d && d.grew) {
     const up = d.new > d.old;
     const ringBox = el('span', { class: 'tile-ring' }, dimRing(d.dim, d.ringBefore || d.ring, { size: 28 }));
-    const node = tile(ringBox, up ? `↑ Lv ${d.new}` : `Lv ${d.new}`, dimLabel(d.dim));
+    const node = tile(ringBox, text(up ? 'S498' : 'S497', { lv: d.new }), dimLabel(d.dim));
     node.go = () => ringBox.replaceChildren(dimRing(d.dim, d.ring, { size: 28 }));
     out.push(node);
   }
@@ -154,7 +157,7 @@ function tiles(view, t, { part = true, best = true, mana = true } = {}) {
   if (mana && view.manaGained > 0) {
     const pic = svg(MANA_ICON, '0 0 24 24');
     pic.classList.add('mana-icon');
-    out.push(tile(pic, `+${view.manaGained}`, raw('L174')[1]));
+    out.push(tile(pic, text('S499', { m: view.manaGained }), raw('L174')[1]));
   }
   return out.length ? el('div', { class: 'finish-tiles' }, out) : null;
 }
@@ -248,8 +251,18 @@ export function finishCard(view, recordId, { withVault = true } = {}) {
   return null;
 }
 
-/** The bottom line (5.3.2): S357 with an identity (S358 waits for companion parts, docs). */
-function bottomLine(view, t) {
+/**
+ * The bottom line (5.3.2), one at most: S358 when a joined companion of the same part practiced
+ * today before now (7.10.1), else S357 with an identity.
+ */
+function bottomLine(view, t, recordId) {
+  if (view.kind !== 'practice' && view.kind !== 'checkIn') return null;
+  if (companionsOn() && state.world) {
+    const now = new Date();
+    const today = dateKey(now);
+    const c = practicedTogether(`${recordId}|together`, t.dimension, state.feed.filter((x) => x.date === today), state.world, hm(now));
+    if (c) return el('p', { class: 'muted small finish-foot seq' }, text('S358', { name: c.title, companionTalent: c.talent }));
+  }
   if (view.kind !== 'practice' || !t.identity) return null;
   const n = state.sessions.filter((r) => r.talentId === t.id && r.kind !== 'quick' && r.kind !== 'checkIn').length;
   return el('p', { class: 'muted small finish-foot seq' }, text('S357', { n, identity: t.identity }));
@@ -355,7 +368,7 @@ export function renderFinish(root, { view, snapshot, talent }) {
   if (card) parts.push(card);
   if (extraCard && view.kind !== 'quick') parts.push(extraCard);
   parts.push(el('div', { class: 'finish-space' }));
-  const foot = view.kind === 'quick' ? null : bottomLine(view, t);
+  const foot = view.kind === 'quick' ? null : bottomLine(view, t, snapshot.recordId);
   if (foot) parts.push(foot);
   if (view.kind !== 'quick') {
     const preview = previewBlock(view, t);

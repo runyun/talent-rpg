@@ -1,4 +1,4 @@
-// All user-visible text (copy sheet for app 0.14.0). Keys are the copy codes (S346, L100, G14 ...).
+// All user-visible text (copy sheet for app 1.0.0). Keys are the copy codes (S346, L100, G14 ...).
 // Generated from the Text column of the copy sheet. Do not write sentences anywhere else in the app;
 // look them up with text() from text.js. Lists that the copy sheet separates with " · " are arrays.
 // Codes deleted in the copy sheet are not here and must not be reused.
@@ -293,7 +293,10 @@ export const S = {
   S493: "Above 85%: it may be too easy. Below 70%: try a smaller step.",
   S494: "{x} of {y} in range",
   S495: "{a}% vs {b}%",
-  S496: "Rings show the Lv at the end of each period.", // added in 0.14.0; not in the copy sheet yet
+  S496: "Rings show the Lv at the end of each period.",
+  S497: "Lv {lv}",
+  S498: "↑ Lv {lv}",
+  S499: "+{m}",
   S230_GOAL_LINE: ["My goal: {goal}.", "I haven't picked a goal yet, so suggest one."],
   S230_NOW_LINE: ["Right now I can do about {now}.", "I don't know my number now, so suggest a likely start for a beginner."],
   S230_UNIT_LINE: ["Count everything in {unit}, the same unit as my goal. Don't change my numbers.", "Don't change my numbers."],

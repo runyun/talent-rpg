@@ -27,7 +27,7 @@ export function joinOrder(startDay) {
 
 const firstBatch = () => CONFIG.companions.joinFirst;
 
-/** Fresh world state, starting the day the app was first opened: 10 companions join. */
+/** Fresh world state, starting the day the app was first opened: the first 3 companions join. */
 export function initialWorld(startDay) {
   const joined = new Set(joinOrder(startDay).slice(0, firstBatch()));
   const companions = COMPANIONS.map((c) => ({
@@ -40,13 +40,13 @@ export function initialWorld(startDay) {
 }
 
 /**
- * Worlds from before batches: the first 10, plus 5 for each weekly win so far, count as joined
- * from the first-open day. Changes the world in place; returns true when something changed.
+ * Worlds from before batches (no joinedAt yet): the first batch counts as joined from the
+ * first-open day. Companions who already joined stay (spec 4.13 item 10). Changes the world in
+ * place; returns true when something changed.
  */
-export function ensureJoined(world, startDay, weeklyWins) {
+export function ensureJoined(world, startDay) {
   if (world.companions.every((s) => s.joinedAt !== undefined)) return false;
-  const n = Math.min(COMPANIONS.length, firstBatch() + CONFIG.companions.joinPerWin * (weeklyWins || 0));
-  const joined = new Set(joinOrder(startDay).slice(0, n));
+  const joined = new Set(joinOrder(startDay).slice(0, firstBatch()));
   for (const s of world.companions) {
     if (s.joinedAt === undefined) s.joinedAt = joined.has(s.id) ? startDay : null;
     if (!s.rankLog) s.rankLog = [];
@@ -55,10 +55,10 @@ export function ensureJoined(world, startDay, weeklyWins) {
   return true;
 }
 
-/** After a weekly win: the next 5 join today. Returns their ids (changes the world in place). */
+/** A ring first reached a new Lv: the next 3 join today. Returns their ids (changes the world in place). */
 export function joinNext(world, startDay, day) {
   const waiting = joinOrder(startDay).filter((id) => !world.companions[id - 1].joinedAt);
-  const ids = waiting.slice(0, CONFIG.companions.joinPerWin);
+  const ids = waiting.slice(0, CONFIG.companions.joinPerLv);
   for (const id of ids) world.companions[id - 1].joinedAt = day;
   return ids;
 }
@@ -162,36 +162,55 @@ export function catchUp(world, today) {
 
 // ---- Feed (spec 7.11) ----
 
-const ORDER = ['you', 'event', 'jackpot', 'rankUp', 'breakthrough', 'return'];
+// Companion items picked first when a day has more than 5: events and companion jackpots,
+// then rank-ups, then returns (breakthroughs count as returns), then practices drawn by seed.
+const ORDER = [['event', 'jackpot'], ['rankUp'], ['return', 'breakthrough']];
 
-/** Up to 10 items for one day: your milestones, events, rank-ups, returns, then random practices. */
+/** One day of the feed: all your milestones plus up to 5 companion items, newest first. */
 export function selectFeed(items, day) {
   const limit = CONFIG.feed.perDay;
   const out = [];
-  for (const type of ORDER) {
-    for (const it of items.filter((x) => x.type === type)) if (out.length < limit) out.push(it);
+  for (const types of ORDER) {
+    for (const it of items.filter((x) => types.includes(x.type))) if (out.length < limit) out.push(it);
   }
   const practices = items.filter((x) => x.type === 'practice');
-  out.push(...sample(makeRng(`${day}|feed`), practices, limit - out.length));
+  out.push(...sample(makeRng(`${day}|feed`), practices, Math.max(0, limit - out.length)));
+  out.push(...items.filter((x) => x.type === 'you'));
   return out.sort((a, b) => b.time.localeCompare(a.time) || (a.companionId || 0) - (b.companionId || 0));
 }
 
 // ---- Congratulations (spec 7.10) ----
 
 /**
- * 1-3 companions who practiced today and are not in a down event, chosen by seed.
- * todayItems: feed items of today; world: current state.
+ * 1-3 companions (C6: exactly 2), chosen by seed from the joined ones who practiced today and are
+ * not in a down event; when there are none, from all joined companions (spec 7.10).
+ * todayItems: feed items of today; world: current state; count: a fixed number, or null.
  */
-export function congratulators(seedText, todayItems, world) {
+export function congratulators(seedText, todayItems, world, count = null) {
   const practiced = new Set(todayItems.filter((x) => x.type === 'practice').map((x) => x.companionId));
-  const eligible = COMPANIONS.filter((c) => {
+  const joined = COMPANIONS.filter((c) => world.companions[c.id - 1] && world.companions[c.id - 1].joinedAt);
+  let eligible = joined.filter((c) => {
     const s = world.companions[c.id - 1];
     return practiced.has(c.id) && !(s.event && isDown(s.event.key));
   });
+  if (!eligible.length) eligible = joined;
   if (!eligible.length) return [];
   const r = makeRng(seedText);
-  const n = randInt(r, CONFIG.companions.congratsMin, CONFIG.companions.congratsMax);
+  const n = count || randInt(r, CONFIG.companions.congratsMin, CONFIG.companions.congratsMax);
   return sample(r, eligible, n);
+}
+
+/**
+ * The together line (spec 7.10.1): a joined companion of the same part who practiced today at a
+ * preferred time before now, chosen by seed. Returns the companion or null.
+ */
+export function practicedTogether(seedText, dim, todayItems, world, nowHm) {
+  if (!dim || !world) return null;
+  const ids = new Set(todayItems.filter((x) => x.type === 'practice' && x.time <= nowHm).map((x) => x.companionId));
+  const list = COMPANIONS.filter((c) => c.dimension === dim && ids.has(c.id)
+    && world.companions[c.id - 1] && world.companions[c.id - 1].joinedAt);
+  if (!list.length) return null;
+  return sample(makeRng(seedText), list, 1)[0];
 }
 
 /** Days practiced in the last 7 days (oldest first), from practice items. */
