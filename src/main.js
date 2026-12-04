@@ -26,7 +26,15 @@ import {
 import { renderMastered } from './ui/mastery.js';
 import { renderDimension } from './ui/dimension.js';
 import { renderChallengeIntro, renderChallengeRun, renderChallengeResult } from './ui/challenge.js';
-import { renderWorld, renderMe, renderSettings } from './ui/tabs.js';
+import {
+  renderWorld, renderMe, renderSettings, disclosureUpdate,
+} from './ui/tabs.js';
+import { renderTitles, awardTitles } from './ui/titles.js';
+import { renderCheckup, renderCheckupPage } from './ui/checkup.js';
+import {
+  periodDue, renderPeriod, renderReviews, renderReview,
+} from './ui/periods.js';
+import { needsSleepQuestion } from './model/sleep.js';
 import { renderGuide, renderHowItWorks } from './ui/guide.js';
 import { renderHistory } from './ui/records.js';
 import { renderSleepPage } from './ui/sleep.js';
@@ -178,6 +186,19 @@ async function dailyChecks() {
   await vaultCatchUpNow(now);
   const adjusted = weeklyAdjust(state, now);
   if (adjusted) await savePlayer(adjusted);
+  await progressChecks(now);
+}
+
+/**
+ * Titles earned outside a practice (a night, Master it, a story) and the features of Me that
+ * appear with progress (spec 7.12, 5.5). Returns true when something changed.
+ */
+async function progressChecks(now = new Date()) {
+  if (!state.player || !state.player.onboardingDone) return false;
+  const earned = await awardTitles(now);
+  const upd = disclosureUpdate(state.player, now);
+  if (upd) await savePlayer(upd);
+  return earned > 0 || Boolean(upd);
 }
 
 async function vaultCatchUpNow(now) {
@@ -218,9 +239,22 @@ app.tab = (name, { refresh = false } = {}) => {
     renderGreeting(root);
     return;
   }
+  if (name === 'today') {
+    // Week start, new month / quarter / year: full screen, after the morning question (spec 5.19).
+    const now = new Date();
+    const due = state.player && !needsSleepQuestion(state, now) ? periodDue(now) : null;
+    if (due) {
+      show({ name: 'period' })();
+      renderPeriod(root, due, () => app.home());
+      return;
+    }
+  }
   currentTab = name;
   history = [];
   const scroll = show({ name: `tab:${name}` }, name);
+  progressChecks().then((changed) => {
+    if (changed && route && route.name === `tab:${name}`) app.refresh({ force: true });
+  });
   if (name === 'today') renderToday(root, { refresh });
   else if (name === 'talents') renderTalentsTab(root);
   else if (name === 'world') renderWorld(root);
@@ -259,6 +293,11 @@ const PAGES = {
   history: () => renderHistory(root),
   sleep: () => renderSleepPage(root),
   room: () => renderRoom(root),
+  titles: () => renderTitles(root),
+  checkup: () => renderCheckup(root),
+  checkupPage: (r) => renderCheckupPage(root, r.arg),
+  reviews: () => renderReviews(root),
+  review: (r) => renderReview(root, r.arg),
   keepsakes: () => renderKeepsakes(root),
 };
 
@@ -297,6 +336,11 @@ app.history = () => openPage({ name: 'history' });
 app.sleep = () => openPage({ name: 'sleep' });
 app.room = () => openPage({ name: 'room' });
 app.keepsakes = () => openPage({ name: 'keepsakes' });
+app.titles = () => openPage({ name: 'titles' });
+app.checkup = () => openPage({ name: 'checkup' });
+app.checkupPage = (which) => openPage({ name: 'checkupPage', arg: which });
+app.reviews = () => openPage({ name: 'reviews' });
+app.review = (key) => openPage({ name: 'review', arg: key });
 
 // ---- Full-screen screens ----
 

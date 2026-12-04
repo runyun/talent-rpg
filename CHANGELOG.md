@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.14.0 (stage-16)
+
+Weekly and monthly reviews. No data schema change (new optional fields: player.titleStats, record.checks, talent.dormantTarget; monthly reviews are kept in the meta store as `review:{kind}:{period}`).
+
+- Week start (spec 5.19): on the first open of each Sunday, after the morning sleep question, a full-screen look at last week (five rings with last week's numbers, up to 3 things that happened, a companion's line) and This week (an optional "felt like" score from 1 to 5 and an optional one thing). It closes only with Start the week. Not before the first week is over.
+- New month, new quarter and new year screens on the 1st (only the biggest kind of the day; on a Sunday the week's second page follows). Each is saved as a monthly review when shown and opens unchanged from Me → Monthly reviews.
+- This week's one thing (spec 6.22): ◆ on its Today row and in Tomorrow, the "One thing this week" line with 7 dots on its big card, and a line under the done line when it is the only thing left. It is cleared when the talent goes Dormant, is Mastered or deleted.
+- Titles (spec 7.12, 5.21): 35 titles, earned the moment their condition is met (feed: "Title earned"). A title earned by a practice is taken back by Undo. Titles page with All / Earned / Not yet, progress bars and earned dates; tap an earned title to show it under the date on Today; tap it there for its sheet.
+- Check-up (spec 5.20): last full week's four habit boxes, tips worth a look that open the place to change it, Pass rate by talent and Sleep and practice.
+- Me (spec 5.5): the five rings with names at the top; Mana, Room and Appearance appear after the first Mana, Check-up after the first week start, Titles after the first title, Monthly reviews after the first saved review. They stay once shown.
+- Guide: Check-up and Monthly review unlock with the same steps.
+- History's calendar starts on Sunday.
+- Changing a check during a plateau is remembered (Fresh Eyes); the target a talent had when it went Dormant is kept (Welcome Home).
+- New copy entry S496 (Monthly reviews page note), waiting for the copy table.
+
 ## 0.13.0 (stage-15)
 
 See each talent's journey. No data schema change (new optional fields only: masterAsked, masteredAt, lastCheckIn, broughtBackAt; a new record kind `checkIn`).

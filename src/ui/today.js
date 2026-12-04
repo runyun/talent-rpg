@@ -8,11 +8,11 @@
 import { el, mount, svg } from '../dom.js';
 import { text, raw, title as titleEntry } from '../text.js';
 import {
-  addDays, dayType, hhmmFromMinutes, weekdayDate, weekdayLabel, isoWeekday,
+  addDays, dateKey, dayType, hhmmFromMinutes, weekdayDate, weekdayLabel, isoWeekday, startOfDay, sundayKey,
 } from '../time.js';
 import { fmtNumber, fmtStep, fmtValue } from '../format.js';
 import {
-  state, savePlayer, saveTalent, newId, talentById,
+  state, savePlayer, saveTalent, newId, talentById, saveWeek,
 } from '../store.js';
 import {
   todayPlan, cardKind, needsEasing, easeAway, showsWelcomeBack, stillFixedItem, answerStillFixed,
@@ -33,6 +33,7 @@ import {
   openReport, openQuick, openMore, otherTalentSheet, openFindStart, openCheckIn,
 } from './report.js';
 import { skipCheckIn } from '../model/mastery.js';
+import { openTitleSheet } from './titles.js';
 import { app } from './app.js';
 
 // What Today remembers between renders: the talent picked as the big card, the done line,
@@ -54,6 +55,46 @@ export function focusTalent(talentId) {
   ui.pickedId = talentId;
   ui.filter = null;
   app.refresh({ force: true });
+}
+
+/** Open Today filtered by a part (Check-up S450, spec 5.20). */
+export function filterToday(dim) {
+  ui.filter = dim;
+  ui.pickedId = null;
+  app.tab('today');
+}
+
+// ---- This week's one thing (spec 6.22) ----
+
+/** The one thing of the week a day is in, while it is Active; otherwise it is cleared. */
+function oneThingOf(day) {
+  if (cur.preview) return null;
+  const rec = state.weeks.get(sundayKey(day));
+  const id = rec && rec.oneThing;
+  if (!id) return null;
+  const t = talentById(id);
+  if (t && t.role === 'active') return id;
+  // Dormant, Mastered or deleted: this week's one thing is cleared (spec 6.22).
+  if (sundayKey(day) === sundayKey(new Date())) saveWeek({ ...rec, oneThing: null });
+  return null;
+}
+
+/** S412 with 7 dots (Sunday to Saturday: filled on a talent-day, today thick) and S413. */
+function oneThingTop(t, now) {
+  const sunday = addDays(startOfDay(now), -now.getDay());
+  const today = dateKey(now);
+  let n = 0;
+  const dots = [];
+  for (let i = 0; i < 7; i += 1) {
+    const day = dateKey(addDays(sunday, i));
+    const on = doneToday(state, t.id, addDays(sunday, i));
+    if (on) n += 1;
+    dots.push(el('span', { class: `dot${on ? ' on' : ''}${day === today ? ' dot-today' : ''}` }));
+  }
+  return el('p', { class: 'card-top small one-top' },
+    el('span', {}, text('S412')),
+    el('span', { class: 'dots', 'aria-hidden': 'true' }, dots),
+    el('span', { class: 'muted num' }, text('S413', { n })));
 }
 
 /** Forget the picked talent (after it was practiced). */
@@ -94,7 +135,9 @@ function header(now, rings) {
   return el('header', { class: 'today-top' },
     el('div', { class: 'today-head' },
       el('p', { class: 'muted small today-date' }, cur.preview ? raw('X01') : weekdayDate(now)),
-      name ? el('p', { class: 'today-title clip' }, name) : null),
+      name && !cur.preview
+        ? el('button', { type: 'button', class: 'today-title clip', onclick: () => openTitleSheet() }, name)
+        : (name ? el('p', { class: 'today-title clip' }, name) : null)),
     el('div', { class: 'today-rings' }, DIMENSIONS.map((d) => ringButton(d, rings[d]))));
 }
 
@@ -221,6 +264,8 @@ function bigCard(t, now) {
     parts.push(el('p', { class: 'card-top small warn-box' }, text('S486', { value: fmtValue(t, t.target) })));
   } else if (!cur.preview && kind === 'task' && showsWelcomeBack(state, t)) {
     parts.push(el('p', { class: 'card-top small' }, text('S340')));
+  } else if (oneThingOf(now) === t.id) {
+    parts.push(oneThingTop(t, now));
   }
   parts.push(
     deco('titlebar', el('span', { class: 'tb-box' }), el('span', { class: 'tb-name' }, t.name)),
@@ -267,7 +312,7 @@ function row(t, { done = false, onTap = null } = {}) {
     tabindex: cur.preview ? '-1' : undefined,
     onclick: onTap,
   },
-  el('span', { class: 'tl-row-name clip' }, done ? '✓ ' : null, t.name),
+  el('span', { class: 'tl-row-name clip' }, done ? '✓ ' : null, !done && oneThingOf(new Date()) === t.id ? '◆ ' : null, t.name),
   el('span', { class: 'tl-row-right' },
     warn ? el('span', { class: 'inv-value num small' }, fmtValue(t, t.target)) : null,
     t.dimension ? el('span', { class: 'muted' }, dimIcon(t.dimension, { label: true })) : null));
@@ -307,6 +352,16 @@ function doneLine(plan, now) {
       el('span', { class: 'muted' }, dimIcon('sleep', { label: true }))));
   }
   return el('div', { class: 'tl-group tl-past' }, stop('past'), head, ...rows);
+}
+
+/** S414 under the done line: everything else today is done and the one thing is not (spec 6.22). */
+function oneThingLine(plan, now) {
+  const id = oneThingOf(now);
+  if (!id || plan.mode === 'rest') return null;
+  const items = plan.groups.flatMap((g) => g.items);
+  const mine = items.find((i) => i.talent.id === id);
+  if (!mine || mine.done || items.some((i) => i.talent.id !== id && !i.done)) return null;
+  return el('p', { class: 'muted small one-line' }, text('S414', { talent: mine.talent.name }));
 }
 
 function groupNode(g, nextId, now) {
@@ -411,12 +466,13 @@ export function openTomorrow(now) {
   const day = addDays(now, 1);
   const groups = tomorrowPlan(now);
   const type = dayType(day);
+  const one = oneThingOf(day);
   const rows = [];
   for (const g of groups) {
     rows.push(el('p', { class: 'muted small tomorrow-group' }, g.anchor ? g.anchor.name : raw('L189')[2]));
     for (const t of g.talents) {
       rows.push(el('div', { class: 'tomorrow-row' },
-        el('span', { class: 'clip' }, t.name),
+        el('span', { class: 'clip' }, one === t.id ? '◆ ' : null, t.name),
         t.dimension ? el('span', { class: 'muted' }, dimIcon(t.dimension, { label: true })) : null));
     }
   }
@@ -555,6 +611,7 @@ function build(plan, now, rings, { fresh = true } = {}) {
   } else {
     if (ask) add(sleepQuestion(now, { inline: ask === 'inline' }));
     add(doneLine(plan, now));
+    add(oneThingLine(plan, now));
     if (plan.mode === 'rest') {
       add(restCard());
       add(tonight(now, { big: false }));

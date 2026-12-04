@@ -4,7 +4,7 @@
 import { el, mount } from '../dom.js';
 import { text, raw } from '../text.js';
 import {
-  addDays, dateKey, fromDateKey, hhmmFromMinutes, isoWeekday, monthDay, monthName, weekdayLetter,
+  addDays, dateKey, fromDateKey, hhmmFromMinutes, monthDay, monthName, weekdayLetter,
 } from '../time.js';
 import { fmtValue } from '../format.js';
 import { state, talentById, deleteRecord } from '../store.js';
@@ -59,7 +59,8 @@ export function renderHistory(root) {
     app.refresh();
   };
   const cells = [];
-  for (let i = 1; i < isoWeekday(first); i += 1) cells.push(el('span'));
+  // The calendar starts on Sunday (spec 5.15).
+  for (let i = 0; i < first.getDay(); i += 1) cells.push(el('span'));
   for (let d = first; d.getMonth() === m - 1; d = addDays(d, 1)) {
     const k = dateKey(d);
     cells.push(el('button', {
@@ -90,7 +91,7 @@ export function renderHistory(root) {
         el('button', { type: 'button', class: 'icon-btn', onclick: () => go(-1) }, '‹'),
         el('button', { type: 'button', class: 'icon-btn', onclick: () => go(1) }, '›'))),
     el('p', { class: 'muted small' }, text('S59', { count: monthDays })),
-    el('div', { class: 'month-grid' }, [1, 2, 3, 4, 5, 6, 7].map((d) => el('span', { class: 'muted small month-head' }, weekdayLetter(d))), cells),
+    el('div', { class: 'month-grid' }, [7, 1, 2, 3, 4, 5, 6].map((d) => el('span', { class: 'muted small month-head' }, weekdayLetter(d))), cells),
     picked));
 }
 

@@ -35,7 +35,16 @@ export function dormantDays(t, now = new Date()) {
  */
 export function roleChange(t, role, now = new Date()) {
   const today = dateKey(now);
-  if (role === 'dormant') return { talent: { ...t, role: 'dormant', roleSince: today }, awaken: null, days: 0 };
+  // The target it slept at (TI22 Welcome Home: awakened and back to it).
+  if (role === 'dormant') {
+    return {
+      talent: {
+        ...t, role: 'dormant', roleSince: today, dormantTarget: t.target ?? null,
+      },
+      awaken: null,
+      days: 0,
+    };
+  }
   const days = dormantDays(t, now);
   const out = { ...t, role: 'active', roleSince: today };
   const measured = t.start !== null && t.start !== undefined && !t.needsSetup;

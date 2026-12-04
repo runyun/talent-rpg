@@ -19,6 +19,7 @@ import { recordAt, recordDate } from './records.js';
 import {
   dimLabel, practiceLv, ringOf, safeUntil, slotsOf,
 } from './dims.js';
+import { bumpStats, checkTitles, titleFeedItems } from './titles.js';
 
 export function vaultActive(state) {
   return Boolean(state.player.vaultUnlocked) && !(state.settings && state.settings.vaultOn === false);
@@ -54,6 +55,8 @@ export function finishRecord({
   let recordValue = talent.target;
   let challengeRank = null;
   let gained = null;
+  let plateauEnded = false;
+  let plateauWithCheck = false;
 
   if (kind === 'practice') {
     const passed = result === 'passed';
@@ -73,9 +76,14 @@ export function finishRecord({
       t.challenge = openAfterPass(t, talent.target, t.starPassesAtGoal);
       if (t.challenge.openRank === STAR && before !== STAR) t.starPassesAtGoal = 0;
       if (r.changed) {
+        const withCheck = Boolean(t.plateau && t.plateau.checkChanged);
         const e = maybeEndPlateau(t);
         t = e.talent;
-        if (e.ended) view.congrats.push({ kind: 'C4', vars: { talent: t.name } });
+        if (e.ended) {
+          view.congrats.push({ kind: 'C4', vars: { talent: t.name } });
+          plateauEnded = true;
+          plateauWithCheck = withCheck;
+        }
       }
     } else {
       t.starPassesAtGoal = 0;
@@ -175,6 +183,7 @@ export function finishRecord({
     feel: kind === 'practice' && result === 'passed' && ['easy', 'right', 'hard'].includes(feel) ? feel : null,
     note: String(note || '').trim(),
     checksMissed,
+    checks: (talent.checks || []).length, // checks the talent had (TI04 Clean Form)
     // The first record after Welcome back eased this talent one step (spec 4.5, 6.16).
     eased: Boolean(talent.awayEasedAt) && !state.sessions.some((r) => r.talentId === talent.id
       && recordAt(r) >= new Date(`${talent.awayEasedAt}T00:00`).getTime()),
@@ -196,6 +205,8 @@ export function finishRecord({
   const after = { ...state, talents: state.talents.map((x) => (x.id === t.id ? t : x)), sessions: [...state.sessions, record] };
   if (dim) {
     if (kind === 'quick') view.safeUntil = safeUntil(after, dim, now);
+    // A Quick on a part's last grace day kept its ring (TI23 Small Is Enough).
+    if (kind === 'quick' && ringOf(state, dim, now).last) Object.assign(player, bumpStats(player, { quickSave: true }));
     const lvAfter = practiceLv(after, dim, now);
     // The part tile of the finish screen: only when the ring count grew this time (spec 5.3.2).
     const ringBefore = ringOf(state, dim, now);
@@ -281,6 +292,14 @@ export function finishRecord({
       date: today, time: hm(now), type: 'you', companionId: null, key: 'S25', vars: { talent: t.name, rank: rankLabel(t), value: fmtValue(t, recordValue) },
     });
   }
+  // Titles earned by this practice (spec 7.12): saved with it, so Undo takes them back.
+  Object.assign(player, bumpStats(player, { plateauEnded, withCheck: plateauWithCheck }));
+  const tc = checkTitles({ ...after, player }, now);
+  if (tc.earned.length) {
+    Object.assign(player, tc.player);
+    feedItems.push(...titleFeedItems(tc.earned, now, hm(now)));
+    view.titles = tc.earned;
+  } else if (tc.changed) Object.assign(player, tc.player);
   view.manaGained = (player.mana || 0) - (p.mana || 0);
   view.manaTotal = player.mana || 0;
 

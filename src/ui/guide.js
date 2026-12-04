@@ -10,6 +10,7 @@ import { DIMENSIONS, dimKey, dimLabel } from '../model/dims.js';
 import { dimIcon } from './icons.js';
 import { state } from '../store.js';
 import { companionsOn } from './companions.js';
+import { disclosed } from './tabs.js';
 import { backButton, group, navRow } from './widgets.js';
 import { app } from './app.js';
 
@@ -20,10 +21,10 @@ const GROUPS = ['Practice', 'Growth', 'Records', 'World', 'Rewards'];
 const UNLOCKED = {
   G18: () => state.talents.some((t) => t.challenge && (t.challenge.openRank || t.challenge.lastAttemptDate)),
   G19: () => state.talents.some((t) => t.plateau && (t.plateau.active || t.plateau.since)),
-  G28: () => Boolean(state.player.checkupOpen), // after the first week start screen (stage 16)
-  G29: () => Boolean(state.player.monthlySaved), // after the first monthly review (stage 16)
-  G09: () => (state.player.mana || 0) > 0 || Boolean(state.player.manaSeen),
-  G22: () => (state.player.mana || 0) > 0 || Boolean(state.player.manaSeen),
+  G28: () => disclosed('checkup'), // after the first week start screen
+  G29: () => disclosed('monthly'), // after the first monthly review was saved
+  G09: () => disclosed('mana'), // after the first Mana
+  G22: () => disclosed('mana'),
   G12: () => Boolean(state.player.vaultUnlocked),
 };
 

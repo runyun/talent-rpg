@@ -3553,3 +3553,348 @@ p.tl-fold {
   flex: 0 0 1.6em;
   font-weight: 700;
 }
+
+/* ---- Stage 16 (0.14.0): titles, one thing, week start and reviews, Check-up, Me ---- */
+
+.serif {
+  font-family: "New York", ui-serif, Georgia, serif;
+}
+
+/* The title in use on Today is a button (44pt to tap), underlined (spec 5.1). */
+button.today-title {
+  display: block;
+  max-width: 100%;
+  min-height: 44px;
+  margin: -12px 0 -12px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fg);
+  font-size: inherit;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.title-big {
+  font-size: 28px;
+  line-height: 1.2;
+}
+
+.title-row .row-main {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.title-row-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.title-name {
+  font-weight: 600;
+}
+
+.title-progress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.title-bar {
+  flex: 1 1 auto;
+  height: 3px;
+  max-width: 50%;
+}
+
+/* This week's one thing (spec 6.22). */
+.one-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.dot.dot-today {
+  border: 2px solid var(--fg);
+}
+
+.one-line {
+  margin: -6px 0 0 18px;
+}
+
+/* Week start, new month / quarter / year (spec 5.19). */
+.period {
+  gap: 12px;
+}
+
+.period-rings {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+  margin: 8px 0;
+}
+
+.period-ring {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.period-ring.is-zero {
+  color: var(--muted);
+}
+
+.period-lines {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--line);
+}
+
+.period-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  border-bottom: 1px solid var(--line);
+}
+
+.period-icon {
+  display: inline-flex;
+  justify-content: center;
+  width: 24px;
+  flex: 0 0 auto;
+}
+
+.period-words {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.period-value {
+  flex: 0 0 auto;
+}
+
+.period-space {
+  flex: 1 1 auto;
+}
+
+.period-quote {
+  margin: 0;
+}
+
+.period-quote blockquote {
+  margin: 0 0 4px;
+  font-size: 20px;
+  line-height: 1.35;
+}
+
+.period-year {
+  font-size: 64px;
+  line-height: 1;
+  font-weight: 700;
+}
+
+.period-clicked {
+  background: none;
+}
+
+.page-dots {
+  justify-content: center;
+  margin-top: 12px;
+}
+
+.period-q {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.period-q-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.score-row {
+  display: flex;
+  justify-content: space-between;
+}
+
+.score {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  border: 1px solid var(--line-strong);
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  font-weight: 600;
+}
+
+.score.on {
+  background: var(--fg);
+  color: var(--bg);
+}
+
+.score-ends {
+  display: flex;
+  justify-content: space-between;
+}
+
+.pill-wrap-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pill.pill-wrap {
+  flex: 0 1 auto;
+  max-width: 100%;
+  padding: 0 16px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pill-tag {
+  opacity: 0.75;
+}
+
+.review-rings {
+  display: inline-flex;
+  gap: 3px;
+  margin-left: auto;
+}
+
+/* Check-up (spec 5.20). */
+.habits {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.habit {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px;
+  border-radius: var(--radius);
+  background: var(--card);
+  border: 1px solid var(--line);
+}
+
+.habit-worth {
+  background: var(--fg);
+  color: var(--bg);
+  border-color: var(--fg);
+}
+
+.habit-worth .muted {
+  color: var(--muted-inverse);
+}
+
+.habit-value {
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.tip-row {
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.tip-icon {
+  width: 22px;
+  flex: 0 0 auto;
+  padding-top: 2px;
+}
+
+.tip-row .row-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.rate-row {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) 38% auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.rate-wait {
+  grid-column: 3 / 5;
+  text-align: right;
+}
+
+.rate-pct {
+  min-width: 40px;
+  text-align: right;
+}
+
+.rate-bar {
+  position: relative;
+  display: block;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--line);
+}
+
+.rate-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  border-radius: 4px;
+  background: var(--muted);
+}
+
+.rate-bar.in .rate-fill {
+  background: var(--fg);
+}
+
+.rate-mark {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 1px;
+  background: var(--fg);
+}
+
+.rate-line {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.rate-head {
+  display: flex;
+  justify-content: space-between;
+}
+
+/* Me: the parts card (spec 5.5). */
+.me-rings {
+  display: flex;
+  justify-content: space-between;
+}
+
+.me-ring {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+}

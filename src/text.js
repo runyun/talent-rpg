@@ -46,6 +46,7 @@ const SINGULAR = {
   companions: 'companion',
   checks: 'check',
   keepsakes: 'keepsake',
+  tips: 'tip',
 };
 
 function isMissing(value) {

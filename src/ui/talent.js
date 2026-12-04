@@ -534,7 +534,11 @@ function checksSheet(t, onSaved) {
       class: 'btn btn-primary',
       onclick: async () => {
         const checks = inputs.map((i) => i.value.trim()).filter(Boolean);
-        await saveTalent({ ...talentById(t.id), checks });
+        const cur = talentById(t.id);
+        const changed = checks.join('|') !== (cur.checks || []).join('|');
+        // A check changed during a plateau (TI05 Fresh Eyes).
+        const plateau = changed && cur.plateau && cur.plateau.active ? { ...cur.plateau, checkChanged: true } : cur.plateau;
+        await saveTalent({ ...cur, checks, plateau });
         closeSheet();
         onSaved();
       },

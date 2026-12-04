@@ -274,6 +274,39 @@ export async function saveNight({
   if (feedItems.length) await loadFeed();
 }
 
+/** Save the player with feed items of your own (titles earned outside a practice, spec 7.12). */
+export async function savePlayerFeed(player, feedItems = []) {
+  await transact(state.db, ['player', 'feed'], (tx) => {
+    tx.objectStore('player').put(player);
+    for (const f of feedItems) tx.objectStore('feed').add(f);
+  });
+  state.player = player;
+  if (feedItems.length) await loadFeed();
+}
+
+// ---- Monthly reviews (spec 4.8): saved in the meta store as review:{kind}:{period} ----
+
+export async function loadReviews() {
+  try {
+    const all = await getAll(state.db, 'meta');
+    return all.filter((m) => String(m.key).startsWith('review:')).sort((a, b) => (a.savedAt || 0) - (b.savedAt || 0));
+  } catch {
+    return [];
+  }
+}
+
+export async function saveReview(review) {
+  await put(state.db, 'meta', review);
+}
+
+export async function getReview(key) {
+  try {
+    return (await get(state.db, 'meta', key)) || null;
+  } catch {
+    return null;
+  }
+}
+
 // ---- Delete one practice from History (spec 5.15) ----
 
 /**
@@ -374,6 +407,15 @@ export async function resetAllData() {
 }
 
 // ---- Validation metrics (spec 4.12) ----
+
+/** All validation metrics (Check-up, Copy data). */
+export async function loadMetrics() {
+  try {
+    return await getAll(state.db, 'metrics');
+  } catch {
+    return [];
+  }
+}
 
 export async function addMetric(record) {
   try {
