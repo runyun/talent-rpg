@@ -12,6 +12,7 @@ import { state, talentById } from '../store.js';
 import { recordAt, recordDate, DAY_KINDS } from '../model/records.js';
 import { PRACTICE_DIMENSIONS, dimLabel } from '../model/dims.js';
 import { copyText } from './widgets.js';
+import { coachData } from './coach.js';
 
 const NONE = '—';
 const BR = String.fromCharCode(10);
@@ -123,6 +124,7 @@ function sections(metrics, now) {
         return Object.entries(n).map(([id, c]) => `${nameOf(id)} ${c}`).join(' · ') || NONE;
       }),
     },
+    ...coachSections(now),
     {
       title: L70[12],
       groups: [
@@ -138,6 +140,35 @@ function sections(metrics, now) {
       ].filter((g) => g.rows.length),
     },
   ];
+}
+
+/**
+ * Experiments and Findings (10): each experiment (talent, what changed, dates, measure before ->
+ * after, result, Keep / Go back); the findings of now (code, talent, strength, both sides, count).
+ */
+function coachSections(now) {
+  const nameOf = (id) => (talentById(id) || {}).name || NONE;
+  const L249 = raw('L249');
+  const L252 = raw('L252');
+  const L253 = raw('L253');
+  const [expTitle, findTitle] = raw('L70coach');
+  const pctOrNum = (key, v) => (v === null || v === undefined ? NONE : (key === 'K08' || key === 'K11' ? String(Math.round(v * 10) / 10) : `${Math.round(v * 100)}%`));
+  const exps = ((state.player && state.player.experiments) || []).slice().sort((a, b) => (a.start < b.start ? -1 : 1)).map((e) => {
+    const changes = (e.changes || []).map((c) => `${L249[c.label] || ''}: ${c.old} → ${c.new}`).join('; ') || e.short || NONE;
+    const result = e.status === 'running' ? NONE : (e.endedEarly ? L252[2] : L252[e.verdict === 'helped' ? 0 : 1]);
+    let choice = NONE;
+    if (e.status === 'kept') choice = L253[0];
+    if (e.status === 'reverted') choice = L253[1].replace('{old}', e.goBack || '');
+    const dates = `${monthDay(fromDateKey(e.start))}–${monthDay(fromDateKey(e.end || e.plannedEnd))}`;
+    return [dates, [nameOf(e.talentId), changes, `${e.measure} ${pctOrNum(e.measure, e.beforeValue)} → ${pctOrNum(e.measure, e.afterValue)}`, result, choice].join(' · ')];
+  });
+  const findings = coachData(now).findings.map((f) => [f.key, [
+    f.talentId ? nameOf(f.talentId) : NONE,
+    raw('L245')[f.strength === 'hint' ? 1 : 0],
+    `${f.main ?? NONE} / ${f.compare ?? NONE}`,
+    `${f.n} ${raw('L271')[0]}`,
+  ].join(' · ')]);
+  return [{ title: expTitle, rows: exps }, { title: findTitle, rows: findings }];
 }
 
 /** The whole review text (10.2). */

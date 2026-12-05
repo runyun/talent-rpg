@@ -219,4 +219,12 @@ export function question(key, vars = {}) {
   return Q[key] ? fill(Q[key].question, vars) : null;
 }
 
+/** A line of a question's answer (Ask your data, 5.25): field 'answer' or 'more'; null when there is none. */
+export function questionLine(key, field, vars = {}) {
+  return Q[key] && Q[key][field] ? fill(Q[key][field], vars) : null;
+}
+
+/** The group of a question (L264 word). */
+export const questionGroup = (key) => (Q[key] ? Q[key].group : null);
+
 export { ITEMS };

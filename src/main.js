@@ -1,5 +1,7 @@
 // App entry: register the offline worker, open storage, route between screens.
 
+import { renderGrowth, resetGrowth } from './ui/growth.js';
+import { renderAsk, renderAnswer } from './ui/ask.js';
 import { openDb, requestPersistence, touchOpen, put } from './db.js';
 import { mount } from './dom.js';
 import { raw } from './text.js';
@@ -383,6 +385,9 @@ const PAGES = {
   titles: () => renderTitles(root),
   coach: () => renderCoach(root),
   finding: (r) => renderFinding(root, r.arg),
+  growth: () => renderGrowth(root),
+  ask: () => renderAsk(root),
+  answer: (r) => renderAnswer(root, r.arg),
   experiment: (r) => renderExperiment(root, r.arg),
   reviews: () => renderReviews(root),
   review: (r) => renderReview(root, r.arg),
@@ -453,6 +458,12 @@ app.keepsakes = () => openPage({ name: 'keepsakes' });
 app.titles = () => openPage({ name: 'titles' });
 app.coach = () => openPage({ name: 'coach' });
 app.finding = (id) => openPage({ name: 'finding', arg: id });
+app.growth = () => {
+  resetGrowth();
+  openPage({ name: 'growth' });
+};
+app.ask = () => openPage({ name: 'ask' });
+app.answer = (q) => openPage({ name: 'answer', arg: q });
 app.experiment = (id) => openPage({ name: 'experiment', arg: id });
 /** An experiment's result, full screen (5.20.4): when its time is up, or End experiment (early). */
 app.experimentResult = (id, { early = false } = {}) => {

@@ -636,10 +636,19 @@ export const L = {
   L257: ["\u2191 Most improved", "Steady", "Weakest", "Solid"],
   L258: "Compared with past you",
   L259: "Retired checks",
+  L260: "Growth map",
+  L261: ["Sleep", "Wanted to", "Events"],
+  L262: ["Rest", "Break", "\u25c6 Exp.", "+ {talent}"],
+  L263: "Ask your data",
+  L264: ["Practice", "Balance", "Change"],
+  // Copy data sections of spec 10 that are not yet in L70 (Experiments, Findings).
+  L70coach: ["Experiments", "Findings"],
   L265: "What today added",
   L269: "Day-end card",
   L270: ["changed its focus", "made the step smaller", "moved its anchor", "took a rest"],
   L271: ["practices", "nights", "planned days", "weeks", "Not yet tries"],
+  // S603 {what} for Ask your data Q07 (not in the copy sheet yet; listed as an open question for the researcher).
+  L271ask: "finished experiment",
   L266: "Today's paper",
   L267: ["Today", "Not today"],
   L268: ["Off on weekends", "Off on weekdays", "Rest day"],
@@ -1013,7 +1022,9 @@ export const K = {
 export const Q = {
   "Q01": {
    "group": "Practice",
-   "question": "When do I practice best?"
+   "question": "When do I practice best?",
+   "answer": "{best} on {daytype}. {worst} rarely happens.",
+   "more": "Passes follow the same pattern: {p}% at {best}, {q}% at {worst}."
   },
   "Q02": {
    "group": "Practice",
@@ -1021,27 +1032,37 @@ export const Q = {
   },
   "Q03": {
    "group": "Practice",
-   "question": "Which check matters most?"
+   "question": "Which check matters most?",
+   "answer": "{check} in {talent}"
   },
   "Q04": {
    "group": "Balance",
-   "question": "Am I doing too much?"
+   "question": "Am I doing too much?",
+   "answer": "Not right now.",
+   "more": "Wanted to is {x} with {a} practices a week."
   },
   "Q05": {
    "group": "Balance",
-   "question": "Which part needs me most?"
+   "question": "Which part needs me most?",
+   "answer": "{part}: {a} practices in 4 weeks.",
+   "more": "Its ring is at Lv {lv}. One practice there counts the most right now."
   },
   "Q06": {
    "group": "Change",
-   "question": "What changed since last month?"
+   "question": "What changed since last month?",
+   "answer": "{talent} moved {a} steps.",
+   "more": "{talent2} held at {value}."
   },
   "Q07": {
    "group": "Change",
-   "question": "Did my experiments work?"
+   "question": "Did my experiments work?",
+   "answer": "{a} of {b} helped.",
+   "more": "Kept: {list}."
   },
   "Q08": {
    "group": "Change",
-   "question": "Does sleep change my {talent}?"
+   "question": "Does sleep change my {talent}?",
+   "answer": "Not clearly, so far."
   }
 };
 

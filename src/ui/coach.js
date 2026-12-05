@@ -35,6 +35,7 @@ import {
 import { reviewCount } from './periods.js';
 import { disclosed } from './tabs.js';
 import { app } from './app.js';
+import { countUp } from './anim.js';
 
 const L = (k, i) => raw(k)[i];
 const pct = (x) => (x === null || x === undefined ? '–' : `${Math.round(x * 100)}%`);
@@ -46,7 +47,7 @@ const plus = (key, n) => dateKey(addDays(fromDateKey(key), n));
 let cache = null;
 
 /** Words the analyses put into the lines. */
-function names() {
+export function names() {
   return {
     daytype: (type) => L('L194coach', type === 'weekend' ? 1 : 0),
     setting: (s) => settingName(state, s, (name) => raw('L188')[1].replace('{talent}', name)),
@@ -75,6 +76,7 @@ function varsOf(f) {
 
 const titleOf = (f) => coach(f.key, f.variant === 'B' && f.key === 'K11' ? 'titleB' : 'title', varsOf(f));
 export const findingTitle = titleOf;
+export const findingVars = (f) => varsOf(f);
 export const findingDetail = (f) => coach(f.key, f.variant === 'B' ? 'detailB' : 'detail', varsOf(f));
 export const findingKey = (f) => `${f.key}|${f.talentId || ''}`;
 const detailOf = (f) => coach(f.key, f.variant === 'B' ? 'detailB' : 'detail', varsOf(f));
@@ -92,7 +94,7 @@ function subjectOf(f) {
 
 // ---- Charts (evidence card) ----
 
-function chartOf(f) {
+export function chartOf(f) {
   const c = f.chart || {};
   if (c.kind === 'squares') {
     const row = (label, cells) => el('div', { class: 'sq-row' },
@@ -148,7 +150,7 @@ function trendArt(values, { passed = null, forecast = null, small = false, split
 
 // ---- Rows ----
 
-const strengthTag = (f) => el('span', { class: 'tag tag-frame' }, L('L245', f.strength === 'hint' ? 1 : 0));
+export const strengthTag = (f) => el('span', { class: 'tag tag-frame' }, L('L245', f.strength === 'hint' ? 1 : 0));
 
 function findingRow(f) {
   return el('button', { type: 'button', class: 'row row-tap finding-row', onclick: () => app.finding(findingId(f)) },
@@ -162,7 +164,7 @@ function findingRow(f) {
 /** 14 dots, the past ones filled. */
 function dots14(past) {
   return el('span', { class: 'dots14', 'aria-hidden': 'true' },
-    Array.from({ length: CONFIG.coach.days }, (_, i) => el('span', { class: `dot${i < past ? ' on' : ''}` })));
+    Array.from({ length: CONFIG.coach.days }, (_, i) => el('span', { class: `dot${i < past ? ' on' : ''}`, style: `--i:${i}` })));
 }
 
 /** The Progress line of a running experiment (K's Progress column). */
@@ -207,6 +209,14 @@ function moreRow(rows, max, into) {
 
 // ---- Habits last week (moved from the Check-up page) ----
 
+/** The big number of a habit box counts up from 0 (3.3, 300 ms); the rest of it ("/7") stays. */
+function habitValue(value) {
+  const node = el('span', { class: 'habit-value num' }, value);
+  const m = /^(\d+)(.*)$/.exec(String(value));
+  if (m) countUp(node, 0, Number(m[1]), 300, { fmt: (n) => `${n}${m[2]}` });
+  return node;
+}
+
 function habitBox(h, label) {
   const worth = h.ok === false;
   const tap = h.key === 'wanted';
@@ -214,7 +224,7 @@ function habitBox(h, label) {
     class: `habit${worth ? ' habit-worth' : ''}${tap ? ' habit-tap' : ''}`, type: tap ? 'button' : null, onclick: tap ? wantedSheet : null,
   },
   el('span', { class: 'muted small' }, label),
-  el('span', { class: 'habit-value num' }, h.value),
+  habitValue(h.value),
   el('span', { class: 'muted small' }, text(h.goal)),
   h.ok === null ? null : el('b', { class: 'small' }, h.ok ? `✓ ${L('L79', 0)}` : L('L79', 1)));
 }
@@ -271,7 +281,6 @@ export async function renderCoach(root) {
   const past = pastOf(state.player);
   const habits = checkup(state, now, await loadMetrics()).habits;
   const reviews = disclosed('monthly') ? await reviewCount() : 0;
-  // Growth map and Ask your data (L244) come with 5.24 and 5.25 (stage 23).
 
   const firstDay = dateKey(new Date(state.player.firstOpenedAt));
   const dayN = Math.round((startOfDay(now) - fromDateKey(firstDay)) / 86400000) + 1;
@@ -293,6 +302,10 @@ export async function renderCoach(root) {
   mount(root, el('section', { class: 'page fade-in coach-page' },
     el('div', { class: 'page-top' }, backButton(() => app.back(), raw('L81')[3])),
     el('h1', { class: 'page-title' }, L243[0]),
+    // Growth map (5.24) and Ask your data (5.25).
+    el('div', { class: 'coach-top' },
+      el('button', { type: 'button', class: 'btn btn-outline coach-top-btn', onclick: () => app.growth() }, L('L244', 0)),
+      el('button', { type: 'button', class: 'btn btn-outline coach-top-btn', onclick: () => app.ask() }, L('L244', 1))),
     ...head,
     ...sections,
     thin ? el('div', { class: 'fixed-bottom' }, el('button', { type: 'button', class: 'btn btn-primary btn-main', onclick: () => app.home() }, raw('L246'))) : null));
@@ -377,7 +390,7 @@ export function renderFinding(root, id) {
 
 // ---- Start sheet (5.20.3) ----
 
-function openStartSheet(f, done) {
+export function openStartSheet(f, done) {
   const now = new Date();
   const s = f.suggestion;
   const t = talentOf(f.talentId);
@@ -545,13 +558,20 @@ function resultView(e, { past = false, early = false, onDone = null }) {
     el('p', { class: 'muted small' }, text('S583', { talent: t ? t.name : null, start: dateText(e.start), end: dateText(endKey) })),
     el('h1', { class: 'big-title' }, title),
     el('p', { class: 'muted small' }, coach(e.measure, 'measure', e.vars)),
-    el('p', { class: 'exp-hero' }, el('span', { class: 'muted num' }, fmtMeasure(e.measure, beforeV)), ' → ', el('b', { class: 'num exp-big' }, fmtMeasure(e.measure, afterV))),
-    values.length > 1 ? trendArt(values, { split: before.length }) : null,
+    // 3.3: the old value first; the arrow and the new value slide in from the left; the line draws.
+    el('p', { class: 'exp-hero' }, el('span', { class: 'muted num' }, fmtMeasure(e.measure, beforeV)),
+      el('span', { class: 'exp-new' }, ' → ', el('b', { class: 'num exp-big' }, fmtMeasure(e.measure, afterV)))),
+    values.length > 1 ? wipe(trendArt(values, { split: before.length })) : null,
     tiles.length ? el('div', { class: 'finish-tiles' }, tiles) : null,
     el('div', { class: 'card' }, el('p', {}, line)),
     el('p', { class: 'muted small' }, text('S584')),
     buttons);
 }
+
+const wipe = (node) => {
+  node.classList.add('wipe-in');
+  return node;
+};
 
 function tile(value, label) {
   return el('div', { class: 'finish-tile' }, el('span', { class: 'tile-value num' }, value), el('span', { class: 'tile-label muted small' }, label));

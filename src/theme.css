@@ -5748,3 +5748,77 @@ html[data-motion="reduced"] .wanted-trend .wt-dot {
 .check-file-main { display: flex; flex-direction: column; gap: 6px; background: none; border: 0; color: inherit; font: inherit; padding: 0; text-align: left; }
 .check-file-head { display: flex; justify-content: space-between; gap: 8px; }
 .check-squares { display: flex; gap: 3px; }
+
+/* ---- Coach animations (spec 3.3, stage 23) ---- */
+/* Running experiments and the day-end card: the dots fill one after another (40 ms each). */
+.dots14 .dot.on { animation: dot-fill 200ms ease-out both; animation-delay: calc(400ms + var(--i, 0) * 40ms); }
+/* Experiment result: arrow and new value slide in from the left; the line draws left to right. */
+.exp-new { display: inline-block; animation: slide-from-left 300ms ease-out both; animation-delay: 700ms; }
+.wipe-in { animation: wipe-right 300ms ease-out both; animation-delay: 400ms; }
+/* The day-end card opens out from under the done line (250 ms). */
+.day-end-card { transform-origin: top center; animation: unfold 250ms ease-out both; }
+/* Talent page: the stage bar fills to the current part; the check squares fill in order (250 ms). */
+.stage-seg.on { transform-origin: left center; animation: extend-right 250ms ease-out both; animation-delay: 400ms; }
+.check-squares .sq.on { animation: dot-fill 150ms ease-out both; animation-delay: calc(400ms + var(--i, 0) * 10ms); }
+
+@keyframes slide-from-left {
+  from { opacity: 0; transform: translateX(-16px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes wipe-right {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+
+@keyframes unfold {
+  from { opacity: 0; transform: scaleY(0.6); }
+  to { opacity: 1; transform: scaleY(1); }
+}
+
+html[data-motion="reduced"] .dots14 .dot.on,
+html[data-motion="reduced"] .exp-new,
+html[data-motion="reduced"] .wipe-in,
+html[data-motion="reduced"] .day-end-card,
+html[data-motion="reduced"] .stage-seg.on,
+html[data-motion="reduced"] .check-squares .sq.on,
+html[data-motion="reduced"] .gm-draw,
+html[data-motion="reduced"] .gm-card {
+  animation: none;
+}
+
+/* ---- Coach report top buttons, Ask your data, Growth map (5.20.1, 5.24, 5.25) ---- */
+.coach-top { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 4px 0 12px; }
+.coach-top-btn { min-height: 44px; font-size: 15px; }
+.row-off .row-label { color: var(--muted); }
+.answer-more { margin: 12px 0; line-height: 1.4; }
+.ask-rings { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; text-align: center; }
+.ask-ring { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.ask-ring svg { width: 40px; height: 40px; }
+.ask-ring .ring-track { fill: none; stroke: var(--muted); stroke-width: 3; opacity: 0.4; }
+.ask-ring .ring-fill { fill: none; stroke: var(--fg); stroke-width: 3; }
+.ask-moves .at-row { display: grid; grid-template-columns: 30% 1fr auto; gap: 8px; align-items: center; }
+.growth-page .gm-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.gm-period .off { opacity: 0.3; }
+.gm-period .link-btn { min-width: 32px; min-height: 44px; font-size: 18px; }
+.gm-numbers { position: relative; height: 26px; }
+.gm-num { position: absolute; top: 0; transform: translateX(-50%); width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--fg); background: none; color: inherit; font-size: 12px; padding: 0; }
+.gm-num.on { background: var(--fg); color: var(--bg); }
+.gm-num::after { content: ''; position: absolute; inset: -11px; }
+.gm-tracks { position: relative; display: flex; flex-direction: column; gap: 10px; }
+.gm-bands { position: absolute; inset: 0; pointer-events: none; }
+.gm-band { position: absolute; top: 0; bottom: 0; background: rgba(127, 127, 127, 0.12); border: 1px solid rgba(127, 127, 127, 0.35); }
+.gm-band.open { background: rgba(127, 127, 127, 0.22); }
+.gm-track { display: grid; grid-template-columns: 72px 1fr; align-items: center; position: relative; }
+.gm-name { padding-right: 6px; }
+.gm-art svg { width: 100%; height: auto; display: block; }
+.gm-line { fill: none; stroke: var(--fg); stroke-width: 1.5; }
+.gm-dot { fill: var(--fg); }
+.gm-on { fill: var(--fg); }
+.gm-late { fill: var(--muted); opacity: 0.6; }
+.gm-event { fill: var(--muted); font-size: 8px; text-anchor: middle; }
+.gm-draw { animation: wipe-right 300ms ease-out both; animation-delay: 400ms; }
+.gm-card { margin-top: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; animation: bump 300ms ease-out both; }
+.gm-more { padding-left: 72px; }
+.gm-period .link-btn { background: none; border: 0; color: inherit; }
+.gm-name { font-size: 13px; }

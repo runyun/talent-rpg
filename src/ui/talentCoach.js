@@ -79,7 +79,7 @@ export function checkRows(t, onTap) {
   return rows.map((r) => {
     const last = practicesOf(state, t).slice(-10);
     const squares = el('span', { class: 'check-squares', 'aria-hidden': 'true' },
-      last.map((rec) => el('span', { class: `sq${(rec.checksMissed || []).includes(r.check) ? '' : ' on'}` })));
+      last.map((rec, i) => el('span', { class: `sq${(rec.checksMissed || []).includes(r.check) ? '' : ' on'}`, style: `--i:${i}` })));
     const counts = r.before !== null && n >= 20
       ? el('span', { class: 'muted small num' }, `${r.before}/10 → `, el('b', {}, `${r.now}/10`))
       : el('span', { class: 'muted small num' }, `${r.now}/${r.n}`);

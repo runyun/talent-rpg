@@ -226,7 +226,7 @@ export function withSetting(t, type, setting) {
 }
 
 /** Planned days of a talent in a window by day type: { weekday: { planned, done }, weekend: ... }. */
-function plannedDays(state, t, from, to, now) {
+export function plannedDays(state, t, from, to, now) {
   const out = { weekday: { planned: 0, done: 0 }, weekend: { planned: 0, done: 0 } };
   const done = new Set(state.sessions.filter((r) => r.talentId === t.id && DAY_KINDS.includes(r.kind)).map(recordDate));
   const start = t.createdAt ? dateKey(new Date(t.createdAt)) : from;
@@ -564,7 +564,7 @@ export function analyze(state, now, names, { fmtDate = monthDay } = {}) {
   const still = [...byQ.values()].filter((l) => !shownKeys.has(`${l.key}|${l.talentId}`)).slice(0, 4);
   const nights = state.nights ? [...state.nights.keys()].filter((k) => k >= plusDays(from, -1) && k <= to).length : 0;
   return {
-    findings, learning: still, practices: practicesIn(state, from, to).length, nights,
+    findings, learning: still, learnAll: learning, practices: practicesIn(state, from, to).length, nights,
   };
 }
 

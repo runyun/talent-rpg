@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.6.0 (stage-23)
+
+Growth map, Ask your data, the coach animations and two new Copy data sections. No data schema change.
+
+- Coach report: Growth map › and Ask your data › at the top (L244).
+- Growth map (5.24): 8 weeks on one date axis, with ‹ › or a swipe for the 8 weeks before / after (not before the week of the first open). Tracks: each Active talent (5 at most, S619 shows the rest), Sleep, Wanted to and Events (L261, L262). Weeks where a finding or the turning point happened together are marked (3 at most, S599); a number opens what happened (S600, the K's Map line or S601) with a link to the finding. VoiceOver reads each track (S620).
+- Ask your data (5.25): Q01-Q08 in Practice, Balance and Change (L264). A question with too little data is gray with S603. An answer page has the conclusion, the evidence and its dates, one or two more lines, and Try for 14 days with Try it / Not for me when there is a suggestion. Answers are worked out when opened and never saved.
+- Animations (3.3): habit numbers count up; experiment dots fill one after another; on an experiment result the new value slides in and the line draws; the day-end card opens out; the stage bar and the check squares fill; Growth map tracks draw from left to right. Reduced turns them off.
+- Copy data for review (10): Experiments (talent, what changed, dates, measure before -> after, result, Keep / Go back) and Findings (code, talent, strength, both sides, count), before Old data.
+
 ## 1.5.0 (stage-22)
 
 The moment engine, learning stages, the turning-point warning and comparing with past you. No data schema change (the v11 fields are used: insightLog, stageLog, coachDayCard, settings.dayEndCard).
