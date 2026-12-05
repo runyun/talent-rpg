@@ -3,7 +3,9 @@
 
 import { el, mount } from '../dom.js';
 import { text, raw } from '../text.js';
-import { fromDateKey, isoWeekday, weekdayLabel } from '../time.js';
+import {
+  fmtDateKey, fromDateKey, isoWeekday, weekdayLabel,
+} from '../time.js';
 import { state, saveSettings } from '../store.js';
 import {
   currentPool, drawDate,
@@ -55,9 +57,17 @@ export function renderVaultSection() {
   const isLucky = (t) => lucky && lucky.length === 3 && lucky.slice().sort((a, b) => a - b).join() === t.numbers.join();
   const draws = visibleDraws();
   const last = draws[0];
-  // Past draws (S71): the 3 numbers and the pool, with your result when you had tickets.
+  // Past draws (S71): number, date, the 3 numbers, tickets and the pool, with your result.
   const drawRow = (d) => el('div', { class: 'row' },
-    el('span', { class: 'row-label num small' }, `${d.numbers.join(' · ')} · `, text('S71', { pool: d.poolBefore })),
+    el('span', { class: 'row-label num small' }, text('S71', {
+      draw: d.draw,
+      date: fmtDateKey(d.date),
+      a: d.numbers[0],
+      b: d.numbers[1],
+      c: d.numbers[2],
+      count: d.ticketCount,
+      pool: d.poolBefore,
+    })),
     el('span', { class: 'row-value muted small' }, resultLabel(d) || ''));
   return el('div', { class: 'vault' },
     el('section', { class: 'card vault-card' },

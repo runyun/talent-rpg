@@ -213,11 +213,9 @@ export function easesTomorrow(state, t, now) {
   return stepBack(t, t.target) !== t.target;
 }
 
-/** S340 shows after a step back until the talent's next counted practice. */
-export function showsWelcomeBack(state, t) {
-  if (!t.awayEasedAt) return false;
-  const since = fromDateKey(t.awayEasedAt).getTime();
-  return !state.sessions.some((r) => r.talentId === t.id && DAY_KINDS.includes(r.kind) && recordAt(r) >= since);
+/** S340 shows only on the day of a step back; S507 takes over from the next day (spec 6.16). */
+export function showsWelcomeBack(state, t, now = new Date()) {
+  return !!t.awayEasedAt && t.awayEasedAt === dateKey(now);
 }
 
 /** S507 (spec 6.16): coming back to awayFrom; { value, n } with n = passes still needed, or null. */

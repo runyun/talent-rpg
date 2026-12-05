@@ -1,4 +1,4 @@
-// All user-visible text (copy sheet for app 1.1.0). Keys are the copy codes (S346, L100, G14 ...).
+// All user-visible text (copy sheet for app 1.1.1). Keys are the copy codes (S346, L100, G14 ...).
 // Generated from the Text column of the copy sheet. Do not write sentences anywhere else in the app;
 // look them up with text() from text.js. Lists that the copy sheet separates with " · " are arrays.
 // Codes deleted in the copy sheet are not here and must not be reused.
@@ -20,7 +20,7 @@ export const S = {
   S66: "3 numbers from 1 to 14. Draws every Mon and Thu at 00:00.",
   S67: "Each ticket: jackpot (3 match) 1 in 364, prize (2 match) 33 in 364.",
   S68: "Every ticket adds 1 Mana to the pool. Jackpot tickets share it.",
-  S71: "Pool {pool}",
+  S71: "Draw #{draw} · {date}: {a} · {b} · {c} | {count} tickets | Pool {pool}",
   S79: "Focus or step changes: {count}",
   S87: "Try one week with Companions or the Vault off, then compare.",
   S88: "Change the focus only when the task itself changes.",
@@ -150,7 +150,7 @@ export const S = {
   S337: "Based on your estimate. Your first practice sets them.",
   S338: "{n} companions",
   S339: "{companionTalent} · Rank {rank}",
-  S340: "Welcome back · eased one step",
+  S340: "Eased one step · each pass brings it back",
   S341: "First practice · do your best once",
   S342: "How far did you get?",
   S343: "Filled in from your guess. Your ranks are cut from this number.",
@@ -296,7 +296,7 @@ export const S = {
   S496: "Rings show the Lv at the end of each period.",
   S497: "Lv {lv}",
   S498: "↑ Lv {lv}",
-  S499: "+{m}",
+  S499: "+{m} · {total}",
   S500: "Jackpot ×{n}",
   S501: "Any time today. Warm up first if you like.",
   S502: "Warm up or practice first. One try counts.",
@@ -488,7 +488,7 @@ export const L = {
   L220: ["Sleep on time", "Parts practiced", "Wanted to", "Focus or step changes"],
   L221: "Status",
   L223: ["The Ascendant", "Your edition"],
-  L224: ["Quest", "Growth", "World", "Rest", "Ring forecast", "In brief", "companions"],
+  L224: ["Quest", "Growth", "World", "Rest", "The analysis", "A heads-up", "Ring forecast", "In brief", "companions"],
   L225: "Start today",
   L226: "Read",
   L227: "Each step",

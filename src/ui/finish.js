@@ -157,7 +157,9 @@ function tiles(view, t, { part = true, best = true, mana = true } = {}) {
   if (mana && view.manaGained > 0) {
     const pic = svg(MANA_ICON, '0 0 24 24');
     pic.classList.add('mana-icon');
-    out.push(tile(pic, text('S499', { m: view.manaGained }), raw('L174')[1]));
+    // S499 "+10 · 235": the total after it in secondary gray.
+    const [gain, ...rest] = text('S499', { m: view.manaGained, total: fmtNumber(state.player.mana || 0, true) }).split(' · ');
+    out.push(tile(pic, el('span', {}, gain, rest.length ? el('span', { class: 'muted' }, ` · ${rest.join(' · ')}`) : null), raw('L174')[1]));
   }
   return out.length ? el('div', { class: 'finish-tiles' }, out) : null;
 }

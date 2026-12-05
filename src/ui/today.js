@@ -150,14 +150,17 @@ function ringAlt(dim, ring) {
     el('span', { class: 'dalt-lv num' }, text('S497', { lv }), more ? el('span', { class: 'dalt-next' }, ` →${ring.maxLv}`) : null));
 }
 
-/** Orbit (theme 13): the five rings as one set of circles, Sleep outside, Spiritual inside. */
+/**
+ * Orbit (theme 13): the five rings as one set of circles, Sleep outside, Spiritual inside; each
+ * circle is closed (5 segments from 12 o'clock, spec 3.2).
+ */
 function orbitArt(rings) {
   let marks = '';
   DIMENSIONS.forEach((d, k) => {
     const r = 46 - k * 8;
     const c = 2 * Math.PI * r;
     const gap = 3;
-    const seg = (c * 0.86) / 5;
+    const seg = c / 5;
     const ring = rings[d] || { lv: 0, progress: 0 };
     const lv = ring.lv || 0;
     const pos = ring.pos !== undefined ? ring.pos : lv + (lv < 5 ? ring.progress || 0 : 0);
@@ -169,7 +172,7 @@ function orbitArt(rings) {
       const b = Math.min(1, to - i);
       if (b <= a + 1e-6) return '';
       const l = len * (b - a);
-      const off = -(c * 0.14 + i * seg + len * a);
+      const off = -(gap / 2 + i * seg + len * a);
       return `<circle class="${cls}" cx="50" cy="50" r="${r}" fill="none" stroke-width="${width}" stroke-dasharray="${l.toFixed(1)} ${(c - l).toFixed(1)}" stroke-dashoffset="${off.toFixed(1)}" transform="rotate(-90 50 50)"/>`;
     };
     for (let i = 0; i < 5; i += 1) {
@@ -445,13 +448,13 @@ function checksPart(t) {
       checks.map((c) => el('span', { class: 'check-line' }, el('span', { class: 'check-mark', 'aria-hidden': 'true' }, '✓'), el('span', { class: 'check-text' }, c)))));
 }
 
-/** The top line of the big card, one at most (5.1.1 item 1): S486 > S507 > S340 > S412. */
+/** The top line of the big card, one at most (5.1.1 item 1): S486 > S340 > S507 > S412. */
 function topLine(t, now, kind) {
   if (!cur.preview && kind === 'task') {
     if (easesTomorrow(state, t, now)) return el('p', { class: 'card-top small warn-box' }, text('S486', { value: fmtValue(t, t.target) }));
+    if (showsWelcomeBack(state, t, now)) return el('p', { class: 'card-top small' }, text('S340'));
     const back = comingBack(t);
     if (back) return el('p', { class: 'card-top small' }, text('S507', { value: fmtValue(t, back.value), n: back.n }));
-    if (showsWelcomeBack(state, t)) return el('p', { class: 'card-top small' }, text('S340'));
   }
   if (oneThingOf(now) === t.id) return oneThingTop(t, now);
   return null;

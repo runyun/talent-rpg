@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.1.1 (stage-18, spec of 2026-12-05)
+
+Stage 18 brought up to the updated spec. No data schema change (new optional field: player.paperToday).
+
+- Orbit (spec 3.2): the circles have no gap; the five part icons stand in one column on the left of the circles, outer ring first, each with its Lv on its left. On the last grace day that line is inverted.
+- Easing (spec 6.16): S340 ("Eased one step · each pass brings it back") shows only on the day of the step back; S507 takes over from the next day. The big card's top line order is S486 > S340 > S507.
+- The Ascendant (spec 5.22): the paper of the day is kept as it was printed (player.paperToday: issue, stories with their words, ring forecast), ready to open again from This week; the next day's paper replaces it.
+- Finish screen: the Mana tile reads `+10 · 235` (S499, the total in gray).
+- Vault: each past draw reads `Draw #12 · Dec 3: 2 · 7 · 11 | 9 tickets | Pool 40` (S71).
+- Copy: S71, S340, S499 and L224 updated to the copy sheet.
+
 ## 1.1.0 (stage-18)
 
 The daily paper, easing by scheduled days, and a clearer big card. No data schema change (new optional fields: talent.awayFrom, talent.awayEases, talent.missedScheduled, player.paperShown, player.paperLog).
