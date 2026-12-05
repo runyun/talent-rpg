@@ -4,20 +4,86 @@
 // or year is saved as a monthly review when it is shown, and opened later from that copy.
 
 import { el, mount, svg } from '../dom.js';
-import { text, raw } from '../text.js';
+import {
+  text, raw, coach, coachLines,
+} from '../text.js';
 import {
   addDays, dateKey, fromDateKey, hhmmFromMinutes, monthDay, startOfDay, weekdayDate,
 } from '../time.js';
 import {
-  state, savePlayer, saveWeek, weekRecord, loadReviews, saveReview, getReview,
+  state, savePlayer, saveWeek, weekRecord, loadReviews, saveReview, getReview, talentById,
 } from '../store.js';
 import {
-  dueScreen, markShown, lastWeek, defaultOneThing, buildReview,
+  dueScreen, markShown, lastWeek, buildReview,
 } from '../model/periods.js';
 import { DIMENSIONS, dimLabel, allRings } from '../model/dims.js';
 import { dimIcon, dimRing, ringLabel } from './icons.js';
 import { backButton } from './widgets.js';
 import { app } from './app.js';
+import { coachData, startExperiment } from './coach.js';
+import { canStart, newExperiment, runningOf, dayOf } from '../model/experiments.js';
+
+/**
+ * This week's experiment (5.19 page 2, 6.22): the change with the biggest effect is picked (a bold
+ * card, ✓); the 2nd and 3rd and No change this week below. Talents with a running experiment are
+ * not listed (S588). Without any suggestion: S572 only. Returns { node, start() -> id | null }.
+ */
+function weekExperiments(now) {
+  const data = coachData(now);
+  const free = runningOf(state.player).length < 3;
+  const list = free ? data.findings.filter((f) => f.suggestion && !f.suggestion.dismissed && f.talentId
+    && canStart(state.player, f.talentId).ok).slice(0, 3) : [];
+  const running = runningOf(state.player)[0];
+  const runLine = running ? el('p', { class: 'muted small' }, text('S588', { talent: (talentById(running.talentId) || {}).name, n: dayOf(state.player, running, now) })) : null;
+  const head = [el('p', { class: 'period-q-head' }, el('b', {}, text('S586'))), el('p', { class: 'muted small' }, text('S587'))];
+  if (!list.length) {
+    const near = data.learning[0];
+    return {
+      node: el('div', { class: 'period-q' }, el('p', { class: 'period-q-head' }, el('b', {}, text('S586'))),
+        el('p', { class: 'muted small' }, text('S572', { n: near ? Math.max(1, near.need - near.have) : 4 })), runLine),
+      start: async () => null,
+    };
+  }
+  let picked = 0;
+  const vars = (f) => ({ talent: (talentById(f.talentId) || {}).name, ...f.vars, ...f.suggestion.vars });
+  const words = (f) => coachLines(f.key, 'try', vars(f)).join(' · ');
+  const nodes = [];
+  const mark = () => nodes.forEach((n, i) => {
+    n.classList.toggle('on', i === picked);
+    n.setAttribute('aria-pressed', i === picked ? 'true' : 'false');
+  });
+  const choose = (i) => () => {
+    picked = i;
+    mark();
+  };
+  const f0 = list[0];
+  const result = monthDay(addDays(startOfDay(now), 14));
+  nodes.push(el('button', { type: 'button', class: 'card exp-pick on', onclick: choose(0) },
+    el('span', { class: 'muted small' }, `◆ ${vars(f0).talent}`), el('span', { class: 'exp-pick-check', 'aria-hidden': 'true' }, '✓'),
+    el('b', { class: 'exp-pick-words' }, words(f0)),
+    el('span', { class: 'muted small' }, `${text('S614', { talent: vars(f0).talent, n: f0.n })} · ${result}`)));
+  const rows = list.slice(1).map((f, k) => {
+    const n = el('button', { type: 'button', class: 'row row-tap exp-pick-row', onclick: choose(k + 1) },
+      el('span', { class: 'circle', 'aria-hidden': 'true' }), el('span', { class: 'row-main row-label' }, words(f)),
+      el('span', { class: 'muted small num' }, f.main));
+    nodes.push(n);
+    return n;
+  });
+  const none = el('button', { type: 'button', class: 'row row-tap exp-pick-row', onclick: choose(list.length) },
+    el('span', { class: 'circle', 'aria-hidden': 'true' }), el('span', { class: 'row-main row-label' }, raw('L254')));
+  nodes.push(none);
+  mark();
+  return {
+    node: el('div', { class: 'period-q' }, ...head, nodes[0], el('div', { class: 'group-card' }, rows, none), runLine),
+    start: async () => {
+      const f = list[picked];
+      if (!f) return null;
+      const exp = newExperiment(state, f, new Date(), coach(f.key, 'short', vars(f)));
+      await startExperiment(exp);
+      return exp.id;
+    },
+  };
+}
 
 const GRID_ICON = '<rect x="4" y="4" width="7" height="7" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="13" y="4" width="7" height="7" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="4" y="13" width="7" height="7" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="13" y="13" width="7" height="7" fill="none" stroke="currentColor" stroke-width="1.6"/>';
 
@@ -65,7 +131,7 @@ const mainButton = (label, onClick) => el('button', { type: 'button', class: 'bt
 function weekPage1(w, onNext) {
   const lines = w.lines.map((x) => {
     if (x.kind === 'lv') return factRow(dimRing(x.dim, { lv: x.lv, progress: 0, last: false }, { size: 22 }), text('S364', { dimension: dimLabel(x.dim), lv: x.lv }));
-    if (x.kind === 'one') return factRow('◆', text('S432', { talent: x.talent }), `${x.n} of 7 days`);
+    if (x.kind === 'exp') return factRow('◆', text('S589', { talent: x.talent }), raw('L252')[x.result]);
     if (x.kind === 'best') return factRow(x.dim ? dimIcon(x.dim) : '↑', text('S433', { talent: x.talent }), x.value);
     if (x.kind === 'met') return factRow('', text('S541', { n: x.n }), el('span', { class: 'period-dims' }, x.dims.map((d) => dimIcon(d))));
     return factRow(dimIcon('sleep'), text('S435'), `${hhmmFromMinutes(x.old)} → ${hhmmFromMinutes(x.new)}`);
@@ -90,8 +156,6 @@ function weekPage2(w, now, { pageCount, onBack, onStart }) {
   const thisWeek = dateKey(startOfDay(now));
   const lastKey = w.from;
   const lastRec = weekRecord(lastKey);
-  const def = defaultOneThing(state, now, lastRec.oneThing, w.fresh);
-  let picked = def ? def.id : null;
   let wanted = typeof lastRec.wantedTo === 'number' ? lastRec.wantedTo : null;
   const L198 = raw('L198');
 
@@ -110,24 +174,7 @@ function weekPage2(w, now, { pageCount, onBack, onStart }) {
     },
   }, String(v)));
 
-  const active = state.talents.filter((t) => t.role === 'active');
-  const pills = active.map((t) => {
-    const b = el('button', {
-      type: 'button',
-      class: `pill pill-wrap${picked === t.id ? ' on' : ''}`,
-      'aria-pressed': picked === t.id ? 'true' : 'false',
-    }, t.name, def && def.easiest && def.id === t.id ? el('span', { class: 'pill-tag small' }, ` ${raw('L200')}`) : null);
-    b.addEventListener('click', () => {
-      picked = picked === t.id ? null : t.id;
-      pills.forEach((p, i) => {
-        const on = active[i].id === picked;
-        p.classList.toggle('on', on);
-        p.setAttribute('aria-pressed', on ? 'true' : 'false');
-      });
-    });
-    return b;
-  });
-
+  const pick = weekExperiments(now);
   const page = el('section', { class: 'full period fade-in' },
     el('p', { class: 'muted small' }, text('S429', { date: weekdayDate(now), n: w.week })),
     el('h1', { class: 'big-title' }, raw('L218')),
@@ -135,12 +182,12 @@ function weekPage2(w, now, { pageCount, onBack, onStart }) {
       el('p', { class: 'period-q-head' }, el('b', {}, text('S436')), el('span', { class: 'muted small' }, L198[0])),
       el('div', { class: 'score-row' }, circles),
       el('div', { class: 'score-ends muted small' }, el('span', {}, L198[1]), el('span', {}, L198[2]))),
-    active.length ? el('div', { class: 'period-q' },
-      el('p', { class: 'period-q-head' }, el('b', {}, text('S437')), el('span', { class: 'muted small' }, L198[0])),
-      el('div', { class: 'pill-wrap-row' }, pills)) : null,
+    pick.node,
     el('div', { class: 'full-bottom' },
       mainButton(raw('L199')[0], async () => {
-        await saveWeek({ ...weekRecord(thisWeek), oneThing: picked });
+        // The picked change starts as an experiment (6.22, 7.15); No change starts nothing.
+        const id = await pick.start();
+        await saveWeek({ ...weekRecord(thisWeek), experimentId: id });
         onStart();
       }),
       dots(pageCount, pageCount - 1)));
@@ -231,8 +278,7 @@ export async function renderPeriod(root, due, onDone) {
   let week = null;
   const weekData = () => {
     if (!week) {
-      const lastRec = weekRecord(dateKey(addDays(startOfDay(now), -7)));
-      week = { ...lastWeek(state, now, lastRec.oneThing), lvs: lvsNow(now) };
+      week = { ...lastWeek(state, now), lvs: lvsNow(now) };
     }
     return week;
   };
@@ -275,7 +321,7 @@ export async function reviewCount() {
 export async function renderReviews(root) {
   const list = (await loadReviews()).reverse();
   mount(root, el('section', { class: 'page fade-in' },
-    el('div', { class: 'page-top' }, backButton(() => app.back())),
+    el('div', { class: 'page-top' }, backButton(() => app.back(), raw('L243')[0])),
     el('h1', { class: 'page-title' }, raw('L243')[6]),
     el('p', { class: 'muted small' }, text('S496')),
     el('div', { class: 'group' }, el('div', { class: 'group-card' }, list.map((r) => el('button', {

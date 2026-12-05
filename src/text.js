@@ -7,7 +7,7 @@
 // - Count 1 uses the singular of the following plural noun; any other count uses the plural.
 
 import {
-  S, E, C, L, G, H, X, D, TI, W, N, T, ITEMS,
+  S, E, C, L, G, H, X, D, TI, W, N, T, K, Q, ITEMS,
 } from './strings.js';
 
 const TABLES = [S, E, L, X];
@@ -199,5 +199,24 @@ export function tip(key) {
 }
 
 export const TIP_KEYS = Object.keys(T);
+
+/** A coach line (copy sheet part 16): K{nn}'s field filled, or null when it has none. */
+export function coach(key, field, vars = {}) {
+  const k = K[key];
+  return k && k[field] ? fill(k[field], vars) : null;
+}
+
+/** A coach column that holds several lines (Try): each filled. */
+export function coachLines(key, field, vars = {}) {
+  const k = K[key];
+  const v = k && k[field];
+  if (!v) return [];
+  return (Array.isArray(v) ? v : [v]).map((t) => fill(t, vars));
+}
+
+/** A question of the Q series, filled. */
+export function question(key, vars = {}) {
+  return Q[key] ? fill(Q[key].question, vars) : null;
+}
 
 export { ITEMS };

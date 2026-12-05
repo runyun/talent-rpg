@@ -367,6 +367,57 @@ export const S = {
   S523: "No titles yet. Each one shows how to earn it.",
   S525: "Order on {daytype}",
   S606: "No. {n} \u00b7 {headline}",
+  S569: "From {a} practices and {b} nights \u00b7 updated {date}",
+  S570: "These happen together in your data. That's a strong hint, not proof.",
+  S571: "{n} more {what} and I can tell",
+  S572: "First finding in about {n} practices",
+  S573: "I only say something once your own data shows it. Until then, here's what I'm watching.",
+  S574: "Helps most: answer the morning sleep question, and tick the checks you missed.",
+  S575: "I'll tell you on {date} if it helped. You can undo it any time.",
+  S576: "Got it. I won't suggest this for 8 weeks.",
+  S577: "Start a 14-day experiment?",
+  S578: "Holds at {value}",
+  S579: "On your big card",
+  S580: "Everything else works as usual. End it any time \u2014 nothing is lost.",
+  S581: "\u25c6 Experiment \u00b7 {short} \u00b7 day {n} of 14",
+  S582: "End the {talent} experiment now? You'll see what it shows so far.",
+  S583: "Experiment \u00b7 {talent} \u00b7 {start}\u2013{end}",
+  S584: "Saved in Coach report \u00b7 Past experiments",
+  S585: "Not enough difference to tell. Keeping it or going back are both fine.",
+  S586: "One change for this week",
+  S587: "Picked from your last 4 weeks. Biggest effect first.",
+  S588: "{talent}'s experiment keeps running \u00b7 day {n} of 14",
+  S589: "{talent} \u00b7 experiment",
+  S590: "\u25c6 Experiment \u00b7 day {n} of 14",
+  S591: "{stage} \u00b7 day {n}",
+  S592: "Form first. Keep the steps small while the checks settle.",
+  S593: "Passing steadily. You're ready for more.",
+  S594: "The number has held at {value} for {n} days. Change what you practice, not how hard.",
+  S595: "Back after a pause. Three passes before adding more.",
+  S596: "Next: {action}",
+  S597: "{before} \u2192 {now}",
+  S598: "At week {n}: {talent} {a} steps, {talent2} {b} steps.",
+  S599: "Tap a marked week to see what happened.",
+  S600: "Week of {date}",
+  S601: "In the same week: {events}.",
+  S602: "Answers come from your own practices only.",
+  S603: "Needs {n} more {what}",
+  S604: "Experiment day {n}: {progress}",
+  S605: "{finding} is now clear: {a} of {b}.",
+  S609: "A short note from your data when your day is done.",
+  S610: "Experiment \u00b7 day {n}",
+  S611: "{n} findings",
+  S612: "\u00b7 try it as your focus \u203a",
+  S613: "{n} more \u203a",
+  S614: "{talent} \u00b7 {n} practices",
+  S615: "Only a hint so far \u2014 {n} more practices make it clear.",
+  S616: "One experiment per talent at a time. This one can start after {date}.",
+  S617: "Experiment started \u00b7 result on {date}",
+  S618: "Day {n} \u00b7 {a} practices so far",
+  S619: "{n} more talents \u203a",
+  S620: "{name}: from {a} to {b} over 8 weeks",
+  S621: "Too few practices to tell.",
+  S622: "Three experiments are running. One can start after {date}.",
   S607: "Showing only this part.",
   S608: "Tap one to practice it anyway.",
   S230_GOAL_LINE: ["My goal: {goal}.", "I haven't picked a goal yet, so suggest one."],
@@ -526,6 +577,8 @@ export const L = {
   L191: ["Rest today", "Rest day"],
   L192: ["Yes", "Not quite"],
   L194: ["weekday", "weekend"],
+  // {daytype} of the coach lines (copy sheet part 16, its notes); not yet a row of its own.
+  L194coach: ["Weekdays", "Weekends"],
   L195: "Close",
   L196: ["All", "Earned", "Not yet"],
   L197: ["Last week", "New week", "New month", "New quarter", "New year"],
@@ -567,6 +620,20 @@ export const L = {
   L241: "Joined today",
   L242: "In Today",
   L243: ["Coach report", "Running", "Findings \u00b7 biggest first", "Habits last week", "Still learning", "Past experiments", "Past months"],
+  L244: ["Growth map \u203a", "Ask your data \u203a"],
+  L245: ["CLEAR", "HINT"],
+  L246: "Back to Today",
+  L247: ["What it means", "Try for 14 days"],
+  L248: ["Try it", "Not for me"],
+  L249: ["Focus", "Today's target", "Step", "Anchor", "Bedtime", "Schedule", "Status", "Result"],
+  L250: "Start experiment",
+  L251: "End experiment",
+  L252: ["It helped", "No clear change", "Ended early"],
+  L253: ["Keep it", "Go back to {old}"],
+  L254: "No change this week",
+  L255: ["Stage", "Start", "Climb", "Plateau", "Recover"],
+  L270: ["changed its focus", "made the step smaller", "moved its anchor", "took a rest"],
+  L271: ["practices", "nights", "planned days", "weeks", "Not yet tries"],
   L266: "Today's paper",
   L267: ["Today", "Not today"],
   L268: ["Off on weekends", "Off on weekdays", "Rest day"],
@@ -590,7 +657,7 @@ export const G = {
   G25: {"group": "Practice", "title": "Anchors", "text": "Each talent comes after a moment in your day, like \"after dinner\", or right after another talent. Weekdays and weekends can differ. Today lists your day in that order.", "unlock": null},
   G26: {"group": "Growth", "title": "Five rings", "text": "A ring fills with your practices in the last 14 days, up to 2 a day for each talent (the second one 3+ hours later). It only eases after 2 days without that part.", "unlock": null},
   G27: {"group": "Records", "title": "Week start", "text": "Each Sunday, a short look at last week and one change to try this week. Not saved.", "unlock": null},
-  G28: {"group": "Records", "title": "Check-up", "text": "What last week's numbers suggest, with a link to change it. Updates every Sunday.", "unlock": "After your first week."},
+  G28: {"group": "Records", "title": "Coach report", "text": "Your own data, put together: what it shows, what to try, and how your experiments went.", "unlock": "After your first practice."},
   G29: {"group": "Records", "title": "Monthly review", "text": "On the 1st, a look back at last month, saved in Me. Each quarter and year too.", "unlock": "After your first month."},
   G30: {"group": "Records", "title": "Titles", "text": "35 titles for things you did. Pick one you earned to show it on Today.", "unlock": null},
   G31: {"group": "Gestures", "title": "Tap a ring", "text": "In Today, shows only that part's talents. Tap it again to see everything.", "unlock": null},
@@ -600,6 +667,7 @@ export const G = {
   G35: {"group": "Gestures", "title": "Pull down on Today", "text": "Shows tomorrow's plan.", "unlock": null},
   G36: {"group": "Gestures", "title": "Tap the date", "text": "Shows this week at a glance. Tap a day to open it in History.", "unlock": null},
   G37: {"group": "Practice", "title": "Take a break", "text": "Rest up to 7 days in a row, once a month. Rings don't drop and targets don't step back. End it any time.", "unlock": null},
+  G38: {"group": "Records", "title": "Experiments", "text": "Try one change for 14 days. At the end you see what it did, then keep it or go back. One per talent at a time.", "unlock": "After your first practice."},
 };
 
 // How it works, in display order: title, text, example.
@@ -764,6 +832,204 @@ export const T = {
   T30: {"dim": "spiritual", "text": "Evenings, I ask myself what mattered today."},
   T31: {"dim": "spiritual", "text": "I don't wait to feel ready. I start, and it comes."},
   T32: {"dim": "spiritual", "text": "I share one thing I learned with someone. It sticks better."},
+};
+
+// Coach (copy sheet part 16): analyses K01-K14 and their experiment lines; questions Q01-Q08.
+export const K = {
+  "K01": {
+   "title": "Not yet days miss {check}",
+   "detail": "{check} was missed on {a} of {b} Not yet days, and {c} of {d} passes.",
+   "also": "Also: Speed, sleep and anchor look the same on both kinds of days.",
+   "meaning": "When {check} slips, the practice falls apart. More speed won't fix that yet.",
+   "try": [
+    "Focus becomes {check}",
+    "Today's target holds at {value}"
+   ],
+   "short": "{check} first",
+   "measure": "{check} missed on Not yet days",
+   "finish": "{check} held again. {a} of {b} since the switch.",
+   "progress": "{check} missed {a} of {b} times so far (before: {c} of {d}).",
+   "result": "{check} stays your focus. Once you pass 5 more times with it, I'll suggest the next one.",
+   "findFinish": "{check} slipped again. That's {a} of {b} Not yet days."
+  },
+  "K02": {
+   "title": "On-time nights, better next day",
+   "detail": "After on-time nights you passed {p}% ({a}). After late ones, {q}% ({b}).",
+   "map": "Bedtimes scattered that week ({a} of 7 on time).",
+   "meaning": "{talent} feels the night before.",
+   "try": [
+    "Bedtime target {old} \u2192 {new}"
+   ],
+   "short": "earlier bed",
+   "measure": "Next-day pass rate",
+   "finish": "Passed after an on-time night. That's {a} of {b}.",
+   "progress": "On time {a} of {b} nights so far.",
+   "result": "The earlier bedtime stays.",
+   "findFinish": "Passed after an on-time night. That's {a} of {b}."
+  },
+  "K03": {
+   "title": "Shorter gaps work better",
+   "detail": "After 1 day off you passed {p}%. After 3 or more, {q}%.",
+   "meaning": "Practice that comes back sooner sticks better.",
+   "try": [
+    "{daytype}: Off \u2192 {anchor}"
+   ],
+   "short": "{daytype} on",
+   "measure": "Pass rate",
+   "finish": "Back within a day, and passed. {a} of {b} like this.",
+   "progress": "{a} practices so far, longest gap {m} days.",
+   "result": "{daytype} stay on."
+  },
+  "K04": {
+   "title": "{daytype} miss {anchor}",
+   "detail": "{daytype}: {a} of {b} done at {anchor}. {other}: {c} of {d}.",
+   "meaning": "{anchor} doesn't happen on {daytype} for you.",
+   "try": [
+    "{daytype} anchor: {old} \u2192 {new}"
+   ],
+   "short": "{daytype} at {new}",
+   "measure": "{daytype} done",
+   "finish": "Done at {new} again. {a} of {b} since the switch.",
+   "progress": "{a} of {b} {daytype} done so far.",
+   "result": "{talent} stays at {new} on {daytype}."
+  },
+  "K05": {
+   "title": "{talent} feels easy",
+   "detail": "Passed {a} of your last {b}.",
+   "meaning": "Growth happens near the edge, where some tries don't pass.",
+   "try": [
+    "Step {old} \u2192 {new}"
+   ],
+   "short": "bigger step",
+   "measure": "Pass rate",
+   "finish": "Another pass at the bigger step. {a} of {b}.",
+   "progress": "Passed {a} of {b} so far.",
+   "result": "The bigger step stays.",
+   "findFinish": "Another easy pass. {a} of {b}."
+  },
+  "K06": {
+   "title": "{talent} feels hard",
+   "detail": "Passed {a} of your last {b}.",
+   "detailB": "You chose Hard on {a} of your last {b} passes.",
+   "meaning": "A smaller step keeps you at the edge without stalling.",
+   "try": [
+    "Step {old} \u2192 {new}"
+   ],
+   "short": "smaller step",
+   "measure": "Pass rate",
+   "finish": "{a} of {b} passed at the smaller step.",
+   "progress": "Passed {a} of {b} so far.",
+   "result": "The smaller step stays.",
+   "findFinish": "Not yet again: {a} of the last {b}."
+  },
+  "K07": {
+   "title": "Rank {rank} around {date}",
+   "detail": "At {n} practices a week. At {m}, {date2}."
+  },
+  "K08": {
+   "title": "More practice, less want",
+   "detail": "Practices went from {a} to {b} a week. Wanted to went from {x} to {y}.",
+   "map": "Practice went up and Wanted to went down.",
+   "meaning": "Pushing more is costing the part you enjoy.",
+   "try": [
+    "{talent} rests for 2 weeks, target kept"
+   ],
+   "short": "a rest",
+   "measure": "Wanted to",
+   "progress": "Wanted to is {x} so far.",
+   "result": "Wanted to is back to {y}. {talent} is waiting in Talents when you want it."
+  },
+  "K09": {
+   "title": "Plateau \u00b7 day {n}",
+   "detail": "{value} for {n} days. {check} is your weakest check: {a} of the last 10.",
+   "meaning": "The number is holding. Change what you practice, not how hard.",
+   "try": [
+    "Focus becomes {check}",
+    "Step {old} \u2192 {new}",
+    "Today's target holds"
+   ],
+   "short": "{check} first",
+   "measure": "{check} done",
+   "finish": "{check}: {a} of the last 10 now.",
+   "progress": "{check} done {a} of {b} times so far.",
+   "result": "{check} stays your focus. The target moves again from today."
+  },
+  "K10": {
+   "title": "Rest pays off",
+   "detail": "After rest days, your first practice passed {p}% of the time. Other days: {q}%.",
+   "meaning": "Planned rest helps you more than it costs."
+  },
+  "K11": {
+   "title": "Your {anchor} got crowded",
+   "detail": "Since {event}, Quick went from {a} to {b} a week and Wanted to from {x} to {y}.",
+   "titleB": "Keeping up got harder",
+   "detailB": "Quick went from {a} to {b} a week and Wanted to from {x} to {y}.",
+   "map": "{event}. Quick went up that week.",
+   "meaning": "Easy to fix before it wears you out.",
+   "tryOneOf": [
+    "{talent}: {old} \u2192 {new}",
+    "{talent} rests for 2 weeks, target kept"
+   ],
+   "short": "a lighter {anchor}",
+   "measure": "Wanted to",
+   "progress": "Quick {a} a week so far.",
+   "result": "The lighter evening stays."
+  },
+  "K12": {
+   "title": "{check} is solid",
+   "detail": "Done {a} of the last 10 times.",
+   "meaning": "It's a habit now. There's room for a new check.",
+   "try": [
+    "Swap {check} for a new one"
+   ],
+   "short": "a new check",
+   "result": "{check} moved to Retired checks.",
+   "findFinish": "{check} done again: {a} of the last 10."
+  },
+  "K13": {
+   "title": "You've been here before",
+   "detail": "Your last plateau ({talent2}, {month}) ended after {n} days, right after you {change}.",
+   "detailB": "Your last plateau ({talent2}, {month}) ended after {n} days."
+  },
+  "K14": {
+   "title": "{talent} and past you",
+   "detail": "At week {n}, {talent} has moved {a} steps. {talent2} had moved {b}."
+  }
+};
+
+export const Q = {
+  "Q01": {
+   "group": "Practice",
+   "question": "When do I practice best?"
+  },
+  "Q02": {
+   "group": "Practice",
+   "question": "Why is {talent} stuck?"
+  },
+  "Q03": {
+   "group": "Practice",
+   "question": "Which check matters most?"
+  },
+  "Q04": {
+   "group": "Balance",
+   "question": "Am I doing too much?"
+  },
+  "Q05": {
+   "group": "Balance",
+   "question": "Which part needs me most?"
+  },
+  "Q06": {
+   "group": "Change",
+   "question": "What changed since last month?"
+  },
+  "Q07": {
+   "group": "Change",
+   "question": "Did my experiments work?"
+  },
+  "Q08": {
+   "group": "Change",
+   "question": "Does sleep change my {talent}?"
+  }
 };
 
 // Item names. Theme names follow the theme order of the copy sheet.

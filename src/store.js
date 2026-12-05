@@ -7,6 +7,7 @@ import {
 import { dateKey } from './time.js';
 import { recordAt } from './model/records.js';
 import { setDrawSchedule } from './model/vault.js';
+import { closeOrphans } from './model/experiments.js';
 
 export const state = {
   db: null,
@@ -101,7 +102,7 @@ export async function saveWeek(week) {
 /** A week record (spec 4.7): weekStart is the Sunday that starts it. */
 export function weekRecord(wk) {
   return state.weeks.get(wk) || {
-    weekStart: wk, oneThing: null, wantedTo: null, restUsed: [], schema: 8,
+    weekStart: wk, experimentId: null, wantedTo: null, restUsed: [], schema: 8,
   };
 }
 
@@ -149,11 +150,13 @@ export async function deleteTalent(talentId, relinked = []) {
   }
   const p = state.player;
   const gone = new Set((p.keepsakes || []).filter((k) => k.talentId === talentId).map((k) => k.id));
-  const player = {
+  const p1 = {
     ...p,
     keepsakes: (p.keepsakes || []).filter((k) => !gone.has(k.id)),
     owned: { ...p.owned, keepsakes: ((p.owned && p.owned.keepsakes) || []).filter((id) => !gone.has(id)) },
   };
+  // Its running experiment ends without a result (6.22).
+  const player = closeOrphans(p1, state.talents.filter((t) => t.id !== talentId)) || p1;
   const stores = ['talents', 'player', ...byTalent];
   await transact(state.db, stores, (tx) => {
     tx.objectStore('talents').delete(talentId);
@@ -170,8 +173,11 @@ export async function deleteTalent(talentId, relinked = []) {
 }
 
 /** Save changed talents and the player together. */
-export async function applyUpdates({ talents = [], player = null }) {
-  if (!talents.length && !player) return;
+export async function applyUpdates({ talents = [], player: given = null }) {
+  if (!talents.length && !given) return;
+  // A talent that became Dormant (not by its experiment) or Mastered ends its experiment (6.22).
+  const after = state.talents.map((t) => talents.find((x) => x.id === t.id) || t);
+  const player = closeOrphans(given || state.player, after) || given;
   await transact(state.db, ['talents', 'player'], (tx) => {
     for (const t of talents) tx.objectStore('talents').put(t);
     if (player) tx.objectStore('player').put(player);

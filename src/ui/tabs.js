@@ -28,6 +28,7 @@ import {
   backButton, group, navRow, infoRow, toggle, openSheet, closeSheet, showNote, segmented, explain, cancelButton,
 } from './widgets.js';
 import { app } from './app.js';
+import { coachRowValue } from './coach.js';
 
 // ---- World ----
 
@@ -170,7 +171,7 @@ export async function renderMe(root) {
     el('header', { class: 'page-head-tab me-head' }, el('h1', { class: 'big-title' }, raw('L81')[3]), mana ? manaHead() : null),
     partsCard(now),
     group(L142[0], [
-      disclosed('checkup') || state.sessions.length ? navRow(L82[0], null, () => app.checkup()) : null,
+      disclosed('checkup') || state.sessions.length ? navRow(L82[0], coachRowValue(now), () => app.coach()) : null,
       navRow(L82[1], null, () => app.history()),
       disclosed('titles') ? navRow(L82[2], text('S425', titles), () => app.titles()) : null,
     ]),

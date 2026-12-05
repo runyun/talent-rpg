@@ -69,7 +69,7 @@ function openStory(o, close) {
     case 'titles': app.titles(); break;
     case 'appearance': app.appearance(); break;
     case 'room': app.room(); break;
-    case 'checkup': app.checkup(); break;
+    case 'checkup': app.coach(); break;
     case 'history': app.history(); break;
     case 'companion': app.companion(o.arg); break;
     case 'world': app.tab('world'); break;

@@ -8,13 +8,14 @@
 import { el, mount, svg } from '../dom.js';
 import { text, raw, title as titleEntry } from '../text.js';
 import {
-  addDays, dateKey, dayType, hhmmFromMinutes, weekdayDate, weekdayLabel, isoWeekday, startOfDay, sundayKey,
+  addDays, dateKey, dayType, hhmmFromMinutes, weekdayDate, weekdayLabel, isoWeekday, startOfDay,
   fromDateKey, monthName,
 } from '../time.js';
 import { fmtNumber, fmtStep, fmtValue } from '../format.js';
 import {
-  state, savePlayer, saveTalent, newId, talentById, saveWeek,
+  state, savePlayer, saveTalent, newId, talentById,
 } from '../store.js';
+import { runningFor, dayOf } from '../model/experiments.js';
 import {
   todayPlan, cardKind, easeMissed, showsWelcomeBack, comingBack, stillFixedItem, answerStillFixed,
   withRest, doneToday, easesTomorrow,
@@ -96,37 +97,20 @@ export function filterToday(dim) {
   app.tab('today');
 }
 
-// ---- This week's one thing (spec 6.22) ----
+// ---- Experiments (spec 6.22, 7.15) ----
 
-/** The one thing of the week a day is in, while it is Active; otherwise it is cleared. */
-function oneThingOf(day) {
-  if (cur.preview) return null;
-  const rec = state.weeks.get(sundayKey(day));
-  const id = rec && rec.oneThing;
-  if (!id) return null;
-  const t = talentById(id);
-  if (t && t.role === 'active') return id;
-  // Dormant, Mastered or deleted: this week's one thing is cleared (spec 6.22).
-  if (sundayKey(day) === sundayKey(new Date())) saveWeek({ ...rec, oneThing: null });
-  return null;
+/** Is this talent in a running experiment on that day (◆ on rows and on Tomorrow)? */
+function inExperiment(talentId, day) {
+  if (cur.preview) return false;
+  const e = runningFor(state.player, talentId);
+  return Boolean(e && e.start <= dateKey(day));
 }
 
-/** S412 with 7 dots (Sunday to Saturday: filled on a talent-day, today thick) and S413. */
-function oneThingTop(t, now) {
-  const sunday = addDays(startOfDay(now), -now.getDay());
-  const today = dateKey(now);
-  let n = 0;
-  const dots = [];
-  for (let i = 0; i < 7; i += 1) {
-    const day = dateKey(addDays(sunday, i));
-    const on = doneToday(state, t.id, addDays(sunday, i));
-    if (on) n += 1;
-    dots.push(el('span', { class: `dot${on ? ' on' : ''}${day === today ? ' dot-today' : ''}` }));
-  }
-  return el('p', { class: 'card-top small one-top' },
-    el('span', {}, text('S412')),
-    el('span', { class: 'dots', 'aria-hidden': 'true' }, dots),
-    el('span', { class: 'muted num' }, text('S413', { n })));
+/** S581 on top of the big card: ◆ Experiment · {short} · day {n} of 14. */
+function experimentTop(t, now) {
+  const e = runningFor(state.player, t.id);
+  if (!e || e.start > dateKey(now)) return null;
+  return el('p', { class: 'card-top small' }, text('S581', { short: e.short, n: dayOf(state.player, e, now) }));
 }
 
 /** Forget the picked talent (after it was practiced). */
@@ -480,7 +464,7 @@ function checksPart(t) {
       checks.map((c) => el('span', { class: 'check-line' }, el('span', { class: 'check-mark', 'aria-hidden': 'true' }, '✓'), el('span', { class: 'check-text' }, c)))));
 }
 
-/** The top line of the big card, one at most (5.1.1 item 1): S486 > S340 > S507 > S412. */
+/** The top line of the big card, one at most (5.1.1 item 1): S486 > S340 > S507 > S581. */
 function topLine(t, now, kind) {
   if (!cur.preview && kind === 'task') {
     if (easesTomorrow(state, t, now)) return el('p', { class: 'card-top small warn-box' }, text('S486', { value: fmtValue(t, t.target) }));
@@ -488,8 +472,7 @@ function topLine(t, now, kind) {
     const back = comingBack(t);
     if (back) return el('p', { class: 'card-top small' }, text('S507', { value: fmtValue(t, back.value), n: back.n }));
   }
-  if (oneThingOf(now) === t.id) return oneThingTop(t, now);
-  return null;
+  return experimentTop(t, now);
 }
 
 function bigCard(t, now) {
@@ -542,7 +525,7 @@ function row(t, { done = false, onTap = null } = {}) {
     tabindex: cur.preview ? '-1' : undefined,
     onclick: onTap,
   },
-  el('span', { class: 'tl-row-name clip' }, done ? '✓ ' : null, !done && oneThingOf(new Date()) === t.id ? '◆ ' : null, t.name),
+  el('span', { class: 'tl-row-name clip' }, done ? '✓ ' : null, !done && inExperiment(t.id, new Date()) ? '◆ ' : null, t.name),
   el('span', { class: 'tl-row-right' },
     warn ? el('span', { class: 'inv-value num small' }, fmtValue(t, t.target)) : null,
     t.dimension ? el('span', { class: 'muted' }, dimIcon(t.dimension, { label: true })) : null));
@@ -583,16 +566,6 @@ function doneLine(plan, now) {
       el('span', { class: 'muted' }, dimIcon('sleep', { label: true }))));
   }
   return el('div', { class: 'tl-group tl-past' }, stop('past'), head, ...rows);
-}
-
-/** S414 under the done line: everything else today is done and the one thing is not (spec 6.22). */
-function oneThingLine(plan, now) {
-  const id = oneThingOf(now);
-  if (!id || plan.mode === 'rest') return null;
-  const items = plan.groups.flatMap((g) => g.items);
-  const mine = items.find((i) => i.talent.id === id);
-  if (!mine || mine.done || items.some((i) => i.talent.id !== id && !i.done)) return null;
-  return el('p', { class: 'muted small one-line' }, text('S414', { talent: mine.talent.name }));
 }
 
 function groupNode(g, nextId, now) {
@@ -739,13 +712,12 @@ export function openTomorrow(now) {
   const day = addDays(now, 1);
   const groups = tomorrowPlan(now);
   const type = dayType(day);
-  const one = oneThingOf(day);
   const rows = [];
   for (const g of groups) {
     rows.push(el('p', { class: 'muted small tomorrow-group' }, g.anchor ? g.anchor.name : raw('L189')[2]));
     for (const t of g.talents) {
       rows.push(el('div', { class: 'tomorrow-row' },
-        el('span', { class: 'clip' }, one === t.id ? '◆ ' : null, t.name),
+        el('span', { class: 'clip' }, inExperiment(t.id, day) ? '◆ ' : null, t.name),
         t.dimension ? el('span', { class: 'muted' }, dimIcon(t.dimension, { label: true })) : null));
     }
   }
@@ -968,7 +940,6 @@ function build(plan, now, rings, { fresh = true } = {}) {
   } else {
     if (ask) add(sleepQuestion(now, { inline: ask === 'inline' }));
     add(doneLine(plan, now));
-    add(oneThingLine(plan, now));
     if (plan.mode === 'break') {
       add(breakCard(now));
     } else if (plan.mode === 'rest') {

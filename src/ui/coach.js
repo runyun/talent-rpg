@@ -1,0 +1,560 @@
+// Coach report (spec 5.20): Running experiments, Findings, Habits last week, Still learning, Past
+// experiments and Past months; the finding page (5.20.2), the start sheet (5.20.3), the result
+// screen (5.20.4) and the page shown while there is too little data (5.20.6). All lines come from
+// the copy sheet part 16 (K, Q, S569-S622); only {variables} are filled.
+
+import { el, mount, svg } from '../dom.js';
+import {
+  text, raw, coach, coachLines, question,
+} from '../text.js';
+import { CONFIG } from '../config.js';
+import {
+  addDays, dateKey, fromDateKey, monthDay, startOfDay,
+} from '../time.js';
+import { fmtValue } from '../format.js';
+import {
+  state, savePlayer, applyUpdates, talentById, loadMetrics,
+} from '../store.js';
+import {
+  analyze, dismiss, isDismissed, practicesIn,
+} from '../model/coach.js';
+import {
+  runningOf, runningFor, dayOf, dotsPast, canStart, newExperiment, settingsFor, withExperiment,
+  resultOf, closeExperiment, lastDayOf, pastOf, spans, dueResults, startDay,
+} from '../model/experiments.js';
+import { settingName } from '../model/anchors.js';
+import { checkup, lastFullWeek } from '../model/checkup.js';
+import { dimLabel } from '../model/dims.js';
+import {
+  backButton, group, navRow, openSheet, closeSheet, cancelButton, showNote, hideNote, explain,
+} from './widgets.js';
+import { reviewCount } from './periods.js';
+import { disclosed } from './tabs.js';
+import { app } from './app.js';
+
+const L = (k, i) => raw(k)[i];
+const pct = (x) => (x === null || x === undefined ? '–' : `${Math.round(x * 100)}%`);
+const dateText = (key) => monthDay(fromDateKey(key));
+const plus = (key, n) => dateKey(addDays(fromDateKey(key), n));
+
+// ---- Data (worked out once a day, kept in memory: 4.14) ----
+
+let cache = null;
+
+/** Words the analyses put into the lines. */
+function names() {
+  return {
+    daytype: (type) => L('L194coach', type === 'weekend' ? 1 : 0),
+    setting: (s) => settingName(state, s, (name) => raw('L188')[1].replace('{talent}', name)),
+    anytime: L('L189', 2),
+    off: L('L83', 1),
+  };
+}
+
+/** Findings and Still learning of today: worked out at the first open of a day (7.14), or with force. */
+export function coachData(now = new Date(), { force = false } = {}) {
+  const day = dateKey(now);
+  if (!force && cache && cache.day === day) return cache.data;
+  const data = analyze(state, now, names());
+  cache = { day, data };
+  return data;
+}
+
+/** The talent of a finding or experiment, or null. */
+const talentOf = (id) => (id ? talentById(id) : null);
+
+/** The vars of a finding's lines (its talent's name added). */
+function varsOf(f) {
+  const t = talentOf(f.talentId);
+  return { talent: t ? t.name : null, ...f.vars };
+}
+
+const titleOf = (f) => coach(f.key, f.variant === 'B' && f.key === 'K11' ? 'titleB' : 'title', varsOf(f));
+const detailOf = (f) => coach(f.key, f.variant === 'B' ? 'detailB' : 'detail', varsOf(f));
+const findingId = (f) => `${f.key}|${f.talentId || ''}`;
+
+/** The experiment's short name (S581 {short}), from the K's Try column. */
+const shortOf = (key, vars) => coach(key, 'short', vars);
+
+/** The subject of a finding: its talent, "talent × Sleep" for K02, or nothing. */
+function subjectOf(f) {
+  const t = talentOf(f.talentId);
+  if (!t) return null;
+  return f.key === 'K02' ? `${t.name} × ${dimLabel('sleep')}` : t.name;
+}
+
+// ---- Charts (evidence card) ----
+
+function chartOf(f) {
+  const c = f.chart || {};
+  if (c.kind === 'squares') {
+    const row = (label, cells) => el('div', { class: 'sq-row' },
+      el('span', { class: 'muted small sq-label' }, label),
+      el('span', { class: 'sq-cells' }, cells.map((on) => el('span', { class: `sq${on ? ' on' : ''}` }))));
+    return el('div', { class: 'coach-chart sq-chart', 'aria-hidden': 'true' }, row(raw('L112'), c.rows[0]), row(raw('L111'), c.rows[1]));
+  }
+  if (c.kind === 'bars') {
+    const labels = f.key === 'K02' ? raw('L202') : [null, null];
+    return el('div', { class: 'coach-chart bar-chart', 'aria-hidden': 'true' }, c.bars.map((v, i) => el('div', { class: 'cbar-line' },
+      labels[i] ? el('span', { class: 'muted small' }, labels[i]) : null,
+      el('span', { class: `cbar${i ? ' cbar-other' : ''}` }, el('span', { class: 'cbar-fill', style: `width:${Math.round((v || 0) * 100)}%` })),
+      el('b', { class: 'num' }, pct(v)))));
+  }
+  if (c.kind === 'table') {
+    return el('div', { class: 'coach-chart anchor-table', 'aria-hidden': 'true' }, c.rows.map((r) => el('div', { class: 'at-row' },
+      el('span', {}, r[0]), el('span', { class: 'muted clip' }, r[1]), el('b', { class: 'num' }, `${r[2]}/${r[3]}`))));
+  }
+  if (c.kind === 'trend') return trendArt(c.values, { passed: c.passed, forecast: c.forecast });
+  if (c.kind === 'twoTrends') {
+    return el('div', { class: 'coach-chart two-trends', 'aria-hidden': 'true' }, trendArt(c.a, { small: true }), trendArt(c.b.map((x) => x ?? 0), { small: true }));
+  }
+  return null;
+}
+
+/** A small line of values (dots: filled = passed); a dashed line to a forecast. */
+function trendArt(values, { passed = null, forecast = null, small = false, split = null } = {}) {
+  const W = 280;
+  const H = small ? 60 : 110;
+  const all = values.filter((v) => typeof v === 'number');
+  if (forecast) all.push(forecast.value);
+  if (!all.length) return null;
+  const lo = Math.min(...all);
+  const hi = Math.max(...all);
+  const n = values.length + (forecast ? 2 : 0);
+  const x = (i) => 12 + ((W - 24) * i) / Math.max(1, n - 1);
+  const y = (v) => (hi === lo ? H / 2 : H - 10 - ((H - 20) * (v - lo)) / (hi - lo));
+  let m = '';
+  const pts = values.map((v, i) => `${x(i)},${y(v)}`).join(' ');
+  m += `<polyline class="tr-line" points="${pts}"/>`;
+  values.forEach((v, i) => {
+    m += `<circle class="tr-dot${passed && !passed[i] ? ' tr-open' : ''}" cx="${x(i)}" cy="${y(v)}" r="3.5"/>`;
+  });
+  if (forecast && values.length) {
+    const last = values.length - 1;
+    m += `<line class="tr-dash" x1="${x(last)}" y1="${y(values[last])}" x2="${x(n - 1)}" y2="${y(forecast.value)}"/>`;
+  }
+  if (split !== null) m += `<line class="tr-split" x1="${x(split - 0.5)}" x2="${x(split - 0.5)}" y1="4" y2="${H - 4}"/>`;
+  const art = svg(m, `0 0 ${W} ${H}`);
+  art.classList.add('trend-art');
+  return el('div', { class: 'coach-chart', 'aria-hidden': 'true' }, art);
+}
+
+// ---- Rows ----
+
+const strengthTag = (f) => el('span', { class: 'tag tag-frame' }, L('L245', f.strength === 'clear' ? 0 : 1));
+
+function findingRow(f) {
+  return el('button', { type: 'button', class: 'row row-tap finding-row', onclick: () => app.finding(findingId(f)) },
+    el('span', { class: 'row-main' },
+      el('span', { class: 'finding-top small' }, strengthTag(f), ' ', el('span', { class: 'muted' }, subjectOf(f))),
+      el('span', { class: 'row-label' }, titleOf(f))),
+    el('span', { class: 'finding-num' }, el('b', { class: 'num' }, f.main), f.compare ? el('span', { class: 'muted small num' }, f.compare) : null),
+    el('span', { class: 'chev muted', 'aria-hidden': 'true' }, '›'));
+}
+
+/** 14 dots, the past ones filled. */
+function dots14(past) {
+  return el('span', { class: 'dots14', 'aria-hidden': 'true' },
+    Array.from({ length: CONFIG.coach.days }, (_, i) => el('span', { class: `dot${i < past ? ' on' : ''}` })));
+}
+
+/** The Progress line of a running experiment (K's Progress column). */
+function progressLine(e, now = new Date()) {
+  const sp = spans(state.player, e, now);
+  const r = resultOf(state, e, now);
+  const vars = { ...e.vars, ...r.after.vars };
+  if (e.measure === 'K01') Object.assign(vars, { c: r.before.vars.a, d: r.before.vars.b });
+  return coach(e.measure, 'progress', vars) || `${sp.after.from}`;
+}
+
+function runningCard(e) {
+  const t = talentOf(e.talentId);
+  return el('button', { type: 'button', class: 'card run-card', onclick: () => app.experiment(e.id) },
+    el('span', { class: 'run-head' }, el('b', {}, `${t ? t.name : ''} · ${e.short}`), el('span', { class: 'chev muted', 'aria-hidden': 'true' }, '›')),
+    dots14(dotsPast(state.player, e, new Date())),
+    el('span', { class: 'muted small' }, progressLine(e)));
+}
+
+function pastRow(e) {
+  const t = talentOf(e.talentId);
+  const change = (e.changes || [])[0];
+  const verdict = e.endedEarly ? L('L252', 2) : L('L252', e.verdict === 'helped' ? 0 : 1);
+  return navRow(`${t ? t.name : ''} → ${change ? change.new : e.short}`, null, () => app.experiment(e.id), {
+    sub: `${verdict} · ${coach(e.measure, 'measure', e.vars) || ''} ${fmtMeasure(e.measure, e.beforeValue)} → ${fmtMeasure(e.measure, e.afterValue)}`,
+  });
+}
+
+const fmtMeasure = (key, v) => (v === null || v === undefined ? '–' : (key === 'K08' ? String(Math.round(v * 10) / 10) : pct(v)));
+
+/** "n more ›" (S613) that opens the rest in place. */
+function moreRow(rows, max, into) {
+  if (rows.length <= max) return rows;
+  const shown = rows.slice(0, max);
+  const btn = el('button', { type: 'button', class: 'row row-tap muted' }, text('S613', { n: rows.length - max }));
+  btn.addEventListener('click', () => {
+    btn.replaceWith(...rows.slice(max));
+    if (into) into();
+  });
+  return [...shown, btn];
+}
+
+// ---- Habits last week (moved from the Check-up page) ----
+
+function habitBox(h, label) {
+  const worth = h.ok === false;
+  const tap = h.key === 'wanted';
+  return el(tap ? 'button' : 'div', {
+    class: `habit${worth ? ' habit-worth' : ''}${tap ? ' habit-tap' : ''}`, type: tap ? 'button' : null, onclick: tap ? wantedSheet : null,
+  },
+  el('span', { class: 'muted small' }, label),
+  el('span', { class: 'habit-value num' }, h.value),
+  el('span', { class: 'muted small' }, text(h.goal)),
+  h.ok === null ? null : el('b', { class: 'small' }, h.ok ? `✓ ${L('L79', 0)}` : L('L79', 1)));
+}
+
+/** Wanted to, the last 8 weeks (5.20.1 item 3, S567): one dot per answered week, one after another. */
+function wantedSheet() {
+  const sunday = addDays(startOfDay(new Date()), -new Date().getDay());
+  const weeks = [];
+  for (let i = 8; i >= 1; i -= 1) {
+    const key = dateKey(addDays(sunday, -7 * i));
+    const w = state.weeks.get(key);
+    weeks.push({ key, v: w && typeof w.wantedTo === 'number' ? w.wantedTo : null });
+  }
+  const W = 280;
+  const H = 120;
+  const x = (i) => 16 + ((W - 32) * i) / 7;
+  const y = (v) => H - 16 - ((H - 32) * (v - 1)) / 4;
+  let marks = '';
+  for (let v = 1; v <= 5; v += 1) marks += `<line class="wt-grid" x1="8" x2="${W - 8}" y1="${y(v)}" y2="${y(v)}"/>`;
+  weeks.forEach((w, i) => {
+    if (w.v !== null) marks += `<circle class="wt-dot" style="--i:${i}" cx="${x(i)}" cy="${y(w.v)}" r="5"/>`;
+  });
+  const art = svg(marks, `0 0 ${W} ${H}`);
+  art.classList.add('wanted-trend');
+  openSheet([
+    el('h2', { class: 'sheet-title' }, L('L220', 2)),
+    el('div', { role: 'img', 'aria-label': weeks.filter((w) => w.v !== null).map((w) => `${dateText(w.key)}: ${w.v}`).join(', ') }, art),
+    el('p', { class: 'muted small' }, text('S567')),
+    cancelButton(),
+  ]);
+}
+
+// ---- Still learning ----
+
+function learningRow(l) {
+  const t = talentOf(l.talentId);
+  const left = Math.max(1, l.need - l.have);
+  const shown = Math.round((Math.min(l.have, l.need) / l.need) * 8);
+  return el('div', { class: 'row learn-row' },
+    el('span', { class: 'row-main' },
+      el('span', { class: 'row-label' }, question(l.q, { talent: t ? t.name : null })),
+      el('span', { class: 'row-sub muted small' }, text('S571', { n: left, what: L('L271', l.what) }))),
+    el('span', { class: 'dots8', 'aria-hidden': 'true' }, Array.from({ length: 8 }, (_, i) => el('span', { class: `dot${i < shown ? ' on' : ''}` }))));
+}
+
+// ---- Main page (5.20.1, 5.20.6) ----
+
+export async function renderCoach(root) {
+  const now = new Date();
+  const data = coachData(now);
+  const L243 = raw('L243');
+  const findings = data.findings;
+  const running = runningOf(state.player);
+  const past = pastOf(state.player);
+  const habits = checkup(state, now, await loadMetrics()).habits;
+  const reviews = disclosed('monthly') ? await reviewCount() : 0;
+  // Growth map and Ask your data (L244) come with 5.24 and 5.25 (stage 23).
+
+  const firstDay = dateKey(new Date(state.player.firstOpenedAt));
+  const dayN = Math.round((startOfDay(now) - fromDateKey(firstDay)) / 86400000) + 1;
+  const thin = !findings.length;
+  const head = thin
+    ? notEnough(data, dayN)
+    : [el('p', { class: 'muted small' }, text('S569', { a: data.practices, b: data.nights, date: 'today' }))];
+
+  const sections = [
+    running.length ? group(L243[1], running.map((e) => runningCard(e)), { cls: 'run-group' }) : null,
+    findings.length ? group(L243[2], moreRow(findings.map(findingRow), 6)) : null,
+    // Habits last week: once there was a full week since the first open (5.20.6 "when it has content").
+    firstDay <= lastFullWeek(now).from ? el('section', { class: 'group' }, el('h2', { class: 'group-title' }, L243[3]),
+      el('div', { class: 'habits' }, habits.map((h, i) => habitBox(h, L('L220', i))))) : null,
+    !thin && data.learning.length ? group(L243[4], data.learning.map(learningRow)) : null,
+    past.length ? group(L243[5], moreRow(past.map(pastRow), 5)) : null,
+    reviews ? group(null, [navRow(L243[6], String(reviews), () => app.reviews())]) : null,
+  ];
+  mount(root, el('section', { class: 'page fade-in coach-page' },
+    el('div', { class: 'page-top' }, backButton(() => app.back(), raw('L81')[3])),
+    el('h1', { class: 'page-title' }, L243[0]),
+    ...head,
+    ...sections,
+    thin ? el('div', { class: 'fixed-bottom' }, el('button', { type: 'button', class: 'btn btn-primary btn-main', onclick: () => app.home() }, raw('L246'))) : null));
+}
+
+/** 5.20.6: no CLEAR or HINT yet. The closest analysis as a big ring; Still learning; S574. */
+function notEnough(data, dayN) {
+  // The ring: the analysis closest to done (have / need); S572 counts practices only.
+  const closest = data.learning.slice().sort((a, b) => b.have / b.need - a.have / a.need || (a.need - a.have) - (b.need - b.have))[0] || null;
+  const x = closest ? Math.min(closest.have, closest.need) : 0;
+  const y = closest ? closest.need : 1;
+  const inPractices = data.learning.filter((l) => l.what === 0 || l.what === 4).map((l) => l.need - l.have);
+  const R = 52;
+  const C = 2 * Math.PI * R;
+  const fill = x > 0 ? `<circle class="ring-fill" cx="60" cy="60" r="${R}" stroke-dasharray="${(C * x) / y} ${C}" transform="rotate(-90 60 60)"/>` : '';
+  const art = svg(`<circle class="ring-track" cx="60" cy="60" r="${R}"/>${fill}`, '0 0 120 120');
+  art.classList.add('coach-ring-art');
+  const left = inPractices.length ? Math.max(1, Math.min(...inPractices)) : CONFIG.coach.minPractices;
+  return [
+    el('p', { class: 'muted small' }, text('S618', { n: dayN, a: data.practices })),
+    el('div', { class: 'coach-ring', role: 'img', 'aria-label': `${x}/${y}` }, art, el('span', { class: 'coach-ring-num num' }, `${x}/${y}`)),
+    el('p', {}, el('b', {}, text('S572', { n: left }))),
+    el('p', { class: 'muted small' }, text('S573')),
+    data.learning.length ? group(null, data.learning.map(learningRow)) : null,
+    el('p', { class: 'muted small' }, text('S574')),
+  ];
+}
+
+// ---- Finding page (5.20.2) ----
+
+export function renderFinding(root, id) {
+  const now = new Date();
+  const f = coachData(now).findings.find((x) => findingId(x) === id);
+  if (!f) {
+    app.back();
+    return;
+  }
+  const t = talentOf(f.talentId);
+  const vars = varsOf(f);
+  const s = f.suggestion && !isDismissed(state.player, f.key, f.talentId, now) ? f.suggestion : null;
+  const mine = f.talentId ? runningFor(state.player, f.talentId) : null;
+  const resultDate = plus(startDay(state, f.talentId, now), CONFIG.coach.days);
+  const tries = s ? coachLines(f.key, 'try', { ...vars, ...s.vars }) : [];
+  // K's Also line needs every excluded factor checked (copy sheet part 16); not shown for now.
+  const also = null;
+  const bottom = [];
+  if (mine) {
+    bottom.push(el('p', { class: 'muted small' }, text('S616', { date: dateText(plus(lastDayOf(state.player, mine), 1)) })));
+  } else if (s) {
+    const can = canStart(state.player, f.talentId);
+    bottom.push(el('button', {
+      type: 'button',
+      class: `btn btn-primary btn-main${can.ok ? '' : ' btn-gray'}`,
+      onclick: () => (can.ok ? openStartSheet(f, () => renderFinding(root, id)) : explain(text('S622', { date: dateText(can.date) }))),
+    }, L('L248', 0)));
+    bottom.push(el('button', {
+      type: 'button',
+      class: 'btn btn-outline btn-main',
+      onclick: async () => {
+        await savePlayer(dismiss(state.player, f.key, f.talentId, new Date()));
+        app.back();
+        setTimeout(() => showNote(text('S576'), 2000), 50);
+      },
+    }, L('L248', 1)));
+  }
+  mount(root, el('section', { class: 'page fade-in finding-page' },
+    el('div', { class: 'page-top' }, backButton(() => app.back(), raw('L243')[0])),
+    el('p', { class: 'small finding-top' }, strengthTag(f), ' ', el('span', { class: 'muted' }, text('S614', { talent: t ? t.name : null, n: f.n }))),
+    el('h1', { class: 'page-title finding-title' }, titleOf(f)),
+    el('div', { class: 'card evidence' },
+      chartOf(f),
+      el('p', { class: 'muted small' }, detailOf(f)),
+      also ? el('p', { class: 'muted small' }, also) : null),
+    coach(f.key, 'meaning', vars) ? group(L('L247', 0), [el('p', { class: 'row group-text' }, coach(f.key, 'meaning', vars))]) : null,
+    mine ? group(raw('L243')[1], [runningCard(mine)]) : null,
+    !mine && s ? group(L('L247', 1), [el('div', { class: 'try-card' },
+      tries.map((line) => el('p', { class: 'try-line' }, `✓ ${line}`)),
+      el('p', { class: 'muted small' }, text('S575', { date: dateText(resultDate) })))]) : null,
+    el('p', { class: 'muted small' }, f.strength === 'clear' ? text('S570') : text('S615', { n: Math.max(1, f.need || CONFIG.coach.minPractices) })),
+    bottom.length ? el('div', { class: 'fixed-bottom stack' }, bottom) : null));
+}
+
+// ---- Start sheet (5.20.3) ----
+
+function openStartSheet(f, done) {
+  const now = new Date();
+  const s = f.suggestion;
+  const t = talentOf(f.talentId);
+  const vars = { ...varsOf(f), ...s.vars };
+  const short = shortOf(f.key, vars);
+  const exp = newExperiment(state, f, now, short);
+  const endKey = exp.plannedEnd;
+  const resultKey = plus(endKey, 1);
+  const L249 = raw('L249');
+  const rows = s.changes.map((c) => el('div', { class: 'row' },
+    el('span', { class: 'muted' }, c.daytype ? `${L249[c.label]} · ${c.daytype}` : L249[c.label]),
+    el('span', { class: 'row-value' }, `${c.old} → `, el('b', {}, c.new))));
+  if (s.hold) rows.push(el('div', { class: 'row' }, el('span', { class: 'muted' }, L249[1]), el('span', { class: 'row-value' }, text('S578', { value: fmtValue(t, s.value) }))));
+  rows.push(el('div', { class: 'row' }, el('span', { class: 'muted' }, L249[7]), el('span', { class: 'row-value' }, dateText(resultKey))));
+  openSheet([
+    el('h2', { class: 'sheet-title' }, text('S577')),
+    el('div', { class: 'group-card' }, rows),
+    el('div', { class: 'start-dots' }, dots14(0),
+      el('div', { class: 'dots-ends muted small' }, el('span', {}, dateText(exp.start)), el('span', {}, dateText(endKey)))),
+    el('div', { class: 'card preview-card' },
+      el('p', { class: 'muted small' }, text('S579')),
+      el('p', { class: 'small' }, text('S581', { short, n: 1 }))),
+    el('p', { class: 'muted small' }, text('S580')),
+    el('button', {
+      type: 'button',
+      class: 'btn btn-primary btn-main',
+      onclick: async () => {
+        closeSheet();
+        const undo = await startExperiment(exp);
+        done();
+        showNote(el('span', { class: 'note-undo' }, text('S617', { date: dateText(resultKey) }), ' ',
+          el('button', {
+            type: 'button',
+            class: 'link-btn',
+            onclick: async () => {
+              hideNote();
+              await undo();
+              done();
+            },
+          }, raw('L116'))), 3000);
+      },
+    }, raw('L250')),
+    cancelButton(),
+  ]);
+}
+
+/** Start an experiment: change the settings and keep it (7.15). Returns an undo function. */
+export async function startExperiment(exp, now = new Date()) {
+  const beforeTalent = exp.talentId ? talentById(exp.talentId) : null;
+  const beforePlayer = state.player;
+  const out = settingsFor(state, exp, 'after', now);
+  const player = withExperiment(out.player || state.player, exp);
+  await applyUpdates({ talents: out.talent ? [out.talent] : [], player });
+  return async () => {
+    const list = (state.player.experiments || []).filter((x) => x.id !== exp.id);
+    await applyUpdates({
+      talents: beforeTalent ? [beforeTalent] : [],
+      player: { ...state.player, experiments: list, sleepTarget: beforePlayer.sleepTarget },
+    });
+  };
+}
+
+// ---- A running experiment (5.20.1 item 1) and a past one (5.20.4 without buttons) ----
+
+export function renderExperiment(root, id) {
+  const e = (state.player.experiments || []).find((x) => x.id === id);
+  if (!e) {
+    app.back();
+    return;
+  }
+  if (e.status !== 'running') {
+    mount(root, resultView(e, { past: true }));
+    return;
+  }
+  const now = new Date();
+  const t = talentOf(e.talentId);
+  const r = resultOf(state, e, now);
+  mount(root, el('section', { class: 'page fade-in exp-page' },
+    el('div', { class: 'page-top' }, backButton(() => app.back(), raw('L243')[0])),
+    el('p', { class: 'muted small' }, text('S583', { talent: t ? t.name : null, start: dateText(e.start), end: dateText(lastDayOf(state.player, e)) })),
+    el('h1', { class: 'page-title' }, `${t ? t.name : ''} · ${e.short}`),
+    dots14(dotsPast(state.player, e, now)),
+    el('p', { class: 'muted small' }, coach(e.measure, 'measure', e.vars)),
+    el('p', { class: 'exp-hero' }, el('span', { class: 'muted num' }, fmtMeasure(e.measure, r.before.value)), ' → ', el('b', { class: 'num exp-big' }, fmtMeasure(e.measure, r.after.value))),
+    el('p', { class: 'muted small' }, progressLine(e, now)),
+    el('div', { class: 'fixed-bottom' }, el('button', {
+      type: 'button',
+      class: 'btn btn-outline btn-main',
+      onclick: () => confirmEnd(e),
+    }, raw('L251')))));
+}
+
+/** End experiment (More, the running page): S582, then the result at once (Ended early). */
+export function confirmEnd(e) {
+  const t = talentOf(e.talentId);
+  openSheet([
+    el('p', {}, text('S582', { talent: t ? t.name : null })),
+    el('button', {
+      type: 'button',
+      class: 'btn btn-primary btn-main',
+      onclick: () => {
+        closeSheet();
+        app.experimentResult(e.id, { early: true });
+      },
+    }, raw('L251')),
+    cancelButton(),
+  ]);
+}
+
+// ---- Result (5.20.4) ----
+
+/** Results due now (one after another before Today). */
+export const resultsDue = (now = new Date()) => dueResults(state.player, now);
+
+/** The full-screen result; Keep it / Go back to {old} set the status and go on with onDone. */
+export function renderResult(root, id, { early = false, onDone }) {
+  const e = (state.player.experiments || []).find((x) => x.id === id);
+  if (!e) {
+    onDone();
+    return;
+  }
+  mount(root, resultView(e, { early, onDone }));
+}
+
+function resultView(e, { past = false, early = false, onDone = null }) {
+  const now = new Date();
+  const t = talentOf(e.talentId);
+  const r = past ? null : resultOf(state, e, now);
+  const beforeV = past ? e.beforeValue : r.before.value;
+  const afterV = past ? e.afterValue : r.after.value;
+  const verdict = past ? e.verdict : r.verdict;
+  const few = past ? e.few : r.few;
+  const endedEarly = past ? e.endedEarly : early;
+  const L252 = raw('L252');
+  const title = endedEarly ? L252[2] : L252[verdict === 'helped' ? 0 : 1];
+  const endKey = past ? e.end : (early ? dateKey(now) : lastDayOf(state.player, e));
+  let line;
+  if (few) line = text('S621');
+  else if (verdict === 'helped') line = coach(e.measure, 'result', { ...e.vars, talent: t ? t.name : null, new: e.vars.new, y: fmtMeasure('K08', afterV) });
+  else line = text('S585');
+  const sp = spans(state.player, { ...e, end: endKey }, now);
+  const before = practicesIn(state, sp.before.from, sp.before.to, e.talentId);
+  const during = practicesIn(state, sp.after.from, sp.after.to, e.talentId);
+  const rate = (l) => (l.length ? l.filter((x) => x.result === 'passed').length / l.length : null);
+  const values = [...before, ...during].map((x) => x.value).filter((v) => typeof v === 'number');
+  const tiles = t ? [
+    tile(`${pct(rate(before))} → ${pct(rate(during))}`, raw('L111')),
+    t.target !== null && t.target !== undefined ? tile(fmtValue(t, t.target), raw('L249')[1]) : null,
+    tile(String(during.length), raw('L271')[0]),
+  ].filter(Boolean) : [];
+  const buttons = past ? null : el('div', { class: 'full-bottom stack' },
+    el('button', { type: 'button', class: 'btn btn-primary btn-main', onclick: () => finish('kept') }, raw('L253')[0]),
+    el('button', { type: 'button', class: 'btn btn-outline btn-main', onclick: () => finish('reverted') }, raw('L253')[1].replace('{old}', e.goBack || '')));
+
+  async function finish(status) {
+    const out = status === 'reverted' ? settingsFor(state, e, 'before', new Date()) : { talent: null, player: null };
+    const base = out.player || state.player;
+    const player = closeExperiment(base, e, status, r, new Date(), { early });
+    await applyUpdates({ talents: out.talent ? [out.talent] : [], player });
+    onDone();
+  }
+
+  return el('section', { class: `${past ? 'page' : 'full'} fade-in exp-result` },
+    past ? el('div', { class: 'page-top' }, backButton(() => app.back(), raw('L243')[0])) : null,
+    el('p', { class: 'muted small' }, text('S583', { talent: t ? t.name : null, start: dateText(e.start), end: dateText(endKey) })),
+    el('h1', { class: 'big-title' }, title),
+    el('p', { class: 'muted small' }, coach(e.measure, 'measure', e.vars)),
+    el('p', { class: 'exp-hero' }, el('span', { class: 'muted num' }, fmtMeasure(e.measure, beforeV)), ' → ', el('b', { class: 'num exp-big' }, fmtMeasure(e.measure, afterV))),
+    values.length > 1 ? trendArt(values, { split: before.length }) : null,
+    tiles.length ? el('div', { class: 'finish-tiles' }, tiles) : null,
+    el('div', { class: 'card' }, el('p', {}, line)),
+    el('p', { class: 'muted small' }, text('S584')),
+    buttons);
+}
+
+function tile(value, label) {
+  return el('div', { class: 'finish-tile' }, el('span', { class: 'tile-value num' }, value), el('span', { class: 'tile-label muted small' }, label));
+}
+
+// ---- Me (5.5): the right side of the Coach report row ----
+
+export function coachRowValue(now = new Date()) {
+  const running = runningOf(state.player);
+  if (running.length) return text('S610', { n: dayOf(state.player, running[0], now) });
+  const n = coachData(now).findings.length;
+  return n ? text('S611', { n }) : null;
+}

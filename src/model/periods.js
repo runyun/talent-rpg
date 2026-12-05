@@ -112,12 +112,6 @@ function onTimeIn(state, from, to) {
   return n;
 }
 
-/** Days of a talent with a talent-day, from..to. */
-function talentDaysOf(state, talentId, from, to) {
-  let n = 0;
-  for (const k of talentDayKeys(state, from, to)) if (k.startsWith(`${talentId}|`)) n += 1;
-  return n;
-}
 
 /** The numbers under the five rings: sleep "x/7", others "n d"; '–' for 0 (spec 5.19). */
 function ringNumbers(state, from, to, nightsTotal) {
@@ -154,15 +148,6 @@ export function weekNumber(player, now) {
   return Math.floor(daysBetween(first, fromDateKey(sundayKey(now))) / 7) + 1;
 }
 
-/** Talent-days of a week's talents: id -> days. */
-function daysByTalent(state, from, to) {
-  const out = new Map();
-  for (const k of talentDayKeys(state, from, to)) {
-    const id = k.split('|')[0];
-    out.set(id, (out.get(id) || 0) + 1);
-  }
-  return out;
-}
 
 /** A new best last week: the passed value beat every earlier pass of the talent. */
 function newBests(state, from, to) {
@@ -186,7 +171,7 @@ function newBests(state, from, to) {
  * Returns { date, week, from, to, talentDays, fresh, rings, numbers, lines, line }.
  * lines: up to 3 of { kind: 'lv'|'one'|'best'|'bed'|'met', ... } in that order.
  */
-export function lastWeek(state, now, oneThingId = null) {
+export function lastWeek(state, now) {
   const today = startOfDay(now);
   const from = dateKey(addDays(today, -7));
   const to = dateKey(addDays(today, -1));
@@ -204,8 +189,12 @@ export function lastWeek(state, now, oneThingId = null) {
         if (!grewDim) grewDim = dim;
       }
     }
-    const one = oneThingId && state.talents.find((t) => t.id === oneThingId);
-    if (one) lines.push({ kind: 'one', talent: one.name, dim: one.dimension, n: talentDaysOf(state, one.id, from, to) });
+    // An experiment that ended last week (S589 with its result, 6.22); not the ones that ended silently.
+    for (const e of (state.player.experiments || [])) {
+      if (e.status === 'running' || e.silent || !e.end || e.end < from || e.end > to) continue;
+      const t = state.talents.find((x) => x.id === e.talentId);
+      lines.push({ kind: 'exp', talent: t ? t.name : null, result: e.endedEarly ? 2 : (e.verdict === 'helped' ? 0 : 1) });
+    }
     const bests = newBests(state, from, to);
     if (bests.length) {
       const b = bests[0];
@@ -234,27 +223,6 @@ export function lastWeek(state, now, oneThingId = null) {
   };
 }
 
-/**
- * The one thing picked by default (page 2): last week's when it is still Active; on a New week,
- * the Active talent with the fewest days last week that has a 2-minute version or whose target
- * is closest to its start ({ id, easiest: true }).
- */
-export function defaultOneThing(state, now, lastId, fresh) {
-  const active = state.talents.filter((t) => t.role === 'active');
-  if (!fresh) {
-    return lastId && active.some((t) => t.id === lastId) ? { id: lastId, easiest: false } : null;
-  }
-  if (!active.length) return null;
-  const today = startOfDay(now);
-  const days = daysByTalent(state, dateKey(addDays(today, -7)), dateKey(addDays(today, -1)));
-  const stepsFromStart = (t) => (t.step && t.start !== null && t.start !== undefined && t.target !== null && t.target !== undefined
-    ? Math.abs(t.target - t.start) / t.step : Infinity);
-  const sorted = active.slice().sort((a, b) => (days.get(a.id) || 0) - (days.get(b.id) || 0)
-    || (b.quickPlan ? 1 : 0) - (a.quickPlan ? 1 : 0)
-    || stepsFromStart(a) - stepsFromStart(b)
-    || a.createdAt - b.createdAt);
-  return { id: sorted[0].id, easiest: true };
-}
 
 // ---- New month, quarter, year (5.19) ----
 

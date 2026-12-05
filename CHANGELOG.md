@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.4.0 (stage-21)
+
+Coach report, findings and experiments. Data v11 (backup first; on failure the data stays at v10 and S483 shows).
+
+- Data v11 (spec 4.14, 4.15): player.experiments, insightLog, dismissed, stageLog, coachDayCard; settings.dayEndCard (on). Every practice record gets anchorId and dayType (old records: the day of the week of their date, the talent's anchor of now). The week's one thing is gone (not turned into an experiment); Wanted to stays. v10 -> v11 runs as its own upgrade step.
+- Findings (spec 7.14): worked out at the first open of a day from the last 8 weeks (4 for K07, K08), kept in memory only. K01 checks x result, K02 sleep x next day, K03 gaps, K04 weekdays x weekends, K05 / K06 too easy / too hard, K07 forecast, K08 load x Wanted to, K10 rest. CLEAR / HINT by the gap and the amount of data; the lines only say things happen together.
+- Coach report (spec 5.20): in Me (S610 / S611 on its row), replacing Check-up. Running experiments with 14 dots and the progress so far; Findings · biggest first (6 at most, then S613); Habits last week (Wanted to opens 8 weeks, S567); Still learning; Past experiments; Past months. With no finding yet: the closest analysis as a ring, S572-S574 and Back to Today.
+- Finding page (5.20.2): the evidence chart, Detail, What it means, Try for 14 days, Try it / Not for me (no suggestion for 8 weeks, S576).
+- Experiments (spec 7.15, 5.20.3, 5.20.4): the start sheet shows each change, the held target and the result date, with a preview of S581; Undo for 3 seconds. One per talent and three at once (S616, S622). 14 days from today (tomorrow after a practice today), break days added. K01 holds today's target: passes still count, the step up waits. When the time is up the result shows once before Today (It helped / No clear change, S621 under 4 practices); End experiment in More or on its page shows it at once (Ended early). Keep it, or Go back to the old setting. A talent made Dormant, Mastered or deleted ends its experiment without a result.
+- Today (6.22): S581 on top of the big card; ◆ before the name on the timeline and on Tomorrow while an experiment runs.
+- Week start (5.19): page 2 offers one change for this week (the biggest first, two more, No change this week; S586-S588, S572); page 1 lists an experiment that ended last week (S589 with its result).
+- Guide: G28 Coach report and G38 Experiments, after the first practice.
+
 ## 1.3.0 (stage-20)
 
 Companions in five parts, Take a break, and new stories in The Ascendant. Data v10 (backup first; on failure the data stays at v9 and S483 shows).

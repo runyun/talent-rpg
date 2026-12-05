@@ -2,7 +2,11 @@
 // finishRecord() computes everything a finished practice changes. Nothing is saved here.
 
 import { CONFIG } from '../config.js';
-import { DAY, dateKey, hm } from '../time.js';
+import {
+  DAY, dateKey, hm, dayType,
+} from '../time.js';
+import { baseAnchor } from './anchors.js';
+import { holdsTarget } from './experiments.js';
 import { fmtValue } from '../format.js';
 import { joinLv, allJoined, together } from './companionSim.js';
 import {
@@ -60,7 +64,7 @@ export function finishRecord({
 
   if (kind === 'practice') {
     const passed = result === 'passed';
-    const r = applyPractice(t, passed, at, { easy: passed && feel === 'easy' });
+    const r = applyPractice(t, passed, at, { easy: passed && feel === 'easy', hold: holdsTarget(state.player, t.id) });
     t = r.talent;
     Object.assign(view, {
       old: r.old, new: r.new, changed: r.changed, eased: r.eased,
@@ -187,6 +191,9 @@ export function finishRecord({
     note: String(note || '').trim(),
     checksMissed,
     checks: (talent.checks || []).length, // checks the talent had (TI04 Clean Form)
+    // For the analyses (spec 4.5, 7.14): the talent's anchor and the type of day.
+    anchorId: baseAnchor(state, talent, dayType(now)),
+    dayType: dayType(now),
     // The first counted record after this talent was eased one step (spec 4.5, 6.16).
     eased: Boolean(talent.awayEasedAt) && !state.sessions.some((r) => r.talentId === talent.id
       && DAY_KINDS.includes(r.kind) && recordAt(r) >= new Date(`${talent.awayEasedAt}T00:00`).getTime()),

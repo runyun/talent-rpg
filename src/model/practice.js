@@ -109,10 +109,11 @@ export function shownTarget(t) {
 // ---- Results ----
 
 /**
- * Apply a practice (Passed / Not yet) to today's target (spec 6.4).
+ * Apply a practice (Passed / Not yet) to today's target (spec 6.4). hold: an experiment holds the
+ * target (7.15), so passes are counted but it does not go up until the hold ends.
  * Returns { talent, old, new, changed, eased, backTo } (backTo: awayFrom reached, spec 6.16).
  */
-export function applyPractice(t, passed, at, { easy = false } = {}) {
+export function applyPractice(t, passed, at, { easy = false, hold = false } = {}) {
   const out = { ...t, bounces: { ...(t.bounces || {}) } };
   const old = t.target;
   let backTo = null;
@@ -136,7 +137,8 @@ export function applyPractice(t, passed, at, { easy = false } = {}) {
     out.passStreak = (t.passStreak || 0) + (easy ? 2 : 1);
     out.missStreak = 0;
     out.lastPass = { value: t.target, at };
-    if (out.passStreak >= CONFIG.target.passesToStepUp) {
+    // An experiment may hold today's target (7.15): passes still count, the step up waits.
+    if (out.passStreak >= CONFIG.target.passesToStepUp && !hold) {
       out.passStreak = 0;
       if (t.target !== t.goal) out.target = stepToward(t, t.target);
     }

@@ -105,6 +105,10 @@ export const CONFIG = Object.freeze({
     recentDays: 14,
   },
 
+  // Coach (spec 7.14, 7.15): experiments of 14 days, at most 3 at once and 1 per talent.
+  coach: {
+    days: 14, maxRunning: 3, minPractices: 4, helped: 0.15, helpedWanted: 0.5, bedtimeEarlierMin: 15, dismissWeeks: 8, beforeWeeks: 4,
+  },
   breaks: { days: 7, gapDays: 7 }, // Take a break (spec 6.25)
 
   feed: { perDay: 5 }, // companion items a day; your milestones are not counted (spec 7.11)

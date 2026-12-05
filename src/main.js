@@ -32,7 +32,10 @@ import {
   renderWorld, renderMe, renderSettings, disclosureUpdate,
 } from './ui/tabs.js';
 import { renderTitles, awardTitles } from './ui/titles.js';
-import { renderCheckup, renderCheckupPage } from './ui/checkup.js';
+import {
+  renderCoach, renderFinding, renderExperiment, renderResult, resultsDue,
+} from './ui/coach.js';
+import { closeOrphans } from './model/experiments.js';
 import {
   periodDue, renderPeriod, renderReviews, renderReview,
 } from './ui/periods.js';
@@ -208,6 +211,9 @@ async function dailyChecks() {
   // A break whose planned end has passed ends by itself (6.25).
   const closed = closeEndedBreaks(state.player, now);
   if (closed) await savePlayer(closed);
+  // Experiments of talents that are no longer Active end without a result (6.22).
+  const orphans = closeOrphans(state.player, state.talents);
+  if (orphans) await savePlayer(orphans);
   await progressChecks(now);
 }
 
@@ -319,6 +325,12 @@ app.tab = (name, { refresh = false } = {}) => {
         return;
       }
     }
+    // An experiment whose 14 days are over: its result, once, before Today (5.20.4).
+    const ended = asked ? resultsDue(now) : [];
+    if (ended.length) {
+      app.experimentResult(ended[0].id);
+      return;
+    }
   }
   currentTab = name;
   history = [];
@@ -365,8 +377,9 @@ const PAGES = {
   sleep: () => renderSleepPage(root),
   room: () => renderRoom(root),
   titles: () => renderTitles(root),
-  checkup: () => renderCheckup(root),
-  checkupPage: (r) => renderCheckupPage(root, r.arg),
+  coach: () => renderCoach(root),
+  finding: (r) => renderFinding(root, r.arg),
+  experiment: (r) => renderExperiment(root, r.arg),
   reviews: () => renderReviews(root),
   review: (r) => renderReview(root, r.arg),
   keepsakes: () => renderKeepsakes(root),
@@ -434,8 +447,14 @@ app.sleep = () => openPage({ name: 'sleep' });
 app.room = () => openPage({ name: 'room' });
 app.keepsakes = () => openPage({ name: 'keepsakes' });
 app.titles = () => openPage({ name: 'titles' });
-app.checkup = () => openPage({ name: 'checkup' });
-app.checkupPage = (which) => openPage({ name: 'checkupPage', arg: which });
+app.coach = () => openPage({ name: 'coach' });
+app.finding = (id) => openPage({ name: 'finding', arg: id });
+app.experiment = (id) => openPage({ name: 'experiment', arg: id });
+/** An experiment's result, full screen (5.20.4): when its time is up, or End experiment (early). */
+app.experimentResult = (id, { early = false } = {}) => {
+  show({ name: 'experimentResult' })();
+  renderResult(root, id, { early, onDone: () => app.home() });
+};
 app.reviews = () => openPage({ name: 'reviews' });
 app.review = (key) => openPage({ name: 'review', arg: key });
 

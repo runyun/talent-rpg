@@ -1,6 +1,8 @@
 // Sheets opened from Today: report after practice (5.3.1), Challenge first? (5.3.3), first practice
 // (5.3.4), Quick (6.5), More with Rest today and Other talent (5.1.4, 6.23).
 
+import { runningFor } from '../model/experiments.js';
+import { confirmEnd } from './coach.js';
 import { el } from '../dom.js';
 import { text, raw } from '../text.js';
 import { fmtNumber, fmtValue, parseNumber } from '../format.js';
@@ -423,6 +425,9 @@ export function openMore(card, now) {
   const mine = card ? group(`${L228[0]} · ${card.talent.name}`, [
     navButton(raw('L121'), null, go(() => app.talent(card.talent.id))),
     navButton(raw('L120'), null, go(() => app.needsWork(card.talent.id))),
+    // A running experiment: End experiment (5.1.4, 7.15), confirmed with S582.
+    card && runningFor(state.player, card.talent.id)
+      ? navButton(raw('L251'), null, go(() => confirmEnd(runningFor(state.player, card.talent.id)))) : null,
   ]) : null;
   // Something else: Other talent, Rest today (once a week, not after a practice today; when it
   // cannot be used it is gray and a tap says why, 3.1).

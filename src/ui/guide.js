@@ -22,7 +22,9 @@ const GROUPS = ['Practice', 'Growth', 'Records', 'World', 'Rewards', 'Gestures']
 const UNLOCKED = {
   G18: () => state.talents.some((t) => t.challenge && (t.challenge.openRank || t.challenge.lastAttemptDate)),
   G19: () => state.talents.some((t) => t.plateau && (t.plateau.active || t.plateau.since)),
-  G28: () => disclosed('checkup'), // after the first week start screen
+  // Coach report and Experiments: after the first practice (5.5, G28, G38).
+  G28: () => disclosed('checkup') || state.sessions.length > 0,
+  G38: () => disclosed('checkup') || state.sessions.length > 0,
   G29: () => disclosed('monthly'), // after the first monthly review was saved
   G09: () => disclosed('mana'), // after the first Mana
   G22: () => disclosed('mana'),

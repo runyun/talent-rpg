@@ -5663,3 +5663,65 @@ html[data-motion="reduced"] .greet-back {
 html[data-motion="reduced"] .wanted-trend .wt-dot {
   animation: none;
 }
+
+/* ---- Coach report (spec 5.20) ---- */
+
+.coach-page .group-title { margin-top: 20px; }
+.finding-row { align-items: center; gap: 10px; }
+.finding-top { display: flex; align-items: center; gap: 6px; margin-bottom: 2px; }
+.finding-num { display: flex; flex-direction: column; align-items: flex-end; min-width: 3.5em; }
+.finding-title { font-size: 28px; line-height: 1.2; margin: 6px 0 14px; }
+.evidence { display: flex; flex-direction: column; gap: 8px; padding: 14px; }
+.coach-chart { width: 100%; }
+.sq-row { display: flex; align-items: center; gap: 8px; margin: 4px 0; }
+.sq-label { width: 4.5em; flex: none; }
+.sq-cells { display: flex; flex-wrap: wrap; gap: 3px; }
+.sq { width: 12px; height: 12px; border: 1px solid var(--muted); border-radius: 2px; }
+.sq.on { background: var(--fg); border-color: var(--fg); }
+.cbar-line { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; align-items: center; margin: 6px 0; }
+.cbar-line > .muted { grid-column: 1 / -1; }
+.cbar { height: 10px; border-radius: 5px; background: var(--line, rgba(127, 127, 127, 0.25)); overflow: hidden; }
+.cbar-fill { display: block; height: 100%; background: var(--fg); }
+.cbar-other .cbar-fill { background: var(--muted); }
+.anchor-table .at-row { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; padding: 4px 0; }
+.two-trends { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.trend-art { width: 100%; height: auto; display: block; }
+.trend-art .tr-line { fill: none; stroke: var(--fg); stroke-width: 1.6; }
+.trend-art .tr-dot { fill: var(--fg); stroke: var(--fg); stroke-width: 1.4; }
+.trend-art .tr-dot.tr-open { fill: var(--bg); }
+.trend-art .tr-dash { stroke: var(--muted); stroke-width: 1.4; stroke-dasharray: 4 4; }
+.trend-art .tr-split { stroke: var(--muted); stroke-width: 1.4; stroke-dasharray: 1 4; stroke-linecap: round; }
+.group-text { display: block; }
+.try-card { padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; }
+.try-line { font-weight: 600; margin: 0; }
+.run-card { display: flex; flex-direction: column; gap: 8px; width: 100%; text-align: left; padding: 14px; margin-bottom: 8px; }
+.run-head { display: flex; justify-content: space-between; gap: 8px; }
+.dots14, .dots8 { display: flex; gap: 4px; flex-wrap: nowrap; }
+.dots14 .dot, .dots8 .dot { width: 8px; height: 8px; border-radius: 50%; border: 1px solid var(--muted); }
+.dots14 .dot.on, .dots8 .dot.on { background: var(--fg); border-color: var(--fg); }
+.learn-row { align-items: center; gap: 10px; }
+.start-dots { margin: 14px 0; }
+.dots-ends { display: flex; justify-content: space-between; margin-top: 4px; }
+.preview-card { background: #000; color: #fff; border: 1px solid rgba(255, 255, 255, 0.3); padding: 12px 14px; margin: 10px 0; }
+.coach-ring { position: relative; width: 140px; height: 140px; margin: 18px auto; }
+.coach-ring-art { width: 100%; height: 100%; }
+.coach-ring-art .ring-track { fill: none; stroke: var(--muted); stroke-width: 6; opacity: 0.35; }
+.coach-ring-art .ring-fill { fill: none; stroke: var(--fg); stroke-width: 6; stroke-linecap: round; }
+.coach-ring-num { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 26px; font-weight: 600; }
+.exp-hero { font-size: 22px; margin: 4px 0 10px; }
+.exp-big { font-size: 56px; font-weight: 300; }
+.exp-result .finish-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0; }
+.exp-result .card { padding: 14px; margin: 10px 0; }
+.fixed-bottom.stack, .full-bottom.stack { display: flex; flex-direction: column; gap: 8px; }
+.page:has(> .fixed-bottom.stack) { padding-bottom: 150px; }
+.btn-gray { opacity: 0.4; }
+.note-undo .link-btn { background: none; border: 0; color: inherit; font-weight: 700; text-decoration: underline; padding: 0 4px; }
+
+/* Week start page 2: this week's experiment (5.19). */
+.exp-pick { position: relative; display: flex; flex-direction: column; gap: 6px; text-align: left; width: 100%; padding: 14px; margin: 10px 0; border-width: 2px; }
+.exp-pick:not(.on) { border-width: 1px; opacity: 0.7; }
+.exp-pick-check { position: absolute; top: 12px; right: 14px; visibility: hidden; }
+.exp-pick.on .exp-pick-check { visibility: visible; }
+.exp-pick-row { align-items: center; gap: 10px; }
+.exp-pick-row .circle { width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid var(--muted); flex: none; }
+.exp-pick-row.on .circle { background: var(--fg); border-color: var(--fg); }
