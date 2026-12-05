@@ -204,36 +204,6 @@ export function foldAway(node, { right = false } = {}) {
   });
 }
 
-/**
- * Pull down while a list is already at its top (spec 5.1 item 2): past about 60 pt, letting go
- * calls onPull. The list follows the finger a little (not with Reduced).
- */
-export function onPullDown(scroller, onPull, { distance = 60 } = {}) {
-  let y0 = null;
-  let pulled = 0;
-  const reset = () => {
-    y0 = null;
-    pulled = 0;
-    scroller.style.transform = '';
-  };
-  scroller.addEventListener('touchstart', (e) => {
-    y0 = scroller.scrollTop <= 0 && e.touches.length === 1 ? e.touches[0].clientY : null;
-    pulled = 0;
-  }, { passive: true });
-  scroller.addEventListener('touchmove', (e) => {
-    if (y0 === null) return;
-    pulled = e.touches[0].clientY - y0;
-    if (pulled <= 0) return;
-    if (!reduceMotion()) scroller.style.transform = `translateY(${Math.min(pulled, distance * 1.5) / 3}px)`;
-  }, { passive: true });
-  scroller.addEventListener('touchend', () => {
-    const go = y0 !== null && pulled > distance;
-    reset();
-    if (go) onPull();
-  });
-  scroller.addEventListener('touchcancel', reset);
-}
-
 // ---- Segmented choice ----
 
 /**

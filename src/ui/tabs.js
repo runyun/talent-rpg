@@ -25,7 +25,7 @@ import {
   renderVaultSection, luckyLabel, luckyNumbersSheet, vaultVisible,
 } from './vault.js';
 import {
-  backButton, group, navRow, infoRow, toggle, openSheet, closeSheet, showNote, segmented, explain, cancelButton,
+  backButton, group, navRow, toggle, openSheet, closeSheet, showNote, segmented, explain, cancelButton,
 } from './widgets.js';
 import { app } from './app.js';
 import { coachRowValue } from './coach.js';
@@ -224,6 +224,14 @@ function resetSheet() {
 
 // ---- Settings ----
 
+/** About your data (5.10): back to Settings, the title, S54; no buttons. */
+export function renderAboutData(root) {
+  mount(root, el('section', { class: 'page fade-in' },
+    el('div', { class: 'page-top' }, backButton(() => app.back(), raw('L82')[5])),
+    el('h1', { class: 'page-title' }, raw('L69')[4]),
+    el('p', { class: 'about-data' }, text('S54'))));
+}
+
 export async function renderSettings(root) {
   const items = raw('L69');
   const vaultOn = !(state.settings && state.settings.vaultOn === false);
@@ -282,10 +290,11 @@ export async function renderSettings(root) {
       lucky,
     ], { note: null }),
     group(raw('L157'), [
-      infoRow(items[4]),
+      // About your data (5.10): a page of its own with S54.
+      navRow(items[4], null, () => app.aboutData()),
       el('button', { type: 'button', class: 'row row-tap', onclick: async () => { if (await copyData()) explain(text('S90')); } }, el('span', { class: 'row-label' }, raw('L78'))),
       el('button', { type: 'button', class: 'row row-tap', onclick: async () => { if ((await shareData()) === 'copied') explain(text('S90')); } }, el('span', { class: 'row-label' }, raw('L232'))),
       navRow(raw('L163'), null, resetSheet),
-    ], { note: text('S54') }),
+    ]),
     el('p', { class: 'muted small num page-end' }, text('S64', { version: APP_VERSION }))));
 }

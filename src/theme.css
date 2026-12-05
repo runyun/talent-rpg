@@ -1538,6 +1538,12 @@ html:has(.inverse) body {
   animation: fade-in 150ms ease-out both;
 }
 
+/* Page changes (a next-level page, back, a tab switch, a full screen opening or closing) have no
+   animation (spec 3.3); content animations inside a screen are kept. */
+#app > .fade-in {
+  animation: none;
+}
+
 @keyframes fade-in {
   from { opacity: 0; }
   to { opacity: 1; }
@@ -4552,11 +4558,6 @@ html:has(.paper) body {
   border-radius: 16px;
 }
 
-#launch p {
-  margin: 0;
-  font-weight: 600;
-}
-
 #launch img {
   animation: launch-in 250ms ease-out both;
 }
@@ -5577,15 +5578,6 @@ html[data-motion="reduced"] .extend-right {
 .gx-g34.gx-play .gx-page { animation: gx-page-right 300ms ease-in 250ms both; }
 .gx-g34.gx-end .gx-page { transform: translateX(100%); }
 
-/* G35 Pull down on Today: the page moves down; Tomorrow shows above it. */
-.gx-g35 .gx-finger { left: 68px; top: 26px; }
-.gx-g35 .gx-panel { top: 0; bottom: auto; height: 40px; border-top: 0; border-bottom: 1px solid var(--line-strong); border-radius: 0 0 10px 10px; transform: translateY(-100%); }
-.gx-g35.gx-play .gx-finger { animation: gx-pull 600ms ease both; }
-.gx-g35.gx-play .gx-page { animation: gx-page-down 300ms ease-out 200ms both; }
-.gx-g35.gx-play .gx-panel { animation: gx-panel-down 300ms ease-out 450ms both; }
-.gx-g35.gx-end .gx-page { transform: translateY(24px); }
-.gx-g35.gx-end .gx-panel { transform: none; }
-
 /* G36 Tap the date: this week drops down from the top. */
 .gx-g36 .gx-finger { left: 12px; top: 3px; }
 .gx-g36 .gx-panel { top: 0; bottom: auto; height: 40px; border-top: 0; border-bottom: 1px solid var(--line-strong); border-radius: 0 0 10px 10px; transform: translateY(-100%); }
@@ -5621,19 +5613,11 @@ html[data-motion="reduced"] .extend-right {
   100% { opacity: 0; transform: translateX(90px); }
 }
 
-@keyframes gx-pull {
-  0% { opacity: 0; }
-  20% { opacity: 1; transform: none; }
-  80% { opacity: 1; transform: translateY(36px); }
-  100% { opacity: 0; transform: translateY(36px); }
-}
-
 @keyframes gx-dim { to { opacity: 0.3; } }
 @keyframes gx-panel-up { to { transform: none; } }
 @keyframes gx-panel-down { to { transform: none; } }
 @keyframes gx-del { to { width: 34px; } }
 @keyframes gx-page-right { to { transform: translateX(100%); } }
-@keyframes gx-page-down { to { transform: translateY(24px); } }
 
 /* Reduced: the companions, the first meeting and everyone's-here appear without moving. */
 html[data-motion="reduced"] .new-comp,
@@ -5869,3 +5853,16 @@ html[data-motion="reduced"] .dare-stamp { animation: none; }
 .dare-edit-link { min-height: 44px; padding: 0 4px; background: none; border: 0; color: inherit; font: inherit; text-decoration: underline; }
 .dare-dots { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; }
 .target-card .tc-practice { margin-top: 12px; width: 100%; }
+
+/* After-practice sheet, two pages (5.3.1): rows 52pt (switches) / 48pt (others); nothing covered. */
+.report-pages .report-page { display: flex; flex-direction: column; gap: 8px; }
+.report-pages .report-check { min-height: 52px; }
+.report-pages .report-details { min-height: 48px; border: 1px solid var(--line); border-radius: 12px; margin: 4px 0; }
+.report-pages .btn-main { min-height: 48px; }
+.report-top { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; min-height: 44px; }
+.report-back { justify-self: start; min-height: 44px; background: none; border: 0; color: inherit; font: inherit; padding: 0; }
+.report-top-title { text-align: center; }
+.nw-line { display: flex; gap: 8px; align-items: center; }
+.nw-line input { flex: 1 1 auto; min-width: 0; min-height: 48px; }
+.nw-line .nw-add { flex: 0 0 auto; width: auto; min-height: 48px; padding: 0 20px; }
+.about-data { margin: 12px 0 0; }

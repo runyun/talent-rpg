@@ -57,7 +57,7 @@ function partsList() {
 
 // ---- Gesture demos (5.12, 3.3): a small screen and a finger dot doing the gesture, once ----
 
-const GESTURE_DEMOS = ['G31', 'G32', 'G33', 'G34', 'G35', 'G36'];
+const GESTURE_DEMOS = ['G31', 'G32', 'G33', 'G34', 'G36'];
 
 /**
  * A small demo above a gesture's text: plays once when the row opens; a tap on it plays it again;

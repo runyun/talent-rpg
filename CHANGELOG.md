@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.7.2 (stage-26)
+
+Fixes from trying 1.7.1. No data change.
+
+- After-practice sheet in two pages (5.3.1). Page 1: the checks (all on), a "Feel, note, needs work" row (L285) with what was filled in on its right (feel, note, +n), Passed and Not yet. Page 2, Details (L286): Easy / Right / Hard, What clicked, and a Needs work field with Add (saved at once; the field clears and S640 shows), then Done back to page 1. The practice is saved only on Passed or Not yet; Not yet does not keep the feel. Switch rows are at least 52 pt, other rows 48 pt, and no button covers a row.
+- Launch screen (2): the app icon only, no name.
+- Today: the pull-down that opened Tomorrow is removed, and so is G35 in the Guide.
+- Take a break (5.1.4): when it cannot start, the gray row shows "Next: {date}" (S639) on its right.
+- Settings (5.10): About your data opens its own page with S54.
+- No animation on page changes (3.3): a new page, back, a tab switch or a full screen just appears. Edge swipe back no longer moves the page; letting go past a third of the width goes back. Sheets and animations inside a screen are unchanged.
+
 ## 1.7.1 (stage-25)
 
 Fixes from trying 1.7.0. No data change.

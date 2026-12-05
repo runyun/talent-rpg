@@ -30,7 +30,7 @@ import { recordDate } from '../model/records.js';
 import { dayPlan, settingFor, settingName } from '../model/anchors.js';
 import { dimIcon, dimRing } from './icons.js';
 import {
-  openSheet, closeSheet, closeButton, cancelButton, onLongPress, onPullDown, showNote, hideNote,
+  openSheet, closeSheet, closeButton, cancelButton, onLongPress, showNote, hideNote,
 } from './widgets.js';
 import { savedPaper } from './paper.js';
 import { pickHint, hintLine } from './hints.js';
@@ -965,8 +965,6 @@ function build(plan, now, rings, { fresh = true } = {}) {
       }
     }
   }
-  // At the top of the timeline, pull down: Tomorrow (5.1.5).
-  if (!cur.preview) onPullDown(timeline, () => openTomorrow(new Date()));
   return el('section', { class: `today${fresh ? ' fade-in' : ''}${plan.mode === 'break' ? ' on-break' : ''}` },
     header(now, rings),
     // First return to Today after the first practice: S515 under the header (3.1).

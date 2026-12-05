@@ -7,7 +7,7 @@ import { el } from '../dom.js';
 import { text, raw } from '../text.js';
 import { fmtNumber, fmtValue, parseNumber } from '../format.js';
 import {
-  dayLabel, addDays, startOfDay, fromDateKey, weekdayDate, weekdayLetter, isoWeekday, monthName,
+  dayLabel, addDays, startOfDay, fromDateKey, weekdayDate, weekdayLetter, isoWeekday, monthName, monthDay,
 } from '../time.js';
 import {
   state, talentById, savePlayer, saveTalent, newId,
@@ -93,19 +93,16 @@ export function openReport(card, now, opts = {}) {
   const missed = new Set();
   const once = firstTime('S186');
 
-  const checkRows = checks.map((c) => {
-    const sw = toggle(true, (on) => {
-      if (on) missed.delete(c);
-      else missed.add(c);
-    }, c);
-    return el('label', { class: 'row' }, el('span', { class: 'row-label' }, c), sw);
-  });
+  // Two pages in one sheet (5.3.1); the page changes in place, without sliding.
+  const holder = el('div', { class: 'report-pages' });
 
-  // What clicked (optional) and how a pass felt (optional; tap again to clear).
-  const clicked = textInput('', { maxlength: 140, 'aria-label': text('S347') });
+  // ---- Page 2 (Details, all optional): feel, What clicked, Needs work ----
   let feel = null;
+  let added = 0;
   const FEELS = ['easy', 'right', 'hard'];
   const L173 = raw('L173');
+  const L286 = raw('L286');
+  const clicked = textInput('', { maxlength: 140, 'aria-label': text('S347') });
   const pills = FEELS.map((f, i) => {
     const b = el('button', { type: 'button', class: 'pill', 'aria-pressed': 'false' }, L173[i]);
     b.addEventListener('click', () => {
@@ -118,7 +115,42 @@ export function openReport(card, now, opts = {}) {
     });
     return b;
   });
+  const nwInput = textInput('', { maxlength: 120, placeholder: text('S327'), 'aria-label': raw('L113').replace(/^\+\s*/, '') });
+  const nwNote = el('p', { class: 'muted small' });
+  // A Needs work line is saved on Add (as on 5.8.1); the field clears and S640 says how many.
+  const addBtn = el('button', {
+    type: 'button',
+    class: 'btn btn-outline nw-add',
+    onclick: async () => {
+      const v = nwInput.value.trim();
+      if (!v) {
+        nwInput.focus();
+        return;
+      }
+      await addNeedsWork(talent.id, v);
+      added += 1;
+      nwInput.value = '';
+      const open = (talentById(talent.id).needsWork || []).filter((x) => !x.fixedAt).length;
+      nwNote.textContent = text('S640', { n: open });
+    },
+  }, L286[1]);
+  const page2 = el('div', { class: 'report-page' },
+    el('div', { class: 'report-top' },
+      el('button', { type: 'button', class: 'back-btn report-back', onclick: () => show(page1()) }, '‹ ', talent.name),
+      el('b', { class: 'report-top-title' }, L286[0]),
+      el('span')),
+    el('p', { class: 'small muted' }, text('S348')),
+    el('div', { class: 'pill-row' }, pills),
+    el('p', { class: 'small muted' }, text('S349')),
+    el('p', { class: 'small muted' }, text('S347')),
+    clicked,
+    el('p', { class: 'small muted' }, raw('L113').replace(/^\+\s*/, '')),
+    el('div', { class: 'nw-line' }, nwInput, addBtn),
+    nwNote,
+    el('button', { type: 'button', class: 'btn btn-primary btn-main', onclick: () => show(page1()) }, L286[2]));
 
+  // ---- Page 1 (main): checks, the Details row, Passed / Not yet ----
+  // Saved only on Passed or Not yet (with what page 2 holds); Not yet does not keep the feel.
   const report = (result) => async (e) => {
     e.currentTarget.disabled = true;
     closeSheet({ instant: true });
@@ -127,51 +159,42 @@ export function openReport(card, now, opts = {}) {
       talentId: talent.id,
       result,
       checksMissed: checks.filter((c) => missed.has(c)),
-      feel: result === 'passed' ? feel : null, // Not yet: the feel is not kept (5.3.1)
+      feel: result === 'passed' ? feel : null,
       note: clicked.value,
     });
   };
-
-  const extra = el('div', { class: 'stack' });
-  const addNw = el('button', {
-    type: 'button',
-    class: 'btn-text',
-    onclick: () => {
-      const input = textInput('', { maxlength: 120 });
-      const save = el('button', {
-        type: 'button',
-        class: 'btn',
-        onclick: async () => {
-          const v = input.value.trim();
-          if (!v) {
-            input.focus();
-            return;
-          }
-          await addNeedsWork(talent.id, v);
-          extra.replaceChildren(); // back to the same sheet, no result chosen yet
-        },
-      }, raw('L21'));
-      extra.replaceChildren(input, el('p', { class: 'muted small' }, text('S327')), save);
-      input.focus();
-    },
-  }, raw('L113'));
-
-  openSheet([
-    sheetHead(`${talent.name} · ${fmtValue(talent, talent.target)}`, talent),
-    once,
-    checks.length ? el('p', { class: 'small muted' }, text('S169')) : null,
-    checks.length ? el('div', { class: 'group-card' }, checkRows) : null,
-    el('p', { class: 'small muted' }, text('S347')),
-    clicked,
-    el('p', { class: 'small muted' }, text('S348')),
-    el('div', { class: 'pill-row' }, pills),
-    el('p', { class: 'small muted' }, text('S349')),
-    el('button', { type: 'button', class: 'btn btn-primary btn-main', onclick: report('passed') }, raw('L111')),
-    el('button', { type: 'button', class: 'btn btn-outline', onclick: report('notYet') }, raw('L112')),
-    addNw,
-    extra,
-    cancelButton(),
-  ].filter(Boolean));
+  const checkRows = checks.map((c) => {
+    const sw = toggle(!missed.has(c), (on) => {
+      if (on) missed.delete(c);
+      else missed.add(c);
+    }, c);
+    return el('label', { class: 'row report-check' }, el('span', { class: 'row-label' }, c), sw);
+  });
+  function page1() {
+    const summary = [
+      feel ? L173[FEELS.indexOf(feel)] : null,
+      clicked.value.trim() ? raw('L287') : null,
+      added ? `+${added}` : null,
+    ].filter(Boolean).join(' · ');
+    return el('div', { class: 'report-page' },
+      sheetHead(`${talent.name} · ${fmtValue(talent, talent.target)}`, talent),
+      once,
+      checks.length ? el('p', { class: 'small muted' }, text('S169')) : null,
+      checks.length ? el('div', { class: 'group-card' }, checkRows) : null,
+      el('button', { type: 'button', class: 'row row-tap report-details', onclick: () => show(page2) },
+        el('span', { class: 'row-label' }, raw('L285')),
+        summary ? el('span', { class: 'row-value muted' }, summary) : null,
+        el('span', { class: 'chev muted', 'aria-hidden': 'true' }, '›')),
+      el('button', { type: 'button', class: 'btn btn-primary btn-main', onclick: report('passed') }, raw('L111')),
+      el('button', { type: 'button', class: 'btn btn-outline btn-main', onclick: report('notYet') }, raw('L112')));
+  }
+  function show(page) {
+    holder.replaceChildren(page);
+    const body = holder.closest('.sheet-body');
+    if (body) body.scrollTop = 0;
+  }
+  holder.append(page1());
+  openSheet([holder]);
 }
 
 // ---- Check-in of a Mastered talent (6.24): Passed or Not yet at the goal ----
@@ -487,7 +510,9 @@ export function openMore(card, now) {
   },
   el('span', { class: 'row-main' },
     el('span', { class: 'row-label' }, raw('L236')),
-    el('span', { class: 'muted small' }, text('S551'))));
+    el('span', { class: 'muted small' }, text('S551'))),
+  // Cannot start: the first day it can (S639, the date of S552) on the right.
+  canBreak ? null : el('span', { class: 'row-value muted' }, text('S639', { date: monthDay(fromDateKey(nextBreakFrom(state.player, now))) })));
   const elseGroup = group(L228[1], [
     others.length ? navButton(raw('L77'), notToday.join(' · '), () => otherTalentSheet(exceptId, now)) : null,
     cancelRestRow || restRow,

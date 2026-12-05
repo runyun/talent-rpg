@@ -679,7 +679,6 @@ export const G = {
   G32: {"group": "Gestures", "title": "Press and hold", "text": "Hold a talent in Talents to rename it, rest it or delete it. Hold an anchor name in Today to rename it or change the order.", "unlock": null},
   G33: {"group": "Gestures", "title": "Swipe left", "text": "Swipe a row left in History or Needs work to delete it.", "unlock": null},
   G34: {"group": "Gestures", "title": "Swipe from the left edge", "text": "Goes back one page.", "unlock": null},
-  G35: {"group": "Gestures", "title": "Pull down on Today", "text": "Shows tomorrow's plan.", "unlock": null},
   G36: {"group": "Gestures", "title": "Tap the date", "text": "Shows this week at a glance. Tap a day to open it in History.", "unlock": null},
   G37: {"group": "Practice", "title": "Take a break", "text": "Rest up to 7 days in a row, once a month. Rings don't drop and targets don't step back. End it any time.", "unlock": null},
   G38: {"group": "Records", "title": "Experiments", "text": "Try one change for 14 days. At the end you see what it did, then keep it or go back. One per talent at a time.", "unlock": "After your first practice."},

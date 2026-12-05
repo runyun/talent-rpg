@@ -32,7 +32,7 @@ import { renderMastered } from './ui/mastery.js';
 import { renderDimension } from './ui/dimension.js';
 import { renderChallengeIntro, renderChallengeRun, renderChallengeResult } from './ui/challenge.js';
 import {
-  renderWorld, renderMe, renderSettings, disclosureUpdate,
+  renderWorld, renderMe, renderSettings, renderAboutData, disclosureUpdate,
 } from './ui/tabs.js';
 import { renderTitles, awardTitles } from './ui/titles.js';
 import {
@@ -380,6 +380,7 @@ const PAGES = {
   guide: () => renderGuide(root),
   howItWorks: () => renderHowItWorks(root),
   settings: () => renderSettings(root),
+  aboutData: () => renderAboutData(root),
   history: () => renderHistory(root),
   sleep: () => renderSleepPage(root),
   room: () => renderRoom(root),
@@ -404,8 +405,7 @@ function openPage(r, { push = true } = {}) {
   }
   const scroll = show(r, currentTab);
   PAGES[r.name](r);
-  // A new page slides in from the right (spec 3.3); a refresh of the same page does not.
-  if (push && root.firstElementChild) root.firstElementChild.classList.add('push-in');
+  // Page changes have no animation (spec 3.3): the new page is simply there.
   if (!push && r.scrollY !== undefined) window.scrollTo(0, r.scrollY);
   else scroll();
 }
@@ -438,6 +438,7 @@ app.appearance = () => openPage({ name: 'appearance' });
 app.guide = () => openPage({ name: 'guide' });
 app.howItWorks = () => openPage({ name: 'howItWorks' });
 app.settings = () => openPage({ name: 'settings' });
+app.aboutData = () => openPage({ name: 'aboutData' });
 app.history = () => {
   resetHistory();
   openPage({ name: 'history' });
@@ -595,7 +596,6 @@ setTimeout(endLaunch, LAUNCH_MAX);
 
 async function boot() {
   if (await applyWaitingUpdate()) return;
-  if (launch) launch.querySelector('p').textContent = raw('L74');
   registerWorker();
   watchForUpdate();
 
@@ -631,7 +631,7 @@ async function boot() {
   state.openMetricId = await put(db, 'metrics', { type: 'open', openedAt: state.openedAt, practiced: false }).catch(() => null);
 
   await dailyChecks();
-  startEdgeBack(root);
+  startEdgeBack();
   startReturnKey();
 
   if (!state.player.onboardingDone) {
