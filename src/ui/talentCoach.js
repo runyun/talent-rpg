@@ -96,11 +96,14 @@ export function checkRows(t, onTap) {
       ? el('span', { class: 'muted small num' }, `${r.before}/10 → `, el('b', {}, `${r.now}/10`))
       : el('span', { class: 'muted small num' }, `${r.now}/${r.n}`);
     const weakLink = r.label === 2 && weakFinding && weakFinding.vars.check === r.check;
+    // Solid: "· retire it ›" opens the K12 finding (S638).
+    const solidFinding = r.label === 3 ? coachData().findings.find((f) => f.key === 'K12' && f.talentId === t.id && f.retire === r.check) : null;
     return el('div', { class: 'row check-file-row' },
       el('button', { type: 'button', class: 'check-file-main', onclick: onTap },
         el('span', { class: 'check-file-head' }, el('span', { class: 'row-label' }, r.check), counts),
         r.n ? squares : null),
       r.n >= 10 ? el('span', { class: 'muted small' }, L257[r.label],
-        weakLink ? el('button', { type: 'button', class: 'link-btn muted small', onclick: () => app.finding(findingKey(weakFinding)) }, ` ${text('S612')}`) : null) : null);
+        weakLink ? el('button', { type: 'button', class: 'link-btn muted small', onclick: () => app.finding(findingKey(weakFinding)) }, ` ${text('S612')}`) : null,
+        solidFinding ? el('button', { type: 'button', class: 'link-btn muted small', onclick: () => app.finding(findingKey(solidFinding)) }, ` ${text('S638')}`) : null) : null);
   });
 }

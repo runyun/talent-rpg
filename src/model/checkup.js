@@ -106,30 +106,11 @@ export function checkup(state, now, metrics = []) {
     { key: 'changes', value: String(changes), goal: 'S480', ok: changes <= 2 },
   ];
 
-  const tips = [];
   const rates = passRates(state, now);
-  for (const r of rates) {
-    if (r.rate === null) continue;
-    const fact = { key: 'S446', vars: { talent: r.talent.name, x: r.passed, y: r.n } };
-    if (r.rate > RANGE[1]) tips.push({ dim: r.talent.dimension, fact, idea: 'S447', open: { page: 'targetStep', arg: r.talent.id } });
-    else if (r.rate < RANGE[0]) tips.push({ dim: r.talent.dimension, fact, idea: 'S448', open: { page: 'targetStep', arg: r.talent.id } });
-  }
-  for (const t of state.talents.filter((x) => x.role === 'active')) {
-    const passes = state.sessions.filter((r) => r.talentId === t.id && r.kind === 'practice' && r.result === 'passed').slice(-5);
-    if (passes.filter((r) => r.feel === 'hard').length >= 3) {
-      tips.push({ dim: t.dimension, fact: { key: 'S449', vars: { talent: t.name } }, idea: null, open: { page: 'targetStep', arg: t.id } });
-    }
-  }
-  for (const dim of PRACTICE_DIMENSIONS) {
-    if (!state.talents.some((t) => t.dimension === dim && t.role === 'active')) continue;
-    if (!partDays[dim]) tips.push({ dim, fact: { key: 'S450', vars: { dimension: dim } }, idea: 'S451', open: { page: 'todayFilter', arg: dim } });
-  }
-  if (wanted !== null && wanted < 3.5) tips.push({ dim: null, fact: { key: 'S457', vars: { x: fmt1(wanted) } }, idea: 'S87', open: { page: 'settings' } });
-  if (changes > 2) tips.push({ dim: null, fact: { key: 'S79', vars: { count: changes } }, idea: 'S88', open: null });
 
   const rated = rates.filter((r) => r.rate !== null);
   return {
-    from, to, habits, tips, rates, rated: rated.length, inRange: rated.filter((r) => inPassRange(r.rate)).length, sleep: sleepAndPractice(state, now),
+    from, to, habits, rates, rated: rated.length, inRange: rated.filter((r) => inPassRange(r.rate)).length, sleep: sleepAndPractice(state, now),
   };
 }
 

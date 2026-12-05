@@ -106,7 +106,7 @@ export function chartOf(f) {
     return el('div', { class: 'coach-chart sq-chart', 'aria-hidden': 'true' }, row(raw('L112'), c.rows[0]), row(raw('L111'), c.rows[1]));
   }
   if (c.kind === 'bars') {
-    const labels = f.key === 'K02' ? raw('L202') : [null, null];
+    const labels = [null, null];
     return el('div', { class: 'coach-chart bar-chart', 'aria-hidden': 'true' }, c.bars.map((v, i) => el('div', { class: 'cbar-line' },
       labels[i] ? el('span', { class: 'muted small' }, labels[i]) : null,
       el('span', { class: `cbar${i ? ' cbar-other' : ''}` }, el('span', { class: 'cbar-fill', style: `width:${Math.round((v || 0) * 100)}%` })),

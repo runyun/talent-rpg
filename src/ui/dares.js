@@ -13,7 +13,7 @@ import {
 } from '../model/dares.js';
 import { PRACTICE_DIMENSIONS, dimLabel } from '../model/dims.js';
 import {
-  backButton, group, field, textInput, openSheet, closeSheet, cancelButton, showNote, hideNote,
+  backButton, group, field, textInput, openSheet, closeSheet, cancelButton, closeButton, showNote, hideNote, navRow,
 } from './widgets.js';
 import { MANA_ICON } from './icons.js';
 import { countUp } from './anim.js';
@@ -40,7 +40,7 @@ export function undoNote(lead, onUndo, ms = CONFIG.undoMs) {
 /** The Dares group of More: one row per dare and + Add dare while there are fewer than 2. */
 export function daresGroup(now, go) {
   const list = activeDares(state.player);
-  const rows = list.map((d) => el('button', { type: 'button', class: 'row row-tap row-two', onclick: go(() => app.dare(d.id)) },
+  const rows = list.map((d) => el('button', { type: 'button', class: 'row row-tap row-two', onclick: go(() => openDare(d.id)) },
     el('span', { class: 'row-main' },
       el('span', { class: 'row-label' }, d.when),
       el('span', { class: 'muted small' }, text('S628', { will: d.will }))),
@@ -48,7 +48,7 @@ export function daresGroup(now, go) {
     el('span', { class: 'chev muted', 'aria-hidden': 'true' }, '›')));
   if (canAddDare(state.player)) {
     rows.push(el('button', { type: 'button', class: 'row row-tap', onclick: go(() => app.dareEdit(null)) },
-      el('span', { class: 'row-label' }, L('L280', 4))));
+      el('span', { class: 'row-label' }, L('L280', 5))));
   }
   const title = el('span', {}, L('L277', 0), el('span', { class: 'muted' }, ` · ${list.length} of ${MAX_DARES}`));
   return group(title, rows);
@@ -68,9 +68,11 @@ export function renderDareEdit(root, id) {
   }
   const L279 = raw('L279');
   const L280 = raw('L280');
-  const when = textInput(d ? d.when : '', { maxlength: 80, 'aria-label': L279[0] });
-  const will = textInput(d ? d.will : '', { maxlength: 80, 'aria-label': L279[1] });
-  const why = textInput(d && d.why ? d.why : '', { maxlength: 120, 'aria-label': L279[2] });
+  // Empty fields show an example in gray (L284); it is only a hint and is never saved.
+  const L284 = raw('L284');
+  const when = textInput(d ? d.when : '', { maxlength: 80, 'aria-label': L279[0], placeholder: L284[0] });
+  const will = textInput(d ? d.will : '', { maxlength: 80, 'aria-label': L279[1], placeholder: L284[1] });
+  const why = textInput(d && d.why ? d.why : '', { maxlength: 120, 'aria-label': L279[2], placeholder: L284[2] });
   let part = d ? d.part : null;
   const save = el('button', { type: 'button', class: 'btn btn-primary btn-main' }, L280[2]);
   const ready = () => when.value.trim() && will.value.trim();
@@ -80,14 +82,6 @@ export function renderDareEdit(root, id) {
   };
   when.addEventListener('input', paint);
   will.addEventListener('input', paint);
-  const examples = el('div', { class: 'chip-bar dare-examples' }, raw('L284').map((x) => el('button', {
-    type: 'button',
-    class: 'chip',
-    onclick: () => {
-      when.value = x;
-      paint();
-    },
-  }, x)));
   const parts = el('div', { class: 'chip-bar dare-parts', role: 'group' });
   const paintParts = () => parts.replaceChildren(...PRACTICE_DIMENSIONS.map((dim) => el('button', {
     type: 'button',
@@ -112,13 +106,18 @@ export function renderDareEdit(root, id) {
     el('div', { class: 'page-top' }, backButton(() => app.back(), raw('L72'))),
     el('h1', { class: 'page-title' }, d ? L280[1] : L280[0]),
     el('p', { class: 'muted small' }, text('S630')),
-    field(L279[0], when, examples),
+    field(L279[0], when),
     field(L279[1], will),
     field(optional(L279[2]), why),
     field(optional(L279[3]), parts),
     el('p', { class: 'muted small' }, text('S631')),
-    d ? el('button', { type: 'button', class: 'link-btn dare-delete', onclick: () => confirmDelete(d) }, L280[3]) : null,
-    el('div', { class: 'fixed-bottom' }, save)));
+    // Save follows the fields (not fixed at the bottom), so nothing is covered (5.26.1).
+    el('div', { class: 'dare-save' }, save),
+    d ? group(L280[3], [navRow(L280[4], null, () => confirmDelete(d))]) : null));
+  // The keyboard opens: the field in use scrolls into view.
+  for (const input of [when, will, why]) {
+    input.addEventListener('focus', () => setTimeout(() => input.scrollIntoView({ block: 'center' }), 300));
+  }
 }
 
 function confirmDelete(d) {
@@ -133,49 +132,49 @@ function confirmDelete(d) {
         await savePlayer(deleteDare(state.player, d.id, new Date()));
         app.home();
       },
-    }, L280[3]),
+    }, L280[4]),
     cancelButton(),
   ]);
 }
 
-// ---- The go screen (5.26.2) ----
+// ---- The go sheet (5.26.2): a bottom sheet over Today ----
 
-export function renderDare(root, id) {
+export function openDare(id) {
   const d = dareById(state.player, id);
-  if (!d || d.deletedAt) {
-    app.home();
-    return;
-  }
+  if (!d || d.deletedAt) return;
   const L281 = raw('L281');
   const list = recordsOf(state.player, d.id);
   const ratio = ratioOf(state.player, d.id);
   const last5 = list.slice(-5);
-  const top = el('div', { class: 'dare-top' },
-    el('span', { class: 'muted small dare-kicker' }, L('L277', 1).toUpperCase(), d.part ? ` · ${dimLabel(d.part)}` : null),
-    el('span', { class: 'dare-top-btns' },
-      el('button', { type: 'button', class: 'link-btn', onclick: () => app.dareEdit(d.id) }, L281[2]),
-      el('button', { type: 'button', class: 'icon-btn dare-close', 'aria-label': raw('L03'), onclick: () => app.home() }, '×')));
-  mount(root, el('section', { class: 'full fade-in dare-screen' },
-    top,
+  openSheet([
+    el('div', { class: 'dare-top' },
+      el('span', { class: 'muted small dare-kicker' }, L('L277', 1).toUpperCase(), d.part ? ` · ${dimLabel(d.part)}` : null),
+      el('button', {
+        type: 'button',
+        class: 'link-btn dare-edit-link',
+        onclick: () => {
+          closeSheet({ instant: true });
+          app.dareEdit(d.id);
+        },
+      }, L281[2])),
     el('p', { class: 'muted dare-when' }, d.when),
-    el('h1', { class: 'dare-will' }, d.will),
-    d.why ? el('div', { class: 'card dare-why' },
-      el('span', { class: 'muted small' }, L('L279', 2).toUpperCase()),
-      el('p', { class: 'dare-quote' }, `“${d.why}”`)) : null,
+    el('h2', { class: 'dare-will' }, d.will),
+    d.why ? el('p', { class: 'dare-quote' }, `“${d.why}”`) : null,
     ratio ? el('p', { class: 'dare-dots muted small' },
       el('span', { class: 'dots14', 'aria-hidden': 'true' }, last5.map((e) => el('span', { class: `dot${e.result === 'faced' ? ' on' : ''}` }))),
       ' ', text('S633', { a: last5.filter((e) => e.result === 'faced').length, b: last5.length })) : null,
-    el('div', { class: 'finish-space' }),
-    el('div', { class: 'full-bottom stack' },
-      el('p', { class: 'muted small center' }, text('S632')),
-      el('button', { type: 'button', class: 'btn btn-primary btn-main', onclick: () => faced(d) }, L281[0]),
-      el('button', { type: 'button', class: 'btn btn-outline btn-main', onclick: () => notThisTime(d) }, L281[1]))));
+    el('p', { class: 'muted small' }, text('S632')),
+    el('button', { type: 'button', class: 'btn btn-primary btn-main', onclick: () => faced(d) }, L281[0]),
+    el('button', { type: 'button', class: 'btn btn-outline btn-main', onclick: () => notThisTime(d) }, L281[1]),
+    closeButton(),
+  ]);
 }
 
 async function notThisTime(d) {
   const { player, entry } = logDare(state.player, d.id, 'notThisTime', new Date());
+  closeSheet({ instant: true });
   await savePlayer(player);
-  app.home();
+  app.refresh({ force: true });
   setTimeout(() => undoNote(text('S636'), async () => {
     await savePlayer(undoDare(state.player, entry));
     app.refresh({ force: true });
@@ -184,6 +183,7 @@ async function notThisTime(d) {
 
 async function faced(d) {
   const { player, entry } = logDare(state.player, d.id, 'faced', new Date());
+  closeSheet({ instant: true });
   await savePlayer(player);
   app.dareDone(d.id, entry);
 }

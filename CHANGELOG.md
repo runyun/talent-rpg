@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.7.1 (stage-25)
+
+Fixes from trying 1.7.0. No data change.
+
+- New / Edit dare (5.26.1): empty fields show a gray example (L284) that is never saved; the page scrolls and the field in use moves into view; Save dare follows the fields instead of being fixed at the bottom; Delete dare is a row in a This dare group (L280).
+- The dare go screen is now a bottom sheet over Today (5.26.2): DARE and the part, Edit, the When line, I will in large type, the why with a thin line on its left, the last 5 records, S632, I did it, Not this time and Close (nothing logged).
+- Talent page (5.8): Practice now sits at the bottom of the target card; nothing is fixed at the bottom of the page. A Solid check has "· retire it ›" (S638), which opens the K12 finding.
+- Launch screen (2, 3.3): the icon fades in and grows from 0.96 to 1; it stays at least 0.9 s and at most 2 s, then fades out (300 ms).
+- Copy: L280, L284 follow the copy sheet; S638-S640 and L285-L287 added. The old codes listed in spec 8 (S87, S88, S412-S414, S424, S432, S437, S445-S452, S454, S458, S492-S495, L141, L200-L202) are removed with the code that used them (the old Check-up tips); K02's two bars no longer have labels.
+
 ## 1.7.0 (stage-24)
 
 Dares, taking back a rest day, and the changes from the answered questions. Data v12.

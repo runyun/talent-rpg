@@ -262,7 +262,7 @@ const START_MARK = '<polyline points="2,20 10,15 16,15 24,3" fill="none" stroke=
  * The target card (5.8 item 2): the start and a small rising line, today's target big with its
  * unit, the preview ● ○ → {value}; the focus under it with ✎ (or —).
  */
-function targetCard(t, onFocus) {
+function targetCard(t, onFocus, action = null) {
   const value = shownTarget(t);
   const start = t.start ?? t.estimate;
   const mark = svg(START_MARK, '0 0 26 22');
@@ -284,7 +284,8 @@ function targetCard(t, onFocus) {
       preview || el('span')),
     el('button', { type: 'button', class: 'tc-focus', onclick: onFocus },
       el('span', { class: t.focus ? '' : 'muted' }, t.focus || '—'),
-      el('span', { class: 'muted', 'aria-hidden': 'true' }, '✎')));
+      el('span', { class: 'muted', 'aria-hidden': 'true' }, '✎')),
+    action);
 }
 
 /** The Records card (5.8 item 5): Needs work, Challenges, Fixed, Log - one tap opens Records. */
@@ -442,10 +443,18 @@ export function renderTalent(root, talentId, { openChecks = false } = {}) {
 
   const sub = [t.dimension ? dimLabel(t.dimension) : null, rankLabelOf(t)].filter(Boolean).join(' · ');
   const onBreak = Boolean(breakToday(state.player, new Date())); // Take a break (5.1.12): S568
+  // Active talents only; gray on a break (S568).
+  let practiceButton = null;
+  if (t.role === 'active') {
+    practiceButton = onBreak ? el('button', {
+      type: 'button', class: 'btn btn-primary btn-main btn-off tc-practice', 'aria-disabled': 'true', onclick: () => explain(text('S568')),
+    }, raw('L230')) : el('button', { type: 'button', class: 'btn btn-primary btn-main tc-practice', onclick: () => practiceNow(t.id) }, raw('L230'));
+  }
   mount(root, el('section', { class: 'page fade-in talent-page' },
     pageTop(raw('L81')[1]),
     el('div', { class: 'page-head' }, el('h1', { class: 'page-title' }, t.name), el('p', { class: 'muted small' }, sub)),
-    t.needsSetup ? null : targetCard(t, editFocus),
+    // Practice now (5.8 items 2, 11): the full-width button at the bottom of the target card.
+    t.needsSetup ? null : targetCard(t, editFocus, practiceButton),
     ...top,
     t.role === 'active' ? stageCard(t) : null,
     journey,
@@ -454,11 +463,7 @@ export function renderTalent(root, talentId, { openChecks = false } = {}) {
     group(el('span', {}, L127[2], el('span', { class: 'muted' }, ` ${raw('L256')}`)), checks),
     el('section', { class: 'group' }, el('h2', { class: 'group-title' }, L127[3]), settings),
     group(L127[4], talentRows),
-    // Practice now (5.8 item 11): Active talents only; fixed above the tab bar.
-    t.role === 'active' ? el('div', { class: 'fixed-bottom' },
-      (onBreak ? el('button', {
-        type: 'button', class: 'btn btn-primary btn-main btn-off', 'aria-disabled': 'true', onclick: () => explain(text('S568')),
-      }, raw('L230')) : el('button', { type: 'button', class: 'btn btn-primary btn-main', onclick: () => practiceNow(t.id) }, raw('L230')))) : null));
+  ));
   if (openChecks) checksSheet(t, rerender);
 }
 

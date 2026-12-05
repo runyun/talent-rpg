@@ -4557,8 +4557,21 @@ html:has(.paper) body {
   font-weight: 600;
 }
 
+#launch img {
+  animation: launch-in 250ms ease-out both;
+}
+
 #launch.launch-out {
-  animation: fade-out 200ms ease-in both;
+  animation: fade-out 300ms ease-in both;
+}
+
+@keyframes launch-in {
+  from { opacity: 0; transform: scale(0.96); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+html[data-motion="reduced"] #launch img {
+  animation: fade-in 250ms ease-out both;
 }
 
 @keyframes fade-out {
@@ -5826,19 +5839,12 @@ html[data-motion="reduced"] .gm-card {
 /* ---- Dares (5.26) ---- */
 .dare-edit .field { margin-bottom: 14px; }
 .dare-edit .chip-bar { flex-wrap: wrap; overflow: visible; }
-.dare-delete { display: block; margin: 16px 0 120px; color: var(--muted); }
-.dare-screen { display: flex; flex-direction: column; min-height: 100vh; padding: 16px 20px; }
 .dare-top { display: flex; justify-content: space-between; align-items: center; min-height: 44px; }
-.dare-top-btns { display: flex; align-items: center; gap: 8px; }
-.dare-top-btns .link-btn { min-height: 44px; padding: 0 8px; background: none; border: 0; color: inherit; font: inherit; }
-.dare-close { min-width: 44px; min-height: 44px; font-size: 26px; background: none; border: 0; color: inherit; }
 .dare-kicker { letter-spacing: 0.08em; }
-.dare-when { margin: 24px 0 6px; }
-.dare-will { font-size: 38px; font-weight: 700; line-height: 1.15; margin: 0 0 20px; }
-.dare-why { padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; }
-.dare-quote { font-family: 'New York', ui-serif, Georgia, serif; font-style: italic; margin: 0; }
+.dare-when { margin: 8px 0 4px; }
+.dare-will { font-size: 30px; font-weight: 700; line-height: 1.15; margin: 0 0 12px; }
+.dare-quote { font-family: 'New York', ui-serif, Georgia, serif; font-style: italic; margin: 0 0 12px; padding-left: 12px; border-left: 1px solid currentColor; }
 .dare-dots { display: flex; align-items: center; gap: 8px; margin-top: 14px; }
-.dare-screen .center { text-align: center; }
 .dare-stamp { width: 96px; height: 96px; border: 4px solid currentColor; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; margin: 12px auto 16px; transform: rotate(-8deg); animation: dare-stamp 300ms ease-out both; animation-delay: 400ms; }
 .dare-stamp-check { font-size: 34px; line-height: 1; }
 .dare-stamp-word { font-size: 12px; font-weight: 700; letter-spacing: 0.12em; }
@@ -5856,3 +5862,10 @@ html[data-motion="reduced"] .gm-card {
 
 html[data-motion="reduced"] .dare-stamp { animation: none; }
 .dare-edit .field-label { font-weight: 700; }
+
+/* 1.7.1: the dare page and the go sheet (5.26.1, 5.26.2). */
+.dare-edit input::placeholder { color: var(--muted); }
+.dare-save { margin: 16px 0 24px; }
+.dare-edit-link { min-height: 44px; padding: 0 4px; background: none; border: 0; color: inherit; font: inherit; text-decoration: underline; }
+.dare-dots { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; }
+.target-card .tc-practice { margin-top: 12px; width: 100%; }

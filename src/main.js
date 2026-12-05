@@ -1,6 +1,6 @@
 // App entry: register the offline worker, open storage, route between screens.
 
-import { renderDare, renderDareEdit, renderDareDone } from './ui/dares.js';
+import { openDare, renderDareEdit, renderDareDone } from './ui/dares.js';
 import { renderGrowth, resetGrowth } from './ui/growth.js';
 import { renderAsk, renderAnswer } from './ui/ask.js';
 import { openDb, requestPersistence, touchOpen, put } from './db.js';
@@ -465,11 +465,12 @@ app.growth = () => {
   openPage({ name: 'growth' });
 };
 app.ask = () => openPage({ name: 'ask' });
-// Dares (5.26): new / edit is a page; the go and faced screens are full screen.
+// Dares (5.26): new / edit is a page; the go sheet is a bottom sheet; the faced screen is full screen.
 app.dareEdit = (id) => openPage({ name: 'dareEdit', arg: id });
+// The go sheet opens over Today (5.26.2).
 app.dare = (id) => {
-  show({ name: 'dare', arg: id })();
-  renderDare(root, id);
+  if (route && route.name !== 'tab:today') app.home();
+  openDare(id);
 };
 app.dareDone = (id, entry) => {
   show({ name: 'dareDone', arg: id })();
@@ -568,17 +569,29 @@ document.addEventListener('visibilitychange', async () => {
 });
 
 /**
- * The launch screen (spec 2): the theme's background, the app icon and L74 until the first screen
- * is drawn, at most 1 s; then it fades out (200 ms) over the first screen.
+ * The launch screen (spec 2, 3.3): the theme's background and the app icon (it fades in and grows
+ * from 0.96 to 1). It stays at least 0.9 s however fast the data is read, then fades out (300 ms)
+ * over the first screen; at most 2 s.
  */
 const launch = document.getElementById('launch');
+const LAUNCH_MIN = 900;
+const LAUNCH_MAX = 2000;
+const launchStart = performance.now();
 function endLaunch() {
   if (!launch || launch.dataset.done) return;
+  const wait = LAUNCH_MIN - (performance.now() - launchStart);
+  if (wait > 0) {
+    if (!launch.dataset.waiting) {
+      launch.dataset.waiting = '1';
+      setTimeout(endLaunch, wait);
+    }
+    return;
+  }
   launch.dataset.done = '1';
   launch.classList.add('launch-out');
-  setTimeout(() => launch.remove(), 220);
+  setTimeout(() => launch.remove(), 320);
 }
-setTimeout(endLaunch, 1000);
+setTimeout(endLaunch, LAUNCH_MAX);
 
 async function boot() {
   if (await applyWaitingUpdate()) return;
