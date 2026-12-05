@@ -127,7 +127,7 @@ export const S = {
   S297: "Too close to your goal for 5 ranks. Raise the goal on the talent page first.",
   S305: "{n} keepsakes to place",
   S306: "{owned} of {total} items",
-  S307: "After {n} weeks together",
+  S307: "Opens {date}",
   S308: "{name} · Chapter {n}",
   S309: "Ready to read",
   S311: "Pass twice in a row and your target goes up one step.",
@@ -242,7 +242,7 @@ export const S = {
   S436: "Practice last week felt like…",
   S437: "This week, one thing",
   S439: "A fresh start. {month}: {n} talent-days.",
-  S440: "Saved in Me → Monthly reviews",
+  S440: "Saved in Coach report \u2192 Past months",
   S441: "Ranks reached",
   S443: "What clicked · {date}",
   S445: "Last week · {start} – {end}",
@@ -341,8 +341,6 @@ export const S = {
   S548: "{talent} keeps its target until tomorrow.",
   S549: "Held during your break.",
   S550: "{dimension} is at Lv {lv} now. {n} more {count} bring it back.",
-  // {count} of S550 (copy sheet: practices for the practice parts, on-time nights for Sleep).
-  S550count: ["practices", "on-time nights"],
   S551: "Up to 7 days. Nothing drops.",
   S552: "One break a month. Next one from {date}.",
   S553: "Take a break?",
@@ -418,6 +416,21 @@ export const S = {
   S620: "{name}: from {a} to {b} over 8 weeks",
   S621: "Too few practices to tell.",
   S622: "Three experiments are running. One can start after {date}.",
+  S623: "Does a short gap help {talent}?",
+  S624: "Is {talent}'s step the right size?",
+  S625: "When will {talent} reach Rank {rank}?",
+  S626: "Do rest days help you?",
+  S627: "Rest day canceled \u00b7 {n} left this week",
+  S628: "I will: {will}",
+  S629: "\u2713 this week",
+  S630: "Something that may come up this week, that you'd rather dodge. Decide now what you'll do.",
+  S631: "It stays until you change it. Each week, doing it once counts.",
+  S632: "Go. Come back and tap when it's done.",
+  S633: "You faced it {a} of the last {b} times.",
+  S634: "times so far \u00b7 since {date}",
+  S635: "\u201c{why}\u201d \u2014 that's one more vote for it.",
+  S636: "Noted. It still counts if you face it later this week.",
+  S637: "Delete this dare? Its record goes too.",
   S607: "Showing only this part.",
   S608: "Tap one to practice it anyway.",
   S230_GOAL_LINE: ["My goal: {goal}.", "I haven't picked a goal yet, so suggest one."],
@@ -488,7 +501,7 @@ export const L = {
   L67: ["Pool", "Next draw", "Lucky", "No jackpot", "Jackpot", "Prize", "No prize"],
   L68: ["Themes", "Finish effects"],
   L69: ["Companions", "System Vault", "Lucky numbers", "Auto pick", "About your data"],
-  L70: ["Talent-days by part", "Sleep nights", "Pass rate", "Quick share", "Feel (Easy/Right/Hard)", "Time to add a talent", "Focus or step edits", "Opens without practice", "Wanted to", "Companions / Vault on-off periods", "Challenge results", "Practices by talent", "Old data"],
+  L70: ["Talent-days by part", "Sleep nights", "Pass rate", "Quick share", "Feel (Easy/Right/Hard)", "Time to add a talent", "Focus or step edits", "Opens without practice", "Wanted to", "Companions / Vault on-off periods", "Challenge results", "Practices by talent", "Experiments", "Findings", "Dares", "Old data"],
   L72: "Back",
   L74: "talent-rpg",
   L77: "Other talent",
@@ -577,8 +590,6 @@ export const L = {
   L191: ["Rest today", "Rest day"],
   L192: ["Yes", "Not quite"],
   L194: ["weekday", "weekend"],
-  // {daytype} of the coach lines (copy sheet part 16, its notes); not yet a row of its own.
-  L194coach: ["Weekdays", "Weekends"],
   L195: "Close",
   L196: ["All", "Earned", "Not yet"],
   L197: ["Last week", "New week", "New month", "New quarter", "New year"],
@@ -621,7 +632,7 @@ export const L = {
   L242: "In Today",
   L243: ["Coach report", "Running", "Findings \u00b7 biggest first", "Habits last week", "Still learning", "Past experiments", "Past months"],
   L244: ["Growth map \u203a", "Ask your data \u203a"],
-  L245: ["CLEAR", "HINT"],
+  L245: ["CLEAR", "HINT", "HEADS-UP"],
   L246: "Back to Today",
   L247: ["What it means", "Try for 14 days"],
   L248: ["Try it", "Not for me"],
@@ -641,14 +652,23 @@ export const L = {
   L262: ["Rest", "Break", "\u25c6 Exp.", "+ {talent}"],
   L263: "Ask your data",
   L264: ["Practice", "Balance", "Change"],
-  // Copy data sections of spec 10 that are not yet in L70 (Experiments, Findings).
-  L70coach: ["Experiments", "Findings"],
   L265: "What today added",
   L269: "Day-end card",
   L270: ["changed its focus", "made the step smaller", "moved its anchor", "took a rest"],
-  L271: ["practices", "nights", "planned days", "weeks", "Not yet tries"],
-  // S603 {what} for Ask your data Q07 (not in the copy sheet yet; listed as an open question for the researcher).
-  L271ask: "finished experiment",
+  L271: ["practices", "nights", "planned days", "weeks", "Not yet tries", "finished experiments"],
+  L272: "Picked now",
+  L273: ["practices", "on-time nights"],
+  L274: ["Weekdays", "Weekends"],
+  L275: ["Try a smaller step", "Take the Rank {rank} challenge", "Make {check} your focus"],
+  L276: "Retire this check",
+  L277: ["Dares", "Dare"],
+  L278: "Cancel rest day",
+  L279: ["When\u2026", "I will\u2026", "Why", "Part", "optional"],
+  L280: ["New dare", "Edit dare", "Save dare", "Delete dare", "+ Add dare"],
+  L281: ["I did it", "Not this time", "Edit"],
+  L282: ["You faced it", "FACED"],
+  L283: "Times you logged it",
+  L284: ["Someone asks me for help", "A hard talk starts", "I want to skip", "I get a chance to speak", "Plans fall apart"],
   L266: "Today's paper",
   L267: ["Today", "Not today"],
   L268: ["Off on weekends", "Off on weekdays", "Rest day"],
@@ -658,7 +678,7 @@ export const L = {
 export const G = {
   G06: {"group": "Growth", "title": "Active, Dormant and Mastered", "text": "Active talents are on Today and use a slot. Dormant pauses one and keeps its rank and target. Mastered retires a talent at Rank S, frees its slot, and checks in every 4 weeks.", "unlock": null},
   G09: {"group": "Rewards", "title": "Mana and Appearance", "text": "Mana comes from new ring levels, ranks and Vault prizes. Spend it on themes, finish effects, your room, companion stories and keepsakes.", "unlock": "When you get your first Mana."},
-  G11: {"group": "World", "title": "Companions", "text": "Virtual companions with their own talents. They congratulate milestones and fill the Feed. 10 at first, and 5 more each time a ring first reaches a new Lv, up to 30.", "unlock": null},
+  G11: {"group": "World", "title": "Companions", "text": "Virtual companions with their own talents, six in each Part. They congratulate milestones and fill the Feed. Your first three are drawn just for you. One to three more join each time a ring first reaches a new Lv, until all 30 are here.", "unlock": null},
   G12: {"group": "Rewards", "title": "System Vault", "text": "A draw every Monday and Thursday with a pool shared with the companions. 1 ticket for each day you practice.", "unlock": "When any talent reaches Rank D."},
   G14: {"group": "Practice", "title": "Today's target", "text": "One number to reach each time you practice. Pass twice in a row and it goes up one step. Miss twice and it eases one step. Tap Easy when it was easy, and it goes up right away.", "unlock": null},
   G15: {"group": "Practice", "title": "Checks", "text": "Up to 3 things to keep right while you practice. They all start on; tap the ones you missed.", "unlock": null},
@@ -683,6 +703,8 @@ export const G = {
   G36: {"group": "Gestures", "title": "Tap the date", "text": "Shows this week at a glance. Tap a day to open it in History.", "unlock": null},
   G37: {"group": "Practice", "title": "Take a break", "text": "Rest up to 7 days in a row, once a month. Rings don't drop and targets don't step back. End it any time.", "unlock": null},
   G38: {"group": "Records", "title": "Experiments", "text": "Try one change for 14 days. At the end you see what it did, then keep it or go back. One per talent at a time.", "unlock": "After your first practice."},
+  G39: {"group": "Records", "title": "Growth map and questions", "text": "See all your talents, sleep and rest on one timeline, or tap a question and get an answer from your own data.", "unlock": "After your first practice."},
+  G40: {"group": "Practice", "title": "Dares", "text": "Decide now what you'll do if a hard moment comes up this week. If it comes, open it from More and go. If it doesn't, nothing happens.", "unlock": null},
 };
 
 // How it works, in display order: title, text, example.
@@ -861,7 +883,7 @@ export const K = {
   "K01": {
    "title": "Not yet days miss {check}",
    "detail": "{check} was missed on {a} of {b} Not yet days, and {c} of {d} passes.",
-   "also": "Also: Speed, sleep and anchor look the same on both kinds of days.",
+   "also": "Also: Sleep and weekday or weekend look the same on both kinds of days.",
    "meaning": "When {check} slips, the practice falls apart. More speed won't fix that yet.",
    "try": [
     "Focus becomes {check}",
@@ -1001,10 +1023,6 @@ export const K = {
    "title": "{check} is solid",
    "detail": "Done {a} of the last 10 times.",
    "meaning": "It's a habit now. There's room for a new check.",
-   "try": [
-    "Swap {check} for a new one"
-   ],
-   "short": "a new check",
    "result": "{check} moved to Retired checks.",
    "findFinish": "{check} done again: {a} of the last 10."
   },
@@ -1012,6 +1030,16 @@ export const K = {
    "title": "You've been here before",
    "detail": "Your last plateau ({talent2}, {month}) ended after {n} days, right after you {change}.",
    "detailB": "Your last plateau ({talent2}, {month}) ended after {n} days."
+  },
+  "K15": {
+   "title": "A why helps you face it",
+   "detail": "With a why, you faced it {a} of {b} times. Without, {c} of {d}.",
+   "meaning": "Knowing why makes the hard moment shorter."
+  },
+  "K16": {
+   "title": "{when} is the hard one",
+   "detail": "You faced it {a} of the {b} times you logged it.",
+   "meaning": "It may be too big a step. A smaller \"I will\" is easier to start."
   },
   "K14": {
    "title": "{talent} and past you",

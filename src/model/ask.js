@@ -193,7 +193,7 @@ function q06(state, now) {
 
 function q07(state) {
   const past = pastOf(state.player).filter((e) => !e.endedEarly);
-  if (!past.length) return { ok: false, need: need(1, 'exp') };
+  if (!past.length) return { ok: false, need: need(1, 5) };
   const kept = past.filter((e) => e.status === 'kept');
   const name = (id) => (state.talents.find((t) => t.id === id) || {}).name;
   return {

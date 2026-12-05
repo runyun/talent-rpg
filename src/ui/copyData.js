@@ -126,7 +126,7 @@ function sections(metrics, now) {
     },
     ...coachSections(now),
     {
-      title: L70[12],
+      title: L70[15],
       groups: [
         {
           name: null, // stress scores of the weeks before data v8
@@ -151,7 +151,8 @@ function coachSections(now) {
   const L249 = raw('L249');
   const L252 = raw('L252');
   const L253 = raw('L253');
-  const [expTitle, findTitle] = raw('L70coach');
+  const L70 = raw('L70');
+  const [expTitle, findTitle] = [L70[12], L70[13]];
   const pctOrNum = (key, v) => (v === null || v === undefined ? NONE : (key === 'K08' || key === 'K11' ? String(Math.round(v * 10) / 10) : `${Math.round(v * 100)}%`));
   const exps = ((state.player && state.player.experiments) || []).slice().sort((a, b) => (a.start < b.start ? -1 : 1)).map((e) => {
     const changes = (e.changes || []).map((c) => `${L249[c.label] || ''}: ${c.old} → ${c.new}`).join('; ') || e.short || NONE;
@@ -168,7 +169,25 @@ function coachSections(now) {
     `${f.main ?? NONE} / ${f.compare ?? NONE}`,
     `${f.n} ${raw('L271')[0]}`,
   ].join(' · ')]);
-  return [{ title: expTitle, rows: exps }, { title: findTitle, rows: findings }];
+  // Dares (10): When / I will / has a why, then each week's faced and not this time (deleted ones too).
+  const log = (state.player && state.player.dareLog) || [];
+  const dares = ((state.player && state.player.dares) || []).map((d) => {
+    const weeks = new Map();
+    for (const e of log.filter((x) => x.dareId === d.id)) {
+      const wk = sundayKey(fromDateKey(e.date));
+      const w = weeks.get(wk) || { faced: 0, not: 0 };
+      if (e.result === 'faced') w.faced += 1;
+      else w.not += 1;
+      weeks.set(wk, w);
+    }
+    return {
+      // "Why" (L279) at the end when the dare has one.
+      name: [d.when, d.will, d.why ? raw('L279')[2] : null].filter(Boolean).join(' · '),
+      rows: [...weeks.entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1))
+        .map(([wk, w]) => [monthDay(fromDateKey(wk)), `${w.faced} / ${w.not}`]),
+    };
+  });
+  return [{ title: expTitle, rows: exps }, { title: findTitle, rows: findings }, { title: L70[14], groups: dares }];
 }
 
 /** The whole review text (10.2). */

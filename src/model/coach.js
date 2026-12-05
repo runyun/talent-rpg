@@ -6,6 +6,7 @@
 // suggestion: { kind, changes: [{ label, old, new }], hold, value, short } or null.
 // Still learning: { key, q, talentId, have, need, what } for analyses that do not show yet.
 
+import { dareFindings } from './dares.js';
 import { CONFIG } from '../config.js';
 import {
   addDays, dateKey, fromDateKey, startOfDay, dayType, sundayKey, hhmmFromMinutes, monthDay,
@@ -33,6 +34,11 @@ const LEARNING = {
   K01: { q: 'Q03', what: 4 }, // Not yet tries
   K08: { q: 'Q04', what: 3 }, // weeks
   K02: { q: 'Q08', what: 0 }, // practices
+  // The analyses without a Q have their own question line (5.20.1).
+  K03: { line: 'S623', what: 0 },
+  K05: { line: 'S624', what: 0 },
+  K07: { line: 'S625', what: 0 },
+  K10: { line: 'S626', what: 0 },
 };
 
 const plusDays = (key, n) => dateKey(addDays(fromDateKey(key), n));
@@ -132,7 +138,9 @@ function k02(state, t, list) {
   const q = rate(sides.late);
   const gap = p !== null && q !== null ? p - q : 0;
   const strength = strengthOf(gap, ns, 5);
-  if (!strength) return { learn };
+  // For K01's Also (7.14): how far apart the two sides are, when both have data.
+  const cmp = p !== null && q !== null ? Math.abs(gap) : null;
+  if (!strength) return { learn, cmp };
   const target = state.player && state.player.sleepTarget;
   const earlier = typeof target === 'number' ? (target - CONFIG.coach.bedtimeEarlierMin + 1440) % 1440 : null;
   return {
@@ -181,7 +189,8 @@ function k03(state, t, list, names) {
   const q = rate(far);
   const gap = p !== null && q !== null ? p - q : 0;
   const strength = strengthOf(gap, ns, 4);
-  if (!strength) return {};
+  const learn = { key: 'K03', have: Math.min(ns[0], 4) + Math.min(ns[1], 4), need: 8 };
+  if (!strength) return { learn };
   // The suggestion: the day type that is Off comes on, with the other day type's place.
   let suggestion = null;
   for (const type of ['weekday', 'weekend']) {
@@ -254,7 +263,7 @@ function k04(state, t, from, to, now, names, rates) {
   const high = low === 'weekday' ? 'weekend' : 'weekday';
   const gap = Math.abs(rw - re);
   const strength = strengthOf(gap, ns, 6);
-  if (!strength) return { learn };
+  if (!strength) return { learn, cmp: gap };
   const oldSetting = settingFor(t, low);
   const anchorName = names.setting(oldSetting) || names.anytime;
   // The anchor with the best done rate (all Active talents, both day types), other than this one.
@@ -319,7 +328,8 @@ function anchorRates(state, from, to, now) {
 /** K05 / K06 difficulty: the last 8 practices out of 70-85%, or 3 Hard in the last 5 passes. */
 function k0506(state, t, list) {
   const last = list.slice(-8);
-  if (last.length < 8 || !t.step) return {};
+  if (!t.step) return {};
+  if (last.length < 8) return { learn: { key: 'K05', have: last.length, need: 8 } };
   const passed = last.filter((r) => r.result === 'passed').length;
   const r8 = passed / 8;
   const passes = list.filter((r) => r.result === 'passed').slice(-5);
@@ -377,13 +387,13 @@ function k07(state, t, now, fmtDate) {
   const created = t.createdAt ? dateKey(new Date(t.createdAt)) : from;
   if (created > from) return {};
   const list = practicesIn(state, from, dateKey(now), t.id);
-  if (list.length < 8) return {};
-  const startValue = list[0].value;
-  const steps = (dirOf(t) * (t.target - startValue)) / t.step;
-  if (!(steps > 0)) return {};
   const ranks = CONFIG.ranks;
   const nextRank = ranks.find((rk) => t.rankValues[rk] !== undefined && dirOf(t) * (t.rankValues[rk] - t.target) > 1e-9);
   if (!nextRank) return {};
+  if (list.length < 8) return { learn: { key: 'K07', have: list.length, need: 8, rank: nextRank } };
+  const startValue = list[0].value;
+  const steps = (dirOf(t) * (t.target - startValue)) / t.step;
+  if (!(steps > 0)) return {};
   const left = Math.ceil((dirOf(t) * (t.rankValues[nextRank] - t.target)) / t.step);
   const perPractice = steps / list.length;
   const n = Math.max(1, Math.round(list.length / SHORT_WEEKS));
@@ -495,7 +505,8 @@ function k10(state, now) {
   const q = rate(other);
   const gap = p !== null && q !== null ? p - q : 0;
   const strength = strengthOf(gap, [after.length, other.length], 4);
-  if (!strength) return {};
+  const learn = { key: 'K10', have: Math.min(after.length, 4) + Math.min(other.length, 4), need: 8 };
+  if (!strength) return { learn };
   return {
     finding: {
       key: 'K10',
@@ -533,18 +544,29 @@ export function analyze(state, now, names, { fmtDate = monthDay } = {}) {
   };
   for (const t of state.talents.filter((x) => x.role === 'active')) {
     const list = practicesIn(state, from, to, t.id);
-    add(k01(state, t, list), t);
-    add(k02(state, t, list), t);
+    const o1 = k01(state, t, list);
+    const o2 = k02(state, t, list);
+    const o4 = k04(state, t, from, to, now, names, rates);
+    // K01's Also (7.14): only when sleep (K02) and weekday / weekend (K04) both look the same (< 15 points).
+    const apart = (o) => (o.finding ? Math.abs(o.finding.gap) : (o.cmp ?? null));
+    if (o1.finding && apart(o2) !== null && apart(o4) !== null && apart(o2) < HINT_GAP && apart(o4) < HINT_GAP) o1.finding.also = true;
+    add(o1, t);
+    add(o2, t);
     add(k03(state, t, list, names), t);
-    add(k04(state, t, from, to, now, names, rates), t);
+    add(o4, t);
     add(k0506(state, t, list), t);
     add(k07(state, t, now, fmtDate), t);
   }
   add(k08(state, now), null);
   add(k10(state, now), null);
+  // Dares (7.19): K15 and K16, on the Coach report only.
+  for (const f of dareFindings(state.player)) findings.push(f);
   // From the stages (7.16): K09 plateau, K12 a solid check; and the turning-point warning (7.17).
   for (const t of state.talents.filter((x) => x.role === 'active')) {
-    for (const f of stageFindings(state, t, now)) findings.push(f);
+    for (const f of stageFindings(state, t, now)) {
+      if (f.key === 'K12' && isDismissed(state.player, f.key, f.talentId, now)) continue; // Not for me
+      findings.push(f);
+    }
   }
   const warn = turningPoint(state, now, names);
   if (warn && !isDismissed(state.player, warn.key, warn.talentId, now)) findings.push(warn);
@@ -558,7 +580,7 @@ export function analyze(state, now, names, { fmtDate = monthDay } = {}) {
   // Still learning: the 4 closest, one row per question (the same question for two talents: the closer one).
   const byQ = new Map();
   for (const l of learning.filter((x) => x.have < x.need).sort((a, b) => (a.need - a.have) - (b.need - b.have))) {
-    if (!byQ.has(l.q)) byQ.set(l.q, l);
+    if (!byQ.has(l.q || l.line)) byQ.set(l.q || l.line, l);
   }
   const shownKeys = new Set(findings.map((f) => `${f.key}|${f.talentId}`));
   const still = [...byQ.values()].filter((l) => !shownKeys.has(`${l.key}|${l.talentId}`)).slice(0, 4);

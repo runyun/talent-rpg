@@ -36,6 +36,7 @@ import { reviewCount } from './periods.js';
 import { disclosed } from './tabs.js';
 import { app } from './app.js';
 import { countUp } from './anim.js';
+import { undoNote } from './dares.js';
 
 const L = (k, i) => raw(k)[i];
 const pct = (x) => (x === null || x === undefined ? '–' : `${Math.round(x * 100)}%`);
@@ -49,7 +50,7 @@ let cache = null;
 /** Words the analyses put into the lines. */
 export function names() {
   return {
-    daytype: (type) => L('L194coach', type === 'weekend' ? 1 : 0),
+    daytype: (type) => L('L274', type === 'weekend' ? 1 : 0),
     setting: (s) => settingName(state, s, (name) => raw('L188')[1].replace('{talent}', name)),
     anytime: L('L189', 2),
     off: L('L83', 1),
@@ -100,6 +101,8 @@ export function chartOf(f) {
     const row = (label, cells) => el('div', { class: 'sq-row' },
       el('span', { class: 'muted small sq-label' }, label),
       el('span', { class: 'sq-cells' }, cells.map((on) => el('span', { class: `sq${on ? ' on' : ''}` }))));
+    // One row (K12, K16) has no labels.
+    if (c.rows.length === 1) return el('div', { class: 'coach-chart sq-chart', 'aria-hidden': 'true' }, row(null, c.rows[0]));
     return el('div', { class: 'coach-chart sq-chart', 'aria-hidden': 'true' }, row(raw('L112'), c.rows[0]), row(raw('L111'), c.rows[1]));
   }
   if (c.kind === 'bars') {
@@ -150,7 +153,8 @@ function trendArt(values, { passed = null, forecast = null, small = false, split
 
 // ---- Rows ----
 
-export const strengthTag = (f) => el('span', { class: 'tag tag-frame' }, L('L245', f.strength === 'hint' ? 1 : 0));
+// CLEAR, HINT, or HEADS-UP for the turning-point warning (7.17).
+export const strengthTag = (f) => el('span', { class: 'tag tag-frame' }, L('L245', { clear: 0, hint: 1, warn: 2 }[f.strength] ?? 0));
 
 function findingRow(f) {
   return el('button', { type: 'button', class: 'row row-tap finding-row', onclick: () => app.finding(findingId(f)) },
@@ -265,7 +269,7 @@ function learningRow(l) {
   const shown = Math.round((Math.min(l.have, l.need) / l.need) * 8);
   return el('div', { class: 'row learn-row' },
     el('span', { class: 'row-main' },
-      el('span', { class: 'row-label' }, question(l.q, { talent: t ? t.name : null })),
+      el('span', { class: 'row-label' }, l.q ? question(l.q, { talent: t ? t.name : null }) : text(l.line, { talent: t ? t.name : null, rank: l.rank })),
       el('span', { class: 'row-sub muted small' }, text('S571', { n: left, what: L('L271', l.what) }))),
     el('span', { class: 'dots8', 'aria-hidden': 'true' }, Array.from({ length: 8 }, (_, i) => el('span', { class: `dot${i < shown ? ' on' : ''}` }))));
 }
@@ -349,10 +353,16 @@ export function renderFinding(root, id) {
   const mine = f.talentId ? runningFor(state.player, f.talentId) : null;
   const resultDate = plus(startDay(state, f.talentId, now), CONFIG.coach.days);
   const tries = s ? (f.key === 'K11' ? [coachLines(f.key, 'tryOneOf', { ...vars, ...s.vars })[s.option || 0]] : coachLines(f.key, 'try', { ...vars, ...s.vars })) : [];
-  // K's Also line needs every excluded factor checked (copy sheet part 16); not shown for now.
-  const also = null;
+  // K01's Also: only when sleep and weekday / weekend look the same for this talent (7.14).
+  const also = f.also ? coach(f.key, 'also', vars) : null;
   const bottom = [];
-  if (mine) {
+  if (f.key === 'K12' && f.retire && t) {
+    // Not an experiment (5.20.2): Retire this check; Not for me as usual.
+    bottom.push(el('button', { type: 'button', class: 'btn btn-primary btn-main', onclick: () => retireCheck(t, f.retire) }, raw('L276')));
+    bottom.push(notForMe(f));
+  } else if (f.key === 'K16' && f.dareId) {
+    bottom.push(el('button', { type: 'button', class: 'btn btn-primary btn-main', onclick: () => app.dareEdit(f.dareId) }, L('L280', 1)));
+  } else if (mine) {
     bottom.push(el('p', { class: 'muted small' }, text('S616', { date: dateText(plus(lastDayOf(state.player, mine), 1)) })));
   } else if (s) {
     const can = canStart(state.player, f.talentId);
@@ -386,6 +396,37 @@ export function renderFinding(root, id) {
       el('p', { class: 'muted small' }, text('S575', { date: dateText(resultDate) })))]) : null,
     el('p', { class: 'muted small' }, f.strength !== 'hint' ? text('S570') : text('S615', { n: Math.max(1, f.need || CONFIG.coach.minPractices) })),
     bottom.length ? el('div', { class: 'fixed-bottom stack' }, bottom) : null));
+}
+
+/** Not for me (5.20.2): not suggested again for 8 weeks. */
+function notForMe(f) {
+  return el('button', {
+    type: 'button',
+    class: 'btn btn-outline btn-main',
+    onclick: async () => {
+      await savePlayer(dismiss(state.player, f.key, f.talentId, new Date()));
+      app.back();
+      setTimeout(() => showNote(text('S576'), 2000), 50);
+    },
+  }, L('L248', 1));
+}
+
+/** K12: the check moves to Retired checks; the talent page opens at Checks; its Result line and Undo. */
+async function retireCheck(t, check) {
+  const before = talentById(t.id);
+  await applyUpdates({
+    talents: [{ ...before, checks: (before.checks || []).filter((c) => c !== check), retiredChecks: [...(before.retiredChecks || []), check] }],
+  });
+  coachData(new Date(), { force: true });
+  app.talent(t.id, { openChecks: true });
+  setTimeout(() => undoNote(coach('K12', 'result', { check }), async () => {
+    const now = talentById(t.id);
+    await applyUpdates({
+      talents: [{ ...now, checks: [...(now.checks || []), check], retiredChecks: (now.retiredChecks || []).filter((c) => c !== check) }],
+    });
+    coachData(new Date(), { force: true });
+    app.refresh({ force: true });
+  }), 400);
 }
 
 // ---- Start sheet (5.20.3) ----
@@ -712,7 +753,8 @@ export function dayEndCard(allDone, now = new Date()) {
  */
 export function paperAnalysis(now = new Date()) {
   const list = momentList(now);
-  const picked = pick(state, now, 'morning', list, { count: 3 });
+  // Dares findings (K15, K16) stay on the Coach report (7.19).
+  const picked = pick(state, now, 'morning', list, { count: 3, only: (c) => !(c.finding && ['K15', 'K16'].includes(c.finding.key)) });
   return picked.map((c) => {
     const t = talentOf(c.talentId);
     const base = { key: c.key, talentId: c.talentId, moment: c };

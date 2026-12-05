@@ -188,14 +188,9 @@ export function stageFindings(state, t, now) {
       chart: { kind: 'squares', rows: [Array.from({ length: 10 }, () => true)] },
       main: `${solid.now}/10`,
       compare: null,
-      suggestion: {
-        kind: 'check',
-        changes: [{ label: 0, old: solid.check, new: '–' }],
-        before: { checks: (t.checks || []).slice(), retiredChecks: (t.retiredChecks || []).slice() },
-        after: { checks: (t.checks || []).filter((c) => c !== solid.check), retiredChecks: [...(t.retiredChecks || []), solid.check] },
-        goBack: solid.check,
-        vars: { check: solid.check },
-      },
+      // Not an experiment (5.20.2): Retire this check (L276) moves it to Retired checks.
+      suggestion: null,
+      retire: solid.check,
     });
   }
   return out;

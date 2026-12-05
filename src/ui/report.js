@@ -19,12 +19,15 @@ import { STAR, anyTimeChallenge, challengeEntry } from '../model/challenge.js';
 import { dimLabel, safeUntil } from '../model/dims.js';
 import { talentsOfDay } from '../model/anchors.js';
 import { dateKey } from '../time.js';
-import { restState, withRest, practicedToday } from '../model/today.js';
+import {
+  restState, withRest, practicedToday, isRestToday,
+} from '../model/today.js';
+import { daresGroup, undoNote } from './dares.js';
 import {
   canStartBreak, nextBreakFrom, newBreak, nextAfter,
 } from '../model/breaks.js';
 import {
-  openSheet, closeSheet, textInput, toggle, cancelButton, group, explain,
+  openSheet, closeSheet, textInput, toggle, cancelButton, group, explain, showNote,
 } from './widgets.js';
 import { dimIcon } from './icons.js';
 import { completePractice } from './finish.js';
@@ -406,6 +409,11 @@ export function openRestConfirm() {
         if (rows.length) await new Promise((ok) => { setTimeout(ok, rows.length * 80 + 120); });
         arriveAtToday('pick');
         app.refresh({ force: true });
+        // Changed your mind (6.23 way 1): Saved · Undo for 3 s.
+        setTimeout(() => undoNote(raw('L115'), async () => {
+          await savePlayer(withRest(state.player, new Date(), false));
+          app.refresh({ force: true });
+        }), 50);
       },
     }, raw('L191')[0]),
     cancelButton(),
@@ -450,6 +458,17 @@ export function openMore(card, now) {
     el('span', { class: 'row-label' }, raw('L191')[0]),
     el('span', { class: 'muted small' }, text('S416'))),
   el('span', { class: 'row-value muted' }, text('S415', { n: rest.left })));
+  // A rest day (6.23 way 2): Cancel rest day instead, no confirm; S627 after it.
+  const cancelRestRow = isRestToday(state, now) ? el('button', {
+    type: 'button',
+    class: 'row row-tap',
+    onclick: async () => {
+      closeSheet({ instant: true });
+      await savePlayer(withRest(state.player, new Date(), false));
+      app.refresh({ force: true });
+      setTimeout(() => showNote(text('S627', { n: restState(state, new Date()).left })), 50);
+    },
+  }, el('span', { class: 'row-label' }, raw('L278'))) : null;
   const notToday = others.filter((t) => !planned.has(t.id)).map((t) => t.name);
   // Take a break (6.25): once a month and 7 days after the last; gray with S552 when it cannot start.
   const canBreak = canStartBreak(state.player, now);
@@ -471,8 +490,9 @@ export function openMore(card, now) {
     el('span', { class: 'muted small' }, text('S551'))));
   const elseGroup = group(L228[1], [
     others.length ? navButton(raw('L77'), notToday.join(' · '), () => otherTalentSheet(exceptId, now)) : null,
-    restRow,
+    cancelRestRow || restRow,
     breakRow,
   ]);
-  openSheet([mine, elseGroup, cancelButton()].filter(Boolean));
+  // Dares first (5.1.4): the fastest to reach when something comes up.
+  openSheet([daresGroup(now, go), mine, elseGroup, cancelButton()].filter(Boolean));
 }

@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.7.0 (stage-24)
+
+Dares, taking back a rest day, and the changes from the answered questions. Data v12.
+
+- Data v12 (4.16, 4.17): the player gets dares and dareLog. The upgrade runs on its own after a backup; if it fails, the data stays at v11, S483 shows and the next open tries again.
+- Dares (5.26, 7.19): a Dares group at the top of More (L277, "· n of 2", S628, S629, + Add dare). New / Edit dare page with example situations (L279, L280, L284, S630, S631) and Delete dare (S637). A full-screen go screen (L281, S632, S633) and a faced screen with a stamp, the times faced (S634), +20 Mana on the first I did it of a dare each week, {a} of {b} (L283) and the why (S635). Saved · Undo takes the record and its Mana back; Not this time shows S636 with Undo. Dares count for nothing else.
+- Coach: K15 (a why helps) and K16 (the hard one, with Edit dare) on the Coach report, never in the paper.
+- Rest day (6.23): Saved · Undo right after Rest today; Cancel rest day in More on a rest day (S627); the week's rest day comes back each time.
+- Today: a talent picked from outside today's plan stands first under Picked now (L272).
+- Coach report: Still learning also asks S623-S626 (K03, K05 / K06, K07, K10). K12 is no longer an experiment: Retire this check (L276) moves the check to Retired checks, opens the talent's checks and shows its Result line with Undo. The turning-point warning is tagged HEADS-UP. K01 shows its Also line when sleep and weekday / weekend look the same.
+- Talent page: Stage's Next uses L275 (Try a smaller step, Take the Rank {rank} challenge, Make {check} your focus).
+- Copy: the words added for earlier stages now use the copy sheet's codes (L273, L274, L271, L70). Copy data for review gains a Dares section. S307 now gives the date a story chapter opens; S440 and G11 follow the new copy.
+- Guide: G39 Growth map and questions (after the first practice; missed in 1.6.0) and G40 Dares.
+
 ## 1.6.0 (stage-23)
 
 Growth map, Ask your data, the coach animations and two new Copy data sections. No data schema change.

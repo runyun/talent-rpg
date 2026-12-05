@@ -33,7 +33,7 @@ const nameOf = (id) => {
 };
 
 /** {what} of S603. */
-const whatWord = (w) => (w === 'exp' ? raw('L271ask') : L('L271', w));
+const whatWord = (w) => L('L271', w);
 
 function answerOf(q, now = new Date()) {
   return answer(state, now, q, coachData(now), names());

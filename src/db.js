@@ -21,6 +21,7 @@ import {
 } from './migrateV7.js';
 import { migrateV7toV8, defaultAnchors } from './migrateV8.js';
 import { migrateV10toV11 } from './migrateV11.js';
+import { migrateV11toV12 } from './migrateV12.js';
 import { migrateV9toV10 } from './migrateV10.js';
 import { CONFIG } from './config.js';
 
@@ -155,12 +156,15 @@ export const MIGRATIONS = [
   (db, tx) => migrateV9toV10(db, tx),
   // 10 -> 11: coach data, anchorId / dayType on records, no more one thing (migrateV11.js). On its own.
   (db, tx) => migrateV10toV11(db, tx),
+  // 11 -> 12: Dares (migrateV12.js). On its own.
+  (db, tx) => migrateV11toV12(db, tx),
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;
 const V7 = 7; // upgrades from older data stop here first, then v7 -> v8 runs on its own
 const V9 = 9; // and here, so v9 -> v10 always reads committed v9 records
 const V10 = 10; // and here, so v10 -> v11 reads committed v10 records
+const V11 = 11; // and here, so v11 -> v12 reads committed v11 records
 
 /** The version of an existing database, or 0 when there is none (nothing is created). */
 export function existingVersion(name) {
@@ -251,7 +255,7 @@ export async function openDb({ name = DB_NAME, migrations = MIGRATIONS, backup =
   const target = migrations.length;
   const current = await existingVersion(name);
   if (backup && current > 0 && current < target) await backupDb(name, current);
-  for (const stop of [V7, V9, V10]) {
+  for (const stop of [V7, V9, V10, V11]) {
     if (current > 0 && current < stop && target > stop) {
       const step = await openAt(name, migrations.slice(0, stop));
       step.close();
@@ -417,6 +421,8 @@ export function defaultPlayer(now) {
     stageLog: {},
     paperToday: null,
     coachDayCard: null,
+    dares: [], // Dares (spec 4.16)
+    dareLog: [],
   };
 }
 

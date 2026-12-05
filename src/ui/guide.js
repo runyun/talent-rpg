@@ -25,6 +25,7 @@ const UNLOCKED = {
   // Coach report and Experiments: after the first practice (5.5, G28, G38).
   G28: () => disclosed('checkup') || state.sessions.length > 0,
   G38: () => disclosed('checkup') || state.sessions.length > 0,
+  G39: () => disclosed('checkup') || state.sessions.length > 0,
   G29: () => disclosed('monthly'), // after the first monthly review was saved
   G09: () => disclosed('mana'), // after the first Mana
   G22: () => disclosed('mana'),

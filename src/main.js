@@ -1,5 +1,6 @@
 // App entry: register the offline worker, open storage, route between screens.
 
+import { renderDare, renderDareEdit, renderDareDone } from './ui/dares.js';
 import { renderGrowth, resetGrowth } from './ui/growth.js';
 import { renderAsk, renderAnswer } from './ui/ask.js';
 import { openDb, requestPersistence, touchOpen, put } from './db.js';
@@ -386,6 +387,7 @@ const PAGES = {
   coach: () => renderCoach(root),
   finding: (r) => renderFinding(root, r.arg),
   growth: () => renderGrowth(root),
+  dareEdit: (r) => renderDareEdit(root, r.arg),
   ask: () => renderAsk(root),
   answer: (r) => renderAnswer(root, r.arg),
   experiment: (r) => renderExperiment(root, r.arg),
@@ -463,6 +465,16 @@ app.growth = () => {
   openPage({ name: 'growth' });
 };
 app.ask = () => openPage({ name: 'ask' });
+// Dares (5.26): new / edit is a page; the go and faced screens are full screen.
+app.dareEdit = (id) => openPage({ name: 'dareEdit', arg: id });
+app.dare = (id) => {
+  show({ name: 'dare', arg: id })();
+  renderDare(root, id);
+};
+app.dareDone = (id, entry) => {
+  show({ name: 'dareDone', arg: id })();
+  renderDareDone(root, id, entry);
+};
 app.answer = (q) => openPage({ name: 'answer', arg: q });
 app.experiment = (id) => openPage({ name: 'experiment', arg: id });
 /** An experiment's result, full screen (5.20.4): when its time is up, or End experiment (early). */

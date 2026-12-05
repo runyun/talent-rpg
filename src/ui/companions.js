@@ -4,7 +4,7 @@
 import { el, mount, svg } from '../dom.js';
 import { text, raw, congrats } from '../text.js';
 import {
-  dateKey, fromDateKey, hm, addDays, dayLabel, fmtDateKey, weekdayLabel, isoWeekday, weekdayDate,
+  dateKey, fromDateKey, hm, addDays, dayLabel, fmtDateKey, weekdayLabel, isoWeekday, weekdayDate, monthDay,
 } from '../time.js';
 import { COMPANIONS } from '../data/companions.js';
 import { state, savePlayer } from '../store.js';
@@ -213,7 +213,7 @@ export function renderCompanion(root, id) {
     const need = CONFIG.companions.storyWeeks[i];
     if (weeksTogether < need) {
       return el('div', { class: 'row row-off' },
-        el('span', { class: 'row-main' }, el('span', { class: 'row-label muted' }, text('L161', { n: i + 1 }, 1)), el('span', { class: 'row-sub muted small' }, text('S307', { n: need }))));
+        el('span', { class: 'row-main' }, el('span', { class: 'row-label muted' }, text('L161', { n: i + 1 }, 1)), el('span', { class: 'row-sub muted small' }, text('S307', { date: monthDay(addDays(joined, 7 * need)) }))));
     }
     const enough = mana >= price;
     return el('div', { class: 'row' },

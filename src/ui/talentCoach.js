@@ -2,7 +2,8 @@
 // and the check file. Lines come from the copy sheet (S591-S598, S612, L255-L258, K13, K14).
 
 import { el, svg } from '../dom.js';
-import { text, raw, coachLines } from '../text.js';
+import { text, raw, fill } from '../text.js';
+import { challengeEntry } from '../model/challenge.js';
 import { fmtValue } from '../format.js';
 import { state } from '../store.js';
 import {
@@ -26,10 +27,21 @@ export function stageCard(t, now = new Date()) {
   const n = entry && entry.stage === s.stage ? stageDay(entry, now) : 1;
   const name = L255[1 + STAGES.indexOf(s.stage)];
   const plateauDays = s.stage === 'Plateau' ? n : null;
-  // Next (S596): the finding it opens (Start: K06, Plateau: K09); none for Climb and Recover.
-  const key = s.stage === 'Plateau' ? 'K09' : (s.stage === 'Start' ? 'K06' : null);
-  const f = key ? findingOf(key, t.id) : null;
-  const action = f && f.suggestion ? coachLines(f.key, 'try', { talent: t.name, ...f.vars, ...f.suggestion.vars }).join(' · ') : null;
+  // Next (S596, L275, 7.16): Start -> Try a smaller step (K06); Climb -> the open challenge;
+  // Plateau -> Make {check} your focus (K09); Recover -> none.
+  const L275 = raw('L275');
+  let action = null;
+  let open = null;
+  if (s.stage === 'Start') {
+    const f = findingOf('K06', t.id);
+    if (f) [action, open] = [L275[0], () => app.finding(findingKey(f))];
+  } else if (s.stage === 'Climb') {
+    const c = challengeEntry(state, t, now);
+    if (c) [action, open] = [fill(L275[1], { rank: c.rank }), () => app.challenge(t.id)];
+  } else if (s.stage === 'Plateau') {
+    const f = findingOf('K09', t.id);
+    if (f && f.vars.check) [action, open] = [fill(L275[2], { check: f.vars.check }), () => app.finding(findingKey(f))];
+  }
   return el('section', { class: 'group' },
     el('h2', { class: 'group-title' }, L255[0]),
     el('div', { class: 'card stage-card' },
@@ -37,7 +49,7 @@ export function stageCard(t, now = new Date()) {
       el('div', { class: 'stage-names small' }, STAGES.map((x, i) => el('span', { class: x === s.stage ? 'on' : 'muted' }, L255[1 + i]))),
       el('p', {}, el('b', {}, text('S591', { stage: name, n }))),
       el('p', { class: 'muted small' }, text(STAGE_LINE[s.stage], { value: fmtValue(t, t.target), n: plateauDays })),
-      action ? el('button', { type: 'button', class: 'row row-tap stage-next', onclick: () => app.finding(findingKey(f)) },
+      action ? el('button', { type: 'button', class: 'row row-tap stage-next', onclick: open },
         el('span', { class: 'row-label' }, text('S596', { action })), el('span', { class: 'chev muted', 'aria-hidden': 'true' }, '›')) : null));
 }
 

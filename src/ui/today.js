@@ -951,9 +951,11 @@ function build(plan, now, rings, { fresh = true } = {}) {
       add(stateCard(plan.mode));
       const nextId = ask === 'bottom' ? null : plan.next && plan.next.id;
       // A talent picked from outside today's plan (Other talent, Not today, Practice now: 5.1.4,
-      // 5.1.3, 5.8) is the big card too; it has no anchor today, so it stands first, unnamed.
+      // 5.1.3, 5.8) is the big card too; it stands first, in a group named Picked now (5.1.2).
       const planned = plan.groups.some((g) => g.items.some((i) => i.talent.id === nextId));
-      if (nextId && !planned) add(el('div', { class: 'tl-group tl-now' }, stop('now'), bigCard(plan.next, now)));
+      if (nextId && !planned) {
+        add(el('div', { class: 'tl-group tl-now' }, stop('now'), el('p', { class: 'tl-name muted small clip' }, raw('L272')), bigCard(plan.next, now)));
+      }
       for (const g of plan.groups) add(groupNode(g, nextId, now));
       // The day-end card (5.1, 7.13 "the day is done"): above Tonight, once all is done.
       if (plan.mode === 'allDone' && !cur.preview) add(dayEndCard(true, now));
@@ -1127,7 +1129,7 @@ function playOnce(section, plan, now, rings) {
       const from = d === 'sleep' ? CONFIG.dimLv.sleepFrom : CONFIG.dimLv.practiceFrom;
       const n = Math.max(1, from[before - 1] - rings[d].count);
       notes.push([text('S550', {
-        dimension: dimLabel(d), lv: lvNow[d], n, count: raw('S550count')[d === 'sleep' ? 1 : 0],
+        dimension: dimLabel(d), lv: lvNow[d], n, count: raw('L273')[d === 'sleep' ? 1 : 0],
       }), CONFIG.lvDropNoteMs]);
     }
   }
