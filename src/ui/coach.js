@@ -106,9 +106,10 @@ export function chartOf(f) {
     return el('div', { class: 'coach-chart sq-chart', 'aria-hidden': 'true' }, row(raw('L112'), c.rows[0]), row(raw('L111'), c.rows[1]));
   }
   if (c.kind === 'bars') {
-    const labels = [null, null];
+    // Each bar has its label on the left (5.20.2; the K sheet's chart column).
+    const labels = BAR_LABELS[f.key] ? raw(BAR_LABELS[f.key]) : [null, null];
     return el('div', { class: 'coach-chart bar-chart', 'aria-hidden': 'true' }, c.bars.map((v, i) => el('div', { class: 'cbar-line' },
-      labels[i] ? el('span', { class: 'muted small' }, labels[i]) : null,
+      labels[i] ? el('span', { class: 'muted small cbar-label' }, labels[i]) : null,
       el('span', { class: `cbar${i ? ' cbar-other' : ''}` }, el('span', { class: 'cbar-fill', style: `width:${Math.round((v || 0) * 100)}%` })),
       el('b', { class: 'num' }, pct(v)))));
   }
@@ -122,6 +123,11 @@ export function chartOf(f) {
   }
   return null;
 }
+
+/** The labels of the two bars by finding (L288-L291). */
+const BAR_LABELS = {
+  K02: 'L288', K03: 'L289', K10: 'L290', K15: 'L291',
+};
 
 /** A small line of values (dots: filled = passed); a dashed line to a forecast. */
 function trendArt(values, { passed = null, forecast = null, small = false, split = null } = {}) {

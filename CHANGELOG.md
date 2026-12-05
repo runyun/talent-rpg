@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.7.3 (stage-27)
+
+Answers to the open questions. No data change.
+
+- New / Edit dare (5.26.1): tapping the gray Save dare shows S641 ("Fill in both When and I will to save.") right above the button for 2 s; nothing is saved.
+- Finding evidence cards (5.20.2): each of the two bars has its label on the left: K02 L288 (also in Ask your data Q08), K03 L289, K10 L290, K15 L291.
+
 ## 1.7.2 (stage-26)
 
 Fixes from trying 1.7.1. No data change.

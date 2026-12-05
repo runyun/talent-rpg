@@ -1,2 +1,2 @@
 // App version. Keep in sync with VERSION in sw.js.
-export const APP_VERSION = '1.7.2';
+export const APP_VERSION = '1.7.3';

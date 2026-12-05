@@ -93,8 +93,16 @@ export function renderDareEdit(root, id) {
     },
   }, dimLabel(dim))));
   paintParts();
+  // Gray: S641 shows right above the button for 2 s (3.1, 5.26.1).
+  const why0 = el('p', { class: 'muted small dare-why-not', role: 'status' });
+  let whyTimer = null;
   save.onclick = async () => {
-    if (!ready()) return;
+    if (!ready()) {
+      why0.textContent = text('S641');
+      clearTimeout(whyTimer);
+      whyTimer = setTimeout(() => { why0.textContent = ''; }, CONFIG.noteMs);
+      return;
+    }
     await savePlayer(saveDare(state.player, d ? d.id : null, {
       when: when.value, will: will.value, why: why.value, part,
     }, new Date()));
@@ -112,7 +120,7 @@ export function renderDareEdit(root, id) {
     field(optional(L279[3]), parts),
     el('p', { class: 'muted small' }, text('S631')),
     // Save follows the fields (not fixed at the bottom), so nothing is covered (5.26.1).
-    el('div', { class: 'dare-save' }, save),
+    el('div', { class: 'dare-save' }, why0, save),
     d ? group(L280[3], [navRow(L280[4], null, () => confirmDelete(d))]) : null));
   // The keyboard opens: the field in use scrolls into view.
   for (const input of [when, will, why]) {
