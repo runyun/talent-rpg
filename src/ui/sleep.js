@@ -8,13 +8,14 @@ import { hhmmFromMinutes } from '../time.js';
 import { state, saveNight, savePlayer } from '../store.js';
 import { dimLabel, lastNights, ringOf } from '../model/dims.js';
 import {
-  applyNight, fmtOff, nightRecord, normBedtime, targetOf, weeklyOff,
+  applyNight, fmtOff, nightRecord, normBedtime, targetOf, weeklyOff, lastNightKey,
 } from '../model/sleep.js';
 import { bigRing } from './icons.js';
 import { backButton, group, navRow, openSheet, closeSheet, showNote, cancelButton } from './widgets.js';
 import { app } from './app.js';
 import { seenOf, markSeen, playLater } from './anim.js';
 import { arriveAtToday } from './today.js';
+import { companionById, companionsOn } from './companions.js';
 
 /** "{t−30} · {t} · {t+30}" with the middle one large (5.1 item 2.1, 5.18). */
 export function bedtimeSpan(target, { cls = '' } = {}) {
@@ -84,11 +85,16 @@ export async function saveBedtime(nightKey, bedtime) {
   const target = old ? old.target : targetOf(state.player);
   const night = nightRecord(nightKey, bedtime, target, old ? new Date(old.answeredAt) : now);
   if (old) night.changedAt = now.getTime();
-  const out = applyNight(state, night, now);
+  const out = applyNight(state, night, now, { morning: !old && nightKey === lastNightKey(now) });
   await saveNight({
     night, player: out.player, companions: out.companions, feedItems: out.feedItems,
   });
   for (const lv of out.reached) showNote(text('S364', { dimension: dimLabel('sleep'), lv }), CONFIG.sleep.firstLvNoteMs);
+  // A sleep companion kept their bedtime too (S543, 7.10.2): about 3 s.
+  if (out.sleptToo && companionsOn()) {
+    const c = companionById(out.sleptToo);
+    setTimeout(() => showNote(text('S543', { name: c.title }), CONFIG.sleep.firstLvNoteMs), out.reached.length ? CONFIG.sleep.firstLvNoteMs : 0);
+  }
 }
 
 /** ✓ On time: bedtime = the target (spec 6.20). */

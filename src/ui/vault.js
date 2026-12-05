@@ -44,6 +44,19 @@ function drawResult(d) {
   return n > 1 ? text('S500', { n }) : L67[4];
 }
 
+/** Players of this draw: you and the joined companions (S542). */
+function players() {
+  return 1 + (state.world ? state.world.companions.filter((c) => c.joinedAt).length : 0);
+}
+
+/** A copy line with a node in place of one variable. */
+function textNodes(key, vars) {
+  const [name, node] = Object.entries(vars)[0];
+  const marker = '';
+  const parts = text(key, { [name]: marker }).split(marker);
+  return parts.flatMap((p, i) => (i ? [node, p] : [p]));
+}
+
 export function renderVaultSection() {
   if (!vaultVisible() || !state.vault) return null;
   const L67 = raw('L67');
@@ -72,7 +85,9 @@ export function renderVaultSection() {
       el('div', { class: 'vault-pool' },
         el('span', { class: 'small muted' }, L67[0]),
         el('span', {}, el('span', { class: 'pool-num num' }, String(currentPool(state.vault, state.tickets, now))), ' ',
-          el('span', { class: 'muted' }, raw('L174')[1]))),
+          el('span', { class: 'muted' }, raw('L174')[1])),
+        // S542: you and the companions who have joined (5.4 item 4).
+        el('span', { class: 'small muted' }, textNodes('S542', { n: el('span', { class: 'players-num num' }, String(players())) }))),
       el('div', { class: 'vault-next' },
         el('span', { class: 'small muted' }, L67[1]),
         el('span', { class: 'num' }, `${weekdayLabel(isoWeekday(nextDay))} 00:00`))),

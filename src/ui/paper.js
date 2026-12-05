@@ -3,14 +3,13 @@
 // Closes only with Start today (paperShown, paperLog). Today's edition is kept as player.paperToday
 // so This week can open it again (5.1.10); it is cleared by the next day's paper.
 
-import { el, mount } from '../dom.js';
+import { el, mount, svg } from '../dom.js';
 import { text, raw, fill, story } from '../text.js';
-import { N14_PERIODS } from '../strings.js';
 import { CONFIG } from '../config.js';
 import { state, savePlayer, talentById } from '../store.js';
 import { fmtValue, fmtNumber } from '../format.js';
 import {
-  weekdayDate, monthDay, dayLabel, dateKey,
+  weekdayDate, monthDay, dayLabel, dateKey, fromDateKey,
 } from '../time.js';
 import { DIMENSIONS, dimLabel, ringOf } from '../model/dims.js';
 import {
@@ -19,6 +18,7 @@ import {
 import { dimIcon } from './icons.js';
 import { feedLine, companionsOn } from './companions.js';
 import { vaultVisible } from './vault.js';
+import { showCompanions } from './tabs.js';
 import { openRestConfirm } from './report.js';
 import { app } from './app.js';
 import { countUp } from './anim.js';
@@ -44,13 +44,18 @@ function varsOf(s, now) {
     d.setDate(d.getDate() + (v.weekday % 7));
     v.weekday = weekdayFmt.format(d);
   }
-  if ('period' in v) v.period = N14_PERIODS[v.period];
+  if ('period' in v) v.period = raw('L234')[v.period];
   for (const k of ['m', 'n', 'x', 'y', 'z', 'k', 'a', 'b', 'p', 'd']) if (typeof v[k] === 'number') v[k] = fmtNumber(v[k], true);
   if (s.feedItem) v.feed = feedLine(s.feedItem);
   return v;
 }
 
-const titleOf = (s, now) => fill(story(s.id).title, varsOf(s, now));
+/** A story's title; N46 has one for 1, 2 or 3 new faces, and S536 on the day all 30 are here. */
+function titleOf(s, now) {
+  const t = story(s.id).title;
+  if (s.id === 'N46') return s.vars.all ? text('S536') : t[Math.min(t.length, s.vars.count) - 1];
+  return fill(t, varsOf(s, now));
+}
 const leadOf = (s, now) => (story(s.id).lead ? fill(story(s.id).lead, varsOf(s, now)) : null);
 const CATS = ['quest', 'growth', 'world', 'rest', 'analysis', 'headsup'];
 const kicker = (cat) => raw('L224')[Math.max(0, CATS.indexOf(cat))];
@@ -68,6 +73,7 @@ function openStory(o, close) {
     case 'history': app.history(); break;
     case 'companion': app.companion(o.arg); break;
     case 'world': app.tab('world'); break;
+    case 'companions': showCompanions(); app.tab('world'); break;
     case 'vault': app.vaultRules(); break;
     case 'rest': openRestConfirm(); break;
     default: close();
@@ -136,17 +142,46 @@ function forecast(cells) {
   }));
 }
 
+const SPECIAL_ISSUES = [100, 365, 1000];
+
+/** The parts of the new companions under N46's title. */
+function iconRow(dims) {
+  return el('div', { class: 'paper-icons', 'aria-hidden': 'true' }, dims.map((d) => dimIcon(d)));
+}
+
+// The season's small black line drawing left of the name (5.22; decoration, VoiceOver skips it).
+const SEASON_ART = {
+  sprout: '<path d="M12 21v-9"/><path d="M12 12c0-4 3-6 7-6 0 4-3 6-7 6z"/><path d="M12 14c0-3-2-5-6-5 0 3 2 5 6 5z"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>',
+  leaf: '<path d="M5 19c0-9 5-14 14-14 0 9-5 14-14 14z"/><path d="M5 19l9-9"/>',
+  snow: '<path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9"/><path d="M10 4.5l2 1.5 2-1.5M10 19.5l2-1.5 2 1.5"/>',
+  star: '<path d="M12 2l2 8 8 2-8 2-2 8-2-8-8-2 8-2z"/>',
+};
+
+function seasonArt(d) {
+  const m = d.getMonth() + 1;
+  let key = 'snow';
+  if (m === 1 && d.getDate() === 1) key = 'star';
+  else if (m >= 3 && m <= 5) key = 'sprout';
+  else if (m >= 6 && m <= 8) key = 'sun';
+  else if (m >= 9 && m <= 11) key = 'leaf';
+  const art = svg(SEASON_ART[key], '0 0 24 24');
+  art.setAttribute('class', `paper-season season-${key}`);
+  art.setAttribute('aria-hidden', 'true');
+  return art;
+}
+
 function readLink(item, close) {
   return el('button', { type: 'button', class: 'paper-read', onclick: () => openStory(item.open, close) }, `${raw('L226')} ›`);
 }
 
-/** The headline's reward row (QUEST with a reward): +10 Mana, +3 companions, Lv {lv} part. */
+/** The headline's reward row (QUEST with a reward): +10 Mana, +1–3 companions, Lv {lv} part. */
 function rewardRow(r) {
   if (!r) return null;
   const L224 = raw('L224');
   return el('div', { class: 'paper-reward' },
     el('span', {}, el('b', { class: 'num' }, `+${r.mana}`), ` ${raw('L174')[1]}`),
-    r.companions ? el('span', {}, el('b', { class: 'num' }, `+${r.companions}`), ` ${L224[8]}`) : null,
+    r.companions ? el('span', {}, el('b', { class: 'num' }, r.companions > 1 ? `+1–${r.companions}` : `+${r.companions}`), ` ${L224[8]}`) : null,
     el('span', {}, el('b', { class: 'num' }, text('S497', { lv: r.lv })), ` ${dimLabel(r.dim)}`));
 }
 
@@ -182,18 +217,22 @@ export function renderPaper(root, paper, onDone) {
     cols.map((s) => el('article', { class: 'paper-col' },
       el('p', { class: 'paper-kicker' }, kicker(s.cat)),
       el('h3', { class: 'paper-col-title serif' }, s.title),
+      s.icons ? iconRow(s.icons) : null,
       s.lead ? el('p', { class: 'paper-col-body' }, s.lead) : null,
       readLink(s, close)))) : null;
   mount(root, el('section', { class: 'paper slide-up' },
     el('header', { class: 'paper-mast' },
-      el('h1', { class: 'paper-name serif' }, L223[0]),
+      el('h1', { class: 'paper-name serif' }, seasonArt(fromDateKey(edition.date)), L223[0]),
       el('p', { class: 'paper-dateline' },
-        el('span', {}, weekdayDate(now).toUpperCase()),
+        el('span', {}, weekdayDate(fromDateKey(edition.date)).toUpperCase()),
         el('span', { class: 'num' }, `NO. ${fmtNumber(edition.issue, true)}`),
-        el('span', {}, L223[1].toUpperCase()))),
+        el('span', {}, L223[1].toUpperCase())),
+      // Special editions: NO. 100, 365 and 1000 (5.22).
+      SPECIAL_ISSUES.includes(edition.issue) ? el('p', { class: 'paper-special num' }, text('L235', { n: edition.issue })) : null),
     el('article', { class: 'paper-head' },
       el('p', { class: 'paper-kicker' }, kicker(h.cat)),
       el('h2', { class: 'paper-headline serif' }, h.title),
+      h.icons ? iconRow(h.icons) : null,
       h.lead ? el('p', { class: 'paper-lead serif' }, h.lead) : null,
       rewardRow(h.reward),
       readLink(h, close)),

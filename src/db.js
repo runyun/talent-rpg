@@ -7,7 +7,8 @@
 // Migrations:
 // - MIGRATIONS[i] upgrades schema version i to i + 1. They run in order inside the single
 //   IndexedDB upgrade transaction, so v1 -> v2 -> ... -> v7 can chain. v7 -> v8 runs as its own
-//   upgrade after the older steps were committed (openDb), so it always reads v7 records.
+//   upgrade after the older steps were committed (openDb), so it always reads v7 records;
+//   v9 -> v10 likewise runs on its own after v9 was committed.
 // - If any step throws or a request fails, the whole upgrade transaction aborts and IndexedDB
 //   rolls back to the old version with the old data untouched. Never "drop and rebuild".
 // - Before an upgrade, every store is copied to a backup database (talent-rpg-backup-v{old}).
@@ -19,6 +20,7 @@ import {
   migrateV6toV7, playerToV7, talentToV7, slotToV7,
 } from './migrateV7.js';
 import { migrateV7toV8, defaultAnchors } from './migrateV8.js';
+import { migrateV9toV10 } from './migrateV10.js';
 import { CONFIG } from './config.js';
 
 export const DB_NAME = 'talent-rpg';
@@ -148,10 +150,13 @@ export const MIGRATIONS = [
   (db, tx) => migrateV7toV8(db, tx, Date.now()),
   // 8 -> 9: a store for the sleep records (spec 4.6), one per night. No data changes.
   (db) => db.createObjectStore('nights', { keyPath: 'night' }),
+  // 9 -> 10: companions in five parts, batches, Take a break (migrateV10.js). Runs on its own.
+  (db, tx) => migrateV9toV10(db, tx),
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;
 const V7 = 7; // upgrades from older data stop here first, then v7 -> v8 runs on its own
+const V9 = 9; // and here, so v9 -> v10 always reads committed v9 records
 
 /** The version of an existing database, or 0 when there is none (nothing is created). */
 export function existingVersion(name) {
@@ -242,9 +247,11 @@ export async function openDb({ name = DB_NAME, migrations = MIGRATIONS, backup =
   const target = migrations.length;
   const current = await existingVersion(name);
   if (backup && current > 0 && current < target) await backupDb(name, current);
-  if (current > 0 && current < V7 && target > V7) {
-    const db7 = await openAt(name, migrations.slice(0, V7));
-    db7.close();
+  for (const stop of [V7, V9]) {
+    if (current > 0 && current < stop && target > stop) {
+      const step = await openAt(name, migrations.slice(0, stop));
+      step.close();
+    }
   }
   return openAt(name, migrations);
 }
@@ -395,6 +402,11 @@ export function defaultPlayer(now) {
     seenExplanations: [],
     disclosure: {},
     companionsGreeted: false,
+    breaks: [], // Take a break (spec 6.25)
+    companionOrder: null, // set at the first meeting (spec 7.9.1)
+    joinEvents: 0,
+    allJoinedAt: null,
+    sleepTogetherWeek: null,
   };
 }
 

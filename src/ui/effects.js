@@ -3,6 +3,7 @@
 // final picture. With Reduce Motion the final picture fades in (theme.css). Previews draw the
 // final picture only (class "still").
 
+import { makeRng } from '../rng.js';
 import { svg } from '../dom.js';
 import { raw } from '../text.js';
 
@@ -68,4 +69,19 @@ export function effectSvg(code, { still = false } = {}) {
   node.classList.add('fx');
   if (still) node.classList.add('still');
   return node;
+}
+
+// ---- Surprise me (5.13) ----
+
+export const SURPRISE = 'surprise';
+
+/**
+ * The effect to play on a Passed screen: the one in use, or with Surprise me one of the effects
+ * you own, chosen by seed (only one owned: that one).
+ */
+export function effectFor(player, seed) {
+  const code = (player && player.equipped && player.equipped.finishEffect) || 'check';
+  if (code !== SURPRISE) return code;
+  const owned = ['check', ...(((player.owned || {}).finishEffects) || []).filter((c) => c !== 'check')];
+  return owned[Math.floor(makeRng(`surprise|${seed}`)() * owned.length)];
 }

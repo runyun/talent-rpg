@@ -25,6 +25,7 @@ import { redistribute, stepLimit, hasRankValues } from '../model/ranks.js';
 import { easesTomorrow } from '../model/today.js';
 import {
   backButton, group, navRow, confirmDeleteButton, swipeRow, onLongPress, openSheet, closeSheet, textInput, numberInput, setWhole, field, toggle, showNote, cancelButton, foldAway,
+  explain,
 } from './widgets.js';
 import { textSheet } from './sheets.js';
 import { anchorSheet } from './anchors.js';
@@ -34,6 +35,7 @@ import {
 } from './journey.js';
 import { openMasterSheet, renderMastered } from './mastery.js';
 import { app } from './app.js';
+import { breakToday } from '../model/breaks.js';
 import { practiceNow } from './today.js';
 import { pickHint, hintLine } from './hints.js';
 
@@ -82,7 +84,7 @@ export async function changeRole(t, role, onDone) {
     return;
   }
   if (!roleAllowed(state, t.id, 'active')) return;
-  const out = roleChange(talentById(t.id), 'active');
+  const out = roleChange(talentById(t.id), 'active', new Date(), state.player);
   await applyUpdates({ talents: [out.talent] });
   onDone({}); // redraw first: a new page clears notes
   if (out.awaken === 'findStart') showNote(text('S275', { talent: t.name, n: out.days, rank: t.rank }));
@@ -437,6 +439,7 @@ export function renderTalent(root, talentId, { openChecks = false } = {}) {
   ];
 
   const sub = [t.dimension ? dimLabel(t.dimension) : null, rankLabelOf(t)].filter(Boolean).join(' · ');
+  const onBreak = Boolean(breakToday(state.player, new Date())); // Take a break (5.1.12): S568
   mount(root, el('section', { class: 'page fade-in talent-page' },
     pageTop(raw('L81')[1]),
     el('div', { class: 'page-head' }, el('h1', { class: 'page-title' }, t.name), el('p', { class: 'muted small' }, sub)),
@@ -449,7 +452,9 @@ export function renderTalent(root, talentId, { openChecks = false } = {}) {
     group(L127[4], talentRows),
     // Practice now (5.8 item 11): Active talents only; fixed above the tab bar.
     t.role === 'active' ? el('div', { class: 'fixed-bottom' },
-      el('button', { type: 'button', class: 'btn btn-primary btn-main', onclick: () => practiceNow(t.id) }, raw('L230'))) : null));
+      (onBreak ? el('button', {
+        type: 'button', class: 'btn btn-primary btn-main btn-off', 'aria-disabled': 'true', onclick: () => explain(text('S568')),
+      }, raw('L230')) : el('button', { type: 'button', class: 'btn btn-primary btn-main', onclick: () => practiceNow(t.id) }, raw('L230')))) : null));
   if (openChecks) checksSheet(t, rerender);
 }
 

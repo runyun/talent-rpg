@@ -12,6 +12,7 @@ import {
   dirOf, needsFindStart, needsSetup, stepBack,
 } from './practice.js';
 import { restOn, ringOf } from './dims.js';
+import { breakToday } from './breaks.js';
 
 /** 'setup' | 'findStart' | 'task' */
 export function cardKind(talent) {
@@ -37,7 +38,7 @@ export function practicedToday(state, now, talentId = null) {
  * groups: [{ anchorId, anchor, items: [{ talent, done }] }] in anchor order (Anytime today last).
  * next: the talent of the big card: the picked one (pickedId, still to do), else the first one
  * still to do. done: talents with a talent-day today, in the order they were done.
- * mode: 'plan' | 'allDone' | 'nothingToday' (all Off today) | 'allResting' | 'empty'.
+ * mode: 'plan' | 'allDone' | 'nothingToday' (all Off today) | 'allResting' | 'empty' | 'rest' | 'break'.
  */
 export function todayPlan(state, now, pickedId = null) {
   // Inside an anchor: the part whose grace ends first, then the lower Lv (spec 6.9).
@@ -81,7 +82,8 @@ export function todayPlan(state, now, pickedId = null) {
     || checkIns.find((t) => t.id === pickedId));
   const next = picked || todo[0] || null;
   let mode = 'plan';
-  if (isRestToday(state, now)) mode = 'rest';
+  if (breakToday(state.player, now)) mode = 'break';
+  else if (isRestToday(state, now)) mode = 'rest';
   else if (!state.talents.length) mode = 'empty';
   else if (!state.talents.some((t) => t.role === 'active') && !checkIns.length) mode = 'allResting';
   else if (!groups.length) mode = 'nothingToday';
@@ -99,17 +101,17 @@ export function isRestToday(state, now) {
   return restDaysOf(state).includes(dateKey(now));
 }
 
-/** Rest days used this week (Sunday to Saturday), cancelled ones too (they are not given back). */
+/** Rest days used this week (Sunday to Saturday): a cancelled one is given back (spec 6.23). */
 export function restUsedThisWeek(state, now) {
   const wk = sundayKey(now);
-  const used = [...restDaysOf(state), ...((state.player && state.player.restCancelled) || [])];
-  return new Set(used.filter((k) => sundayKey(fromDateKey(k)) === wk)).size;
+  return new Set(restDaysOf(state).filter((k) => sundayKey(fromDateKey(k)) === wk)).size;
 }
 
 /** { left, can }: Rest today is once a week and not after a practice today. */
 export function restState(state, now) {
   const left = Math.max(0, CONFIG.restPerWeek - restUsedThisWeek(state, now));
-  return { left, can: left > 0 && !practicedToday(state, now) && !isRestToday(state, now) };
+  const onBreak = Boolean(breakToday(state.player, now));
+  return { left, can: left > 0 && !practicedToday(state, now) && !isRestToday(state, now) && !onBreak, onBreak };
 }
 
 /** The player after Rest today / Practice anyway. */

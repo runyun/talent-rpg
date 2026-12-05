@@ -7,9 +7,10 @@ import {
   state, loadState, savePlayer, saveSettings, saveWorld, practicesSince, saveVaultCatchUp, saveRevealedDraws,
 } from './store.js';
 import {
-  renderCompanion, renderGreeting, needsGreeting, companionsOn,
+  renderCompanion, renderGreeting, needsGreeting, companionsOn, needsAllHere, renderAllHere,
 } from './ui/companions.js';
-import { initialWorld, catchUp, ensureJoined } from './model/companionSim.js';
+import { initialWorld, catchUp, joinFirst } from './model/companionSim.js';
+import { closeEndedBreaks } from './model/breaks.js';
 import { vaultCatchUp, revealJackpots } from './model/vault.js';
 import { jackpotDue, renderJackpot } from './ui/jackpot.js';
 import { renderVaultRules, vaultVisible } from './ui/vault.js';
@@ -204,6 +205,9 @@ async function dailyChecks() {
   await vaultCatchUpNow(now);
   const adjusted = weeklyAdjust(state, now);
   if (adjusted) await savePlayer(adjusted);
+  // A break whose planned end has passed ends by itself (6.25).
+  const closed = closeEndedBreaks(state.player, now);
+  if (closed) await savePlayer(closed);
   await progressChecks(now);
 }
 
@@ -243,17 +247,47 @@ async function vaultCatchUpNow(now) {
 async function companionCatchUp(now) {
   const today = dateKey(now);
   const startDay = dateKey(new Date(state.player.firstOpenedAt));
-  const world = state.world ? structuredClone(state.world) : initialWorld(startDay);
-  // The first companions (spec 7.9.1); later ones join when a ring first reaches a new Lv.
-  const joinedNow = ensureJoined(world, startDay);
-  if (world.global.simulatedThrough >= today && !joinedNow) return;
+  const fresh = !state.world;
+  const world = fresh ? initialWorld(startDay) : structuredClone(state.world);
+  if (!fresh && world.global.simulatedThrough >= today) {
+    await meetFirst();
+    return;
+  }
   const items = catchUp(world, today);
   await saveWorld(world, items);
+  await meetFirst();
+}
+
+/**
+ * The first meeting (spec 7.9.1): after first use (the first talent was added), the 3 are chosen
+ * with the part of the first talent and join today. Also when companions are off.
+ */
+async function meetFirst() {
+  const p = state.player;
+  if (!p || !p.onboardingDone || !state.world || state.world.companions.some((s) => s.joinedAt)) return false;
+  const world = structuredClone(state.world);
+  const first = state.talents[0];
+  const order = joinFirst(world, p.firstOpenedAt, first ? first.dimension : null, dateKey(new Date()));
+  await saveWorld(world, []);
+  await savePlayer({ ...p, companionOrder: order, joinEvents: p.joinEvents || 0 });
+  return true;
 }
 
 /** A tab root. Today is where the app always opens (spec 5.0). */
 app.tab = (name, { refresh = false } = {}) => {
   if (name === 'world' && !worldVisible()) name = 'today';
+  if (name === 'today' && state.player && state.player.onboardingDone && state.world
+    && !state.world.companions.some((s) => s.joinedAt)) {
+    // First use just ended: the first three join, then Today (or their greeting) opens.
+    meetFirst().then(() => app.tab(name, { refresh }));
+    return;
+  }
+  if (name === 'today' && needsAllHere()) {
+    // Everyone's here (spec 5.23), once, after the finish screen or the sleep note.
+    show({ name: 'allHere' })();
+    renderAllHere(root);
+    return;
+  }
   if (name === 'today' && needsGreeting()) {
     // First meeting with 3 companions (spec 5.17 step 4), once.
     show({ name: 'greeting' })();

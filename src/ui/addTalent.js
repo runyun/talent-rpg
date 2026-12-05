@@ -24,6 +24,7 @@ import {
 } from './widgets.js';
 import { dimIcon } from './icons.js';
 import { anchorChooser, newDraft } from './anchors.js';
+import { bigCardPreview } from './today.js';
 
 const EPS = 1e-9;
 const CHECK_ICON = '<path d="M5 12.5l4.5 4.5L19 7.5"/>';
@@ -589,8 +590,16 @@ export function renderAddTalent(root, {
   function page6() {
     const saveBtn = nextButton(true, () => save(true), raw('L21'));
     const skip = el('button', { type: 'button', class: 'btn-text', onclick: () => save(false) }, raw('L15'));
+    // Under the anchors: the big card as it will look on Today (L242), not tappable.
+    let preview = null;
+    try {
+      const t = newTalentRecord({ ...f, role: 'active', anchors: { weekday: null, weekend: 'same' } }, currentStep(), Date.now());
+      preview = el('section', { class: 'group' }, el('h2', { class: 'group-title' }, raw('L242')), bigCardPreview(t));
+    } catch (err) {
+      console.error(err);
+    }
     return {
-      body: [question('S251'), help('S398'), anchors.node],
+      body: [question('S251'), help('S398'), anchors.node, preview],
       bottom: el('div', { class: 'stack' }, saveBtn, skip),
     };
   }

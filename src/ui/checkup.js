@@ -1,14 +1,18 @@
 // Check-up (spec 5.20), in Me: last full week, four habit boxes, Worth a look (each tip opens
 // the place to change it), and More: Pass rate by talent, Sleep and practice. Gray only, no red.
 
-import { el, mount } from '../dom.js';
+import { el, mount, svg } from '../dom.js';
 import { text, raw } from '../text.js';
-import { fromDateKey, monthDay } from '../time.js';
+import {
+  fromDateKey, monthDay, sundayKey, dateKey, addDays,
+} from '../time.js';
 import { state, loadMetrics } from '../store.js';
 import { checkup, inPassRange, pct } from '../model/checkup.js';
 import { dimLabel } from '../model/dims.js';
 import { dimIcon } from './icons.js';
-import { backButton, group, navRow } from './widgets.js';
+import {
+  backButton, group, navRow, openSheet, closeButton,
+} from './widgets.js';
 import { filterToday } from './today.js';
 import { app } from './app.js';
 import { reviewCount } from './periods.js';
@@ -21,11 +25,44 @@ export async function checkupData(now = new Date()) {
 
 function habitBox(h, label) {
   const worth = h.ok === false;
-  return el('div', { class: `habit${worth ? ' habit-worth' : ''}` },
+  // Wanted to opens the last 8 weeks (5.20.1 item 3, S567).
+  const tap = h.key === 'wanted';
+  return el(tap ? 'button' : 'div', { class: `habit${worth ? ' habit-worth' : ''}${tap ? ' habit-tap' : ''}`, type: tap ? 'button' : null, onclick: tap ? wantedSheet : null },
     el('span', { class: 'muted small' }, label),
     el('span', { class: 'habit-value num' }, h.value),
     el('span', { class: 'muted small' }, text(h.goal)),
     h.ok === null ? null : el('b', { class: 'small' }, h.ok ? `✓ ${raw('L79')[0]}` : raw('L79')[1]));
+}
+
+/**
+ * Wanted to, the last 8 weeks (5.20.1): one dot per week at its answer (1-5; no dot without one),
+ * appearing one after another (60 ms each, 3.3); S567 under it.
+ */
+function wantedSheet() {
+  const sunday = fromDateKey(sundayKey(new Date()));
+  const weeks = [];
+  for (let i = 8; i >= 1; i -= 1) {
+    const key = dateKey(addDays(sunday, -7 * i));
+    const w = state.weeks.get(key);
+    weeks.push({ key, v: w && typeof w.wantedTo === 'number' ? w.wantedTo : null });
+  }
+  const W = 280;
+  const H = 120;
+  const x = (i) => 16 + ((W - 32) * i) / 7;
+  const y = (v) => H - 16 - ((H - 32) * (v - 1)) / 4;
+  let marks = '';
+  for (let v = 1; v <= 5; v += 1) marks += `<line class="wt-grid" x1="8" x2="${W - 8}" y1="${y(v)}" y2="${y(v)}"/>`;
+  weeks.forEach((w, i) => {
+    if (w.v !== null) marks += `<circle class="wt-dot" style="--i:${i}" cx="${x(i)}" cy="${y(w.v)}" r="5"/>`;
+  });
+  const art = svg(marks, `0 0 ${W} ${H}`);
+  art.classList.add('wanted-trend');
+  openSheet([
+    el('h2', { class: 'sheet-title' }, raw('L220')[2]),
+    el('div', { role: 'img', 'aria-label': weeks.filter((w) => w.v !== null).map((w) => `${monthDay(fromDateKey(w.key))}: ${w.v}`).join(', ') }, art),
+    el('p', { class: 'muted small' }, text('S567')),
+    closeButton(),
+  ]);
 }
 
 function openTip(open) {

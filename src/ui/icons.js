@@ -55,11 +55,12 @@ export function ringLabel(dim, lv) {
   return text('S491', { dimension: dimLabel(dim), lv });
 }
 
-/** S491, then S505 when today can still take it higher and S506 on the last grace day (spec 6.21). */
+/** S491, then S505 when today can still take it higher, S506 on the last grace day (spec 6.21), S549 on a break. */
 export function ringFullLabel(dim, ring) {
   const parts = [ringLabel(dim, ring.lv || 0)];
   if (ring.maxPos !== null && ring.maxPos !== undefined && (ring.maxLv || 0) > (ring.lv || 0)) parts.push(text('S505', { lv: ring.maxLv }));
   if (ring.last) parts.push(text('S506'));
+  if (ring.held) parts.push(text('S549')); // Take a break (5.1.12)
   return parts.join(' ');
 }
 

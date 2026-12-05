@@ -9,6 +9,7 @@ import { el, mount, svg } from '../dom.js';
 import { text, raw, title as titleEntry } from '../text.js';
 import {
   addDays, dateKey, dayType, hhmmFromMinutes, weekdayDate, weekdayLabel, isoWeekday, startOfDay, sundayKey,
+  fromDateKey, monthName,
 } from '../time.js';
 import { fmtNumber, fmtStep, fmtValue } from '../format.js';
 import {
@@ -27,7 +28,7 @@ import { recordDate } from '../model/records.js';
 import { dayPlan, settingFor, settingName } from '../model/anchors.js';
 import { dimIcon, dimRing } from './icons.js';
 import {
-  openSheet, closeSheet, closeButton, cancelButton, onLongPress, onPullDown,
+  openSheet, closeSheet, closeButton, cancelButton, onLongPress, onPullDown, showNote, hideNote,
 } from './widgets.js';
 import { savedPaper } from './paper.js';
 import { pickHint, hintLine } from './hints.js';
@@ -44,6 +45,10 @@ import {
   openReport, openQuick, openMore, otherTalentSheet, openFindStart, openCheckIn,
 } from './report.js';
 import { skipCheckIn } from '../model/mastery.js';
+import {
+  breakToday, breakAhead, breakDayNumber, endBreak, nextAfter, onBreakDay,
+} from '../model/breaks.js';
+import { dormantInfo } from '../model/roles.js';
 import { openTitleSheet } from './titles.js';
 import { app } from './app.js';
 
@@ -219,7 +224,7 @@ function ringButton(dim, ring) {
   node.append(ringAlt(dim, ring));
   if (cur.preview) return el('span', { class: 'ring-btn' }, node);
   if (dim === 'sleep') {
-    return el('button', { type: 'button', class: 'ring-btn', onclick: () => app.sleep() }, node);
+    return el('button', { type: 'button', class: 'ring-btn', 'data-dim': 'sleep', onclick: () => app.sleep() }, node);
   }
   return el('button', {
     type: 'button',
@@ -629,6 +634,44 @@ function restCard() {
       el('p', { class: 'muted' }, text('S417'))));
 }
 
+/**
+ * The break card (5.1.12): L240; Day d of 7 (S561) with 7 dots (past days and today filled; VoiceOver
+ * reads S561); S562 with the end date.
+ */
+function breakCard(now) {
+  const b = breakToday(state.player, now);
+  const d = breakDayNumber(b, now);
+  const dots = Array.from({ length: CONFIG.breaks.days }, (_, i) => el('span', { class: `break-dot${i < d ? ' on' : ''}` }));
+  return el('div', { class: 'tl-group tl-now' }, stop('now'),
+    el('div', { class: 'card card-big card-break' },
+      el('p', { class: 'muted small' }, raw('L240')),
+      el('p', { class: 'rest-big num' }, text('S561', { d })),
+      el('div', { class: 'break-dots', role: 'img', 'aria-label': text('S561', { d }) }, dots),
+      el('p', { class: 'muted' }, text('S562', { date: weekdayDate(fromDateKey(b.plannedEnd)) }))));
+}
+
+/** End break? (5.1.12): S563, S564, End break, Cancel. Ending: back to a normal Today, S565 for 3 s. */
+function endBreakSheet(now) {
+  const b = breakToday(state.player, now) || breakAhead(state.player, now);
+  const yesterday = dateKey(addDays(startOfDay(now), -1));
+  const next = nextAfter(b.start, b.start > yesterday ? b.start : yesterday);
+  openSheet([
+    el('h2', { class: 'sheet-title' }, text('S563')),
+    el('p', { class: 'muted' }, text('S564', { month: monthName(fromDateKey(next)) })),
+    el('button', {
+      type: 'button',
+      class: 'btn btn-primary btn-main',
+      onclick: async () => {
+        await savePlayer(endBreak(state.player, new Date()));
+        closeSheet();
+        ui.breakEnded = true;
+        app.refresh({ force: true });
+      },
+    }, raw('L238')),
+    cancelButton(),
+  ]);
+}
+
 // ---- Sleep on the timeline (5.1 items 2.1 and 2.5, spec 6.20) ----
 
 /** The morning question: "Last night", S407 and the moon, the bedtime span; buttons when inline. */
@@ -864,6 +907,10 @@ function bottom(plan, now, sleepAsk) {
       btn(raw('L19'), () => app.tab('talents'), 'btn btn-primary btn-main'),
       btn(raw('L20'), () => app.addTalent(), 'btn btn-outline'));
   }
+  if (plan.mode === 'break') {
+    // Only End break (5.1.12).
+    return el('div', { class: 'today-bottom' }, btn(raw('L238'), () => endBreakSheet(now), 'btn btn-primary btn-main'));
+  }
   if (plan.mode === 'rest') {
     return el('div', { class: 'today-bottom' },
       btn(raw('L108'), practiceAnyway, 'btn btn-primary btn-main'),
@@ -905,7 +952,8 @@ function bottom(plan, now, sleepAsk) {
  * answered), 'inline' (a talent was tapped, or the bottom has its own buttons), or null.
  */
 function sleepAskPlace(plan, now) {
-  if (cur.preview || !needsSleepQuestion(state, now)) return null;
+  // No sleep question on a break, nor about a night of a break (5.1.12, 6.25).
+  if (cur.preview || plan.mode === 'break' || !needsSleepQuestion(state, now) || onBreakDay(state.player, lastNightKey(now), now)) return null;
   const picked = ui.pickedId && plan.next && plan.next.id === ui.pickedId;
   if (picked || ['empty', 'allResting'].includes(plan.mode)) return 'inline';
   return 'bottom';
@@ -921,7 +969,9 @@ function build(plan, now, rings, { fresh = true } = {}) {
     if (ask) add(sleepQuestion(now, { inline: ask === 'inline' }));
     add(doneLine(plan, now));
     add(oneThingLine(plan, now));
-    if (plan.mode === 'rest') {
+    if (plan.mode === 'break') {
+      add(breakCard(now));
+    } else if (plan.mode === 'rest') {
       add(restCard());
       add(tonight(now, { big: false }));
       add(tomorrowRow(now));
@@ -941,7 +991,7 @@ function build(plan, now, rings, { fresh = true } = {}) {
   }
   // At the top of the timeline, pull down: Tomorrow (5.1.5).
   if (!cur.preview) onPullDown(timeline, () => openTomorrow(new Date()));
-  return el('section', { class: `today${fresh ? ' fade-in' : ''}` },
+  return el('section', { class: `today${fresh ? ' fade-in' : ''}${plan.mode === 'break' ? ' on-break' : ''}` },
     header(now, rings),
     // First return to Today after the first practice: S515 under the header (3.1).
     !cur.preview && ui.hint === 'S515' ? hintLine('S515', 'today-hint') : null,
@@ -977,6 +1027,8 @@ export function renderToday(root, { refresh = false } = {}) {
   easeMissedTalents(now);
   const plan = todayPlan(state, now, ui.pickedId);
   const rings = allRings(state, now);
+  // On a break every ring is held (5.1.12): a thin gray circle around it; VoiceOver adds S549.
+  if (plan.mode === 'break') for (const d of DIMENSIONS) rings[d].held = true;
   // One first-time hint per opening of Today (3.1): S185 by the open challenge, S515 under the header.
   ui.hint = pickHint('tab:today', [
     plan.next && challengeEntry(state, plan.next, now) ? 'S185' : null,
@@ -1020,6 +1072,12 @@ function playArrival(section, plan, now) {
   const count = section.querySelector('.tl-fold');
   if (a.kind === 'pick') {
     playLater(big, 'grow-in', 0);
+    return 0;
+  }
+  if (a.kind === 'break') {
+    // A break began: the break card opens and every ring gets a thin line traced around it (3.3).
+    playLater(section.querySelector('.card-break'), 'grow-in', 0);
+    for (const d of DIMENSIONS) traceRing(section.querySelector(`.ring-btn[data-dim="${d}"] .ring`), 300);
     return 0;
   }
   if (a.kind === 'undo') {
@@ -1066,9 +1124,15 @@ function playOnce(section, plan, now, rings) {
       patch.stepBackSeen = { date: day, ids: [...(back.date === day ? back.ids || [] : []), t.id] };
     }
   }
+  // On a break, the first open of each day fills today's dot on the break card (150 ms).
+  if (plan.mode === 'break' && seenOf('breakDotSeen') !== day) {
+    const dotsOn = section.querySelectorAll('.break-dot.on');
+    playLater(dotsOn[dotsOn.length - 1], 'dot-fill');
+    patch.breakDotSeen = day;
+  }
   // The day after a rest day: the rings that were kept.
   const yesterday = dateKey(addDays(startOfDay(now), -1));
-  if (restOn(state, yesterday) && seenOf('ringHoldSeen') !== day) {
+  if (restOn(state, yesterday) && !breakToday(state.player, now) && seenOf('ringHoldSeen') !== day) {
     for (const d of PRACTICE_DIMENSIONS) {
       if ((rings[d].lv || 0) > 0) traceRing(section.querySelector(`.ring-btn[data-dim="${d}"] .ring`));
     }
@@ -1077,6 +1141,7 @@ function playOnce(section, plan, now, rings) {
   // A ring's Lv dropped since it was last seen (6.21): the dropped piece fades out, once that day.
   const lvSeen = seenOf('lvDropSeen') || {};
   const lvNow = {};
+  const notes = [];
   for (const d of DIMENSIONS) {
     lvNow[d] = rings[d].lv || 0;
     const before = lvSeen.lv ? lvSeen.lv[d] : undefined;
@@ -1084,9 +1149,33 @@ function playOnce(section, plan, now, rings) {
       const ring = section.querySelector(`.ring-btn[data-dim="${d}"] .ring`)
         || section.querySelector(`.today-rings .ring[aria-label^="${dimLabel(d)}"]`);
       if (ring) ring.append(ghostPiece(d, rings[d], before));
+      // S550 above the bottom buttons, about 3 s (6.21).
+      const from = d === 'sleep' ? CONFIG.dimLv.sleepFrom : CONFIG.dimLv.practiceFrom;
+      const n = Math.max(1, from[before - 1] - rings[d].count);
+      notes.push([text('S550', {
+        dimension: dimLabel(d), lv: lvNow[d], n, count: raw('S550count')[d === 'sleep' ? 1 : 0],
+      }), CONFIG.lvDropNoteMs]);
     }
   }
   if (lvSeen.date !== day || JSON.stringify(lvSeen.lv) !== JSON.stringify(lvNow)) patch.lvDropSeen = { date: day, lv: lvNow };
+  // A dormant talent's last day to keep its target (6.18): S548 + Awaken ›, about 4 s, once a day.
+  const last = state.talents.find((x) => x.role === 'dormant' && dormantInfo(x, now, state.player).lastDay);
+  if (last && seenOf('dormantNoteSeen') !== day) {
+    patch.dormantNoteSeen = day;
+    notes.unshift([[text('S548', { talent: last.name }), ' ', el('button', {
+      type: 'button', class: 'link-btn note-link', onclick: () => { hideNote(); app.talent(last.id); },
+    }, `${raw('L19')} ›`)], CONFIG.dormantNoteMs]);
+  }
+  // The break just ended (5.1.12): S565, about 3 s.
+  if (ui.breakEnded) {
+    ui.breakEnded = false;
+    notes.unshift([text('S565'), CONFIG.lvDropNoteMs]);
+  }
+  let wait = CONFIG.animDelayMs;
+  for (const [content, ms] of notes) {
+    setTimeout(() => { if (section.isConnected) showNote(content, ms); }, wait);
+    wait += ms + 300;
+  }
   if (Object.keys(patch).length) markSeen(patch);
 }
 
@@ -1173,5 +1262,21 @@ export function todayPreview() {
   } finally {
     cur = saved;
     ui.doneOpen = savedOpen;
+  }
+}
+
+/**
+ * The big card of a talent not saved yet, drawn small and not tappable (5.6 page 6, L242 In Today):
+ * the theme in use and the content of 5.1.1 with the name, numbers, focus and checks filled in.
+ */
+export function bigCardPreview(t) {
+  const saved = cur;
+  cur = { st: { player: { seenExplanations: [] } }, preview: true };
+  try {
+    const card = bigCard(t, new Date());
+    card.querySelectorAll('button, a, [tabindex]').forEach((b) => b.setAttribute('tabindex', '-1'));
+    return el('div', { class: 'card-preview', inert: '', 'aria-hidden': 'true' }, card);
+  } finally {
+    cur = saved;
   }
 }

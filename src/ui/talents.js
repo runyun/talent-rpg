@@ -3,7 +3,8 @@
 
 import { el, mount } from '../dom.js';
 import { text, raw } from '../text.js';
-import { dayType } from '../time.js';
+import { dayType, dateKey, fmtDateKey } from '../time.js';
+import { dormantInfo } from '../model/roles.js';
 import { fmtNumber, fmtValue } from '../format.js';
 import { state } from '../store.js';
 import { shownTarget } from '../model/practice.js';
@@ -116,7 +117,7 @@ function dimGroup(dim, type, rerender) {
     use.open === 0 ? el('p', { class: 'muted small group-note' }, text('S379', { dimension: dimLabel(dim) })) : null);
 }
 
-function foldGroup(key, label, list, onRow, { mark = '' } = {}) {
+function foldGroup(key, label, list, onRow, { mark = '', sub = null } = {}) {
   if (!list.length) return null;
   const rows = [el('button', {
     type: 'button',
@@ -130,7 +131,9 @@ function foldGroup(key, label, list, onRow, { mark = '' } = {}) {
   if (ui[key]) {
     for (const t of list) {
       rows.push(el('button', { type: 'button', class: 'row row-tap', onclick: () => onRow(t) },
-        el('span', { class: 'row-label' }, `${t.name} · ${rankText(t)}`)));
+        el('span', { class: 'row-main' },
+          el('span', { class: 'row-label' }, `${t.name} · ${rankText(t)}`),
+          sub ? sub(t) : null)));
     }
   }
   return el('section', { class: 'group' }, el('div', { class: 'group-card' }, rows));
@@ -144,6 +147,19 @@ export function renderTalentsTab(root) {
     rerender();
   });
   const dormant = state.talents.filter((t) => t.role === 'dormant');
+  // Dormant (5.2, 6.18): how long each keeps its target; on its last day the list opens and that line is inverted.
+  const now = new Date();
+  const info = new Map(dormant.map((t) => [t.id, dormantInfo(t, now, state.player)]));
+  if (dormant.some((t) => info.get(t.id).lastDay) && ui.dormantAuto !== dateKey(now)) {
+    ui.dormantOpen = true;
+    ui.dormantAuto = dateKey(now);
+  }
+  const dormantSub = (t) => {
+    const d = info.get(t.id);
+    if (d.days >= CONFIG.awakenFindStartDays) return el('span', { class: 'row-sub muted small' }, text('S547'));
+    const line = text('S546', { date: fmtDateKey(d.until) });
+    return el('span', { class: 'row-sub small' }, d.lastDay ? el('span', { class: 'warn-box' }, line) : el('span', { class: 'muted' }, line));
+  };
   const mastered = state.talents.filter((t) => t.role === 'mastered');
   // First time any talent is listed: S516 under the title row (3.1).
   const hint = state.talents.some((t) => t.role === 'active') ? pickHint('tab:talents', ['S516']) : null;
@@ -160,7 +176,7 @@ export function renderTalentsTab(root) {
       el('button', { type: 'button', class: 'btn btn-primary btn-main', onclick: () => app.addTalent() }, raw('L109'))),
     seg.node,
     ...PRACTICE_DIMENSIONS.map((dim) => dimGroup(dim, ui.type, rerender)),
-    foldGroup('dormantOpen', raw('L91'), dormant, (t) => app.talent(t.id)),
+    foldGroup('dormantOpen', raw('L91'), dormant, (t) => app.talent(t.id), { sub: dormantSub }),
     foldGroup('masteredOpen', raw('L181')[3], mastered, (t) => app.mastered(t.id), { mark: '✓ ' })));
   fillNewDots(root);
 }

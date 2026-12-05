@@ -4,7 +4,7 @@
 import { CONFIG } from '../config.js';
 import { DAY, dateKey, hm } from '../time.js';
 import { fmtValue } from '../format.js';
-import { joinNext } from './companionSim.js';
+import { joinLv, allJoined, together } from './companionSim.js';
 import {
   applyFindStart, applyPractice, atLeast, rankIndex, rankPreview,
 } from './practice.js';
@@ -205,6 +205,8 @@ export function finishRecord({
 
   // The talent's part: Quick keeps it safe (S353); a new Lv for the first time (spec 6.21).
   const dim = t.dimension;
+  const world = state.world ? structuredClone(state.world) : null;
+  const touched = []; // ids of companion states changed by this practice
   const after = { ...state, talents: state.talents.map((x) => (x.id === t.id ? t : x)), sessions: [...state.sessions, record] };
   if (dim) {
     if (kind === 'quick') {
@@ -242,21 +244,27 @@ export function finishRecord({
         });
       }
       // More companions join each time a ring first reaches a new Lv (spec 7.9.1).
-      if (state.world) {
-        const world = structuredClone(state.world);
-        const start = world.global.startDay || dateKey(new Date(p.firstOpenedAt || at));
-        let ids = [];
-        for (let i = 0; i < reached.length; i += 1) ids = ids.concat(joinNext(world, start, today));
-        if (ids.length) {
-          view.joined = ids.length;
-          companions = world.companions.filter((c) => ids.includes(c.id));
-          feedItems.push({
-            date: today, time: hm(now), type: 'you', companionId: null, key: 'S135', vars: { count: ids.length },
-          });
+      if (world) {
+        const joined = joinLv(world, player, dim, reached, today, hm(now));
+        player.joinEvents = joined.joinEvents;
+        if (joined.ids.length) {
+          view.joined = joined.ids.length;
+          view.newCompanions = joined.ids;
+          view.allJoined = allJoined(world);
+          if (view.allJoined) player.allJoinedAt = today;
+          touched.push(...joined.ids);
+          feedItems.push(...joined.feedItems);
         }
       }
     }
   }
+  // Practiced together (spec 7.10.3): a formal practice and a companion of the part practiced today.
+  if (world && dim && TICKET_KINDS.includes(kind)) {
+    const tg = together(world, dim, today, state.feed || [], hm(now));
+    touched.push(...tg.ids);
+    feedItems.push(...tg.feedItems);
+  }
+  if (world) companions = world.companions.filter((c) => touched.includes(c.id));
 
   // Your vault ticket (spec 7.7): one on each practice day (not Quick); an undone one gives it back.
   const vault = vaultActive({ ...state, player });

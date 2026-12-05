@@ -4,6 +4,7 @@
 import { CONFIG } from '../config.js';
 import { dateKey, daysBetween, fromDateKey } from '../time.js';
 import { slotUse } from './dims.js';
+import { breakDaysBetween } from './breaks.js';
 
 export const isRunning = (t) => t.role === 'active';
 
@@ -23,17 +24,32 @@ export function newTalentRole(state, dim, exceptId = null) {
   return used < slots ? 'active' : 'dormant';
 }
 
-/** Days a dormant talent has slept (today - roleSince). */
-export function dormantDays(t, now = new Date()) {
+/** Days a dormant talent has slept (today - roleSince); break days do not count (6.18, 6.25). */
+export function dormantDays(t, now = new Date(), player = null) {
   if (!t.roleSince) return 0;
-  return daysBetween(fromDateKey(t.roleSince), now);
+  const all = daysBetween(fromDateKey(t.roleSince), now);
+  if (!player || all <= 0) return all;
+  const yesterday = dateKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
+  return Math.max(0, all - breakDaysBetween(player, t.roleSince, yesterday));
+}
+
+/**
+ * How a dormant talent stands (6.18): { days, until, lastDay }. until: the date key from which
+ * awakening means Find your start again (S546); lastDay: today is day 6, the last one to awaken it
+ * as it was (S548, N47, the Talents row inverted).
+ */
+export function dormantInfo(t, now = new Date(), player = null) {
+  const days = dormantDays(t, now, player);
+  const limit = CONFIG.awakenFindStartDays;
+  const until = dateKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() + Math.max(0, limit - days)));
+  return { days, until, lastDay: days === limit - 1 };
 }
 
 /**
  * Make a talent dormant, or awaken it (spec 6.18). Returns { talent, awaken: null | 'back' | 'findStart', days }.
  * Awakened after fewer than 7 days: back as it was. After 7 days or more: Find your start again.
  */
-export function roleChange(t, role, now = new Date()) {
+export function roleChange(t, role, now = new Date(), player = null) {
   const today = dateKey(now);
   // The target it slept at (TI22 Welcome Home: awakened and back to it).
   if (role === 'dormant') {
@@ -45,7 +61,7 @@ export function roleChange(t, role, now = new Date()) {
       days: 0,
     };
   }
-  const days = dormantDays(t, now);
+  const days = dormantDays(t, now, player);
   const out = { ...t, role: 'active', roleSince: today };
   const measured = t.start !== null && t.start !== undefined && !t.needsSetup;
   if (t.role === 'dormant' && measured && days >= CONFIG.awakenFindStartDays) {

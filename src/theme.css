@@ -5193,3 +5193,473 @@ html[data-motion="reduced"] .extend-right {
   flex: 1;
   min-width: 0;
 }
+
+/* ---- Stage 20: companions in five parts, Take a break, paper, demos ---- */
+
+/* Finish screen: S135 with the new companions' parts sliding in from the card's right edge. */
+.split-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.new-comps {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.new-comp {
+  display: inline-flex;
+  width: 20px;
+  height: 20px;
+  animation: slide-in-right 250ms ease-out both;
+  animation-delay: calc(var(--animDelay, 400ms) + var(--i, 0) * 80ms);
+}
+
+.new-comp .dim-icon {
+  width: 20px;
+  height: 20px;
+}
+
+/* Companions list: a newly joined companion's row slides in from the right. */
+.companions-list .row.slide-in {
+  animation: slide-in-right 250ms ease-out both;
+  animation-delay: calc(400ms + var(--i, 0) * 80ms);
+}
+
+.group-title.icon-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.group-title.icon-line .dim-icon {
+  width: 16px;
+  height: 16px;
+}
+
+/* First meeting: each card shows its back (the part icon), then turns over (250 ms, 300 ms apart). */
+.greet-flip {
+  display: grid;
+  perspective: 600px;
+}
+
+.greet-flip > .card {
+  grid-area: 1 / 1;
+  backface-visibility: hidden;
+}
+
+.greet-back {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+  animation: greet-back 250ms ease-in both;
+  animation-delay: calc(400ms + var(--i, 0) * 300ms);
+}
+
+.greet-back .dim-icon {
+  width: 32px;
+  height: 32px;
+}
+
+.greet-flip > .greet-card {
+  animation: greet-front 250ms ease-out both;
+  animation-delay: calc(400ms + var(--i, 0) * 300ms);
+}
+
+@keyframes greet-back {
+  to {
+    transform: rotateY(-180deg);
+    visibility: hidden;
+  }
+}
+
+@keyframes greet-front {
+  from {
+    transform: rotateY(180deg);
+  }
+}
+
+/* Everyone's here: five rows of six circles growing in one after another (250 ms, 80 ms apart). */
+.all-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 20px 0;
+}
+
+.all-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.all-dots {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.all-dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  animation: dot-fill 250ms ease-out both;
+  animation-delay: calc(400ms + var(--i, 0) * 80ms);
+}
+
+.all-dot .dim-icon {
+  width: 14px;
+  height: 14px;
+}
+
+/* Take a break: the held rings get a thin gray circle; the break card and its dots. */
+.today.on-break .today-rings .ring {
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--bg), 0 0 0 3px var(--muted);
+}
+
+.break-dots {
+  display: flex;
+  gap: 8px;
+  margin: 10px 0;
+}
+
+.break-dot {
+  width: 10px;
+  height: 10px;
+  border: 1px solid var(--fg);
+  border-radius: 50%;
+}
+
+.break-dot.on {
+  background: var(--fg);
+}
+
+.break-week {
+  display: flex;
+  justify-content: space-between;
+  margin: 12px 0;
+}
+
+.break-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.break-circle {
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--fg);
+  border-radius: 50%;
+}
+
+/* Notes with a link (S548 + Awaken ›). */
+.note .note-link {
+  color: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  background: none;
+  border: 0;
+  padding: 0;
+}
+
+/* Week start: S541 with the new companions' parts. */
+.period-dims {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.period-dims .dim-icon {
+  width: 16px;
+  height: 16px;
+}
+
+/* The Ascendant: season art left of the name; special editions; N46 icons. */
+.paper-season {
+  width: 16px;
+  height: 16px;
+  margin-right: 6px;
+  vertical-align: 0.15em;
+  fill: none;
+  stroke: var(--paper-ink);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.paper-special {
+  margin: 0;
+  padding: 3px 0;
+  text-align: center;
+  font-size: 0.6875rem;
+  letter-spacing: 0.06em;
+}
+
+.paper-icons {
+  display: flex;
+  gap: 6px;
+  margin: 4px 0;
+}
+
+.paper-icons .dim-icon {
+  width: 16px;
+  height: 16px;
+  color: var(--paper-ink);
+}
+
+/* Room: a lit lamp at night. */
+.room-art .lamp-light {
+  stroke-width: 1.5;
+}
+
+/* Surprise me: a ? in the tile. */
+.fx-surprise,
+.fx-surprise-big {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 2rem;
+  font-weight: 600;
+}
+
+.fx-surprise-big {
+  min-height: 160px;
+  font-size: 4rem;
+}
+
+/* Adding a talent: the big card as it will look on Today, small and not tappable. */
+.card-preview {
+  pointer-events: none;
+  zoom: 0.8;
+}
+
+/* Guide: gesture demos. A small screen, a finger dot, one play (each move up to 300 ms). */
+.gx {
+  display: block;
+  width: 150px;
+  margin: 4px 0 8px;
+  cursor: pointer;
+}
+
+.gx-screen {
+  position: relative;
+  display: block;
+  height: 96px;
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--bg);
+}
+
+.gx-page {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px;
+}
+
+.gx-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.gx-date {
+  width: 36px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--muted);
+}
+
+.gx-rings {
+  display: inline-flex;
+  gap: 3px;
+}
+
+.gx-ring {
+  width: 9px;
+  height: 9px;
+  border: 1.5px solid var(--muted);
+  border-radius: 50%;
+}
+
+.gx-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.gx-row {
+  position: relative;
+  display: block;
+  height: 14px;
+  border-radius: 4px;
+  background: var(--card);
+  overflow: hidden;
+}
+
+.gx-del {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 0;
+  background: var(--fg);
+}
+
+.gx-panel {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 44px;
+  border-top: 1px solid var(--line-strong);
+  border-radius: 10px 10px 0 0;
+  background: var(--card);
+  transform: translateY(100%);
+}
+
+.gx-finger {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--fg);
+  opacity: 0;
+  box-shadow: 0 0 0 3px rgba(128, 128, 128, 0.5);
+}
+
+/* G31 Tap a ring: the finger taps the middle ring; the others go gray. */
+.gx-g31 .gx-finger { left: 103px; top: 3px; }
+.gx-g31.gx-play .gx-finger { animation: gx-tap 600ms ease both; }
+.gx-g31.gx-play .gx-ring:not(.gx-ring-on) { animation: gx-dim 300ms ease 450ms both; }
+.gx-g31.gx-end .gx-ring:not(.gx-ring-on) { opacity: 0.3; }
+
+/* G32 Press and hold: the finger holds a row; a sheet comes up. */
+.gx-g32 .gx-finger { left: 60px; top: 42px; }
+.gx-g32.gx-play .gx-finger { animation: gx-hold 900ms ease both; }
+.gx-g32.gx-play .gx-panel { animation: gx-panel-up 300ms ease-out 750ms both; }
+.gx-g32.gx-end .gx-panel { transform: none; }
+
+/* G33 Swipe left: the finger slides a row left; Delete shows. */
+.gx-g33 .gx-finger { left: 110px; top: 42px; }
+.gx-g33.gx-play .gx-finger { animation: gx-swipe-left 600ms ease both; }
+.gx-g33.gx-play .gx-del { animation: gx-del 300ms ease-out 250ms both; }
+.gx-g33.gx-end .gx-del { width: 34px; }
+
+/* G34 Swipe from the left edge: the page follows the finger and goes back. */
+.gx-g34 .gx-finger { left: 0; top: 50px; }
+.gx-g34.gx-play .gx-finger { animation: gx-edge 600ms ease both; }
+.gx-g34.gx-play .gx-page { animation: gx-page-right 300ms ease-in 250ms both; }
+.gx-g34.gx-end .gx-page { transform: translateX(100%); }
+
+/* G35 Pull down on Today: the page moves down; Tomorrow shows above it. */
+.gx-g35 .gx-finger { left: 68px; top: 26px; }
+.gx-g35 .gx-panel { top: 0; bottom: auto; height: 40px; border-top: 0; border-bottom: 1px solid var(--line-strong); border-radius: 0 0 10px 10px; transform: translateY(-100%); }
+.gx-g35.gx-play .gx-finger { animation: gx-pull 600ms ease both; }
+.gx-g35.gx-play .gx-page { animation: gx-page-down 300ms ease-out 200ms both; }
+.gx-g35.gx-play .gx-panel { animation: gx-panel-down 300ms ease-out 450ms both; }
+.gx-g35.gx-end .gx-page { transform: translateY(24px); }
+.gx-g35.gx-end .gx-panel { transform: none; }
+
+/* G36 Tap the date: this week drops down from the top. */
+.gx-g36 .gx-finger { left: 12px; top: 3px; }
+.gx-g36 .gx-panel { top: 0; bottom: auto; height: 40px; border-top: 0; border-bottom: 1px solid var(--line-strong); border-radius: 0 0 10px 10px; transform: translateY(-100%); }
+.gx-g36.gx-play .gx-finger { animation: gx-tap 600ms ease both; }
+.gx-g36.gx-play .gx-panel { animation: gx-panel-down 300ms ease-out 450ms both; }
+.gx-g36.gx-end .gx-panel { transform: none; }
+
+@keyframes gx-tap {
+  0% { opacity: 0; transform: scale(1.4); }
+  40% { opacity: 1; transform: scale(1); }
+  60% { opacity: 1; transform: scale(0.8); }
+  100% { opacity: 0; transform: scale(1); }
+}
+
+@keyframes gx-hold {
+  0% { opacity: 0; transform: scale(1.4); }
+  25% { opacity: 1; transform: scale(1); }
+  85% { opacity: 1; transform: scale(0.8); }
+  100% { opacity: 0; }
+}
+
+@keyframes gx-swipe-left {
+  0% { opacity: 0; }
+  20% { opacity: 1; transform: none; }
+  80% { opacity: 1; transform: translateX(-60px); }
+  100% { opacity: 0; transform: translateX(-60px); }
+}
+
+@keyframes gx-edge {
+  0% { opacity: 0; }
+  20% { opacity: 1; transform: none; }
+  80% { opacity: 1; transform: translateX(90px); }
+  100% { opacity: 0; transform: translateX(90px); }
+}
+
+@keyframes gx-pull {
+  0% { opacity: 0; }
+  20% { opacity: 1; transform: none; }
+  80% { opacity: 1; transform: translateY(36px); }
+  100% { opacity: 0; transform: translateY(36px); }
+}
+
+@keyframes gx-dim { to { opacity: 0.3; } }
+@keyframes gx-panel-up { to { transform: none; } }
+@keyframes gx-panel-down { to { transform: none; } }
+@keyframes gx-del { to { width: 34px; } }
+@keyframes gx-page-right { to { transform: translateX(100%); } }
+@keyframes gx-page-down { to { transform: translateY(24px); } }
+
+/* Reduced: the companions, the first meeting and everyone's-here appear without moving. */
+html[data-motion="reduced"] .new-comp,
+html[data-motion="reduced"] .companions-list .row.slide-in,
+html[data-motion="reduced"] .greet-flip > .greet-card,
+html[data-motion="reduced"] .all-dot {
+  animation: fade-in 150ms linear both;
+  transform: none;
+}
+
+html[data-motion="reduced"] .greet-back {
+  display: none;
+}
+
+/* Coach report: Wanted to, the last 8 weeks; the dots appear one after another (60 ms each). */
+.habit-tap {
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.wanted-trend {
+  width: 100%;
+  height: auto;
+  margin: 8px 0;
+}
+
+.wanted-trend .wt-grid {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+
+.wanted-trend .wt-dot {
+  fill: var(--fg);
+  animation: fade-in 150ms linear both;
+  animation-delay: calc(var(--i, 0) * 60ms);
+}
+
+html[data-motion="reduced"] .wanted-trend .wt-dot {
+  animation: none;
+}

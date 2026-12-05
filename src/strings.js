@@ -317,6 +317,50 @@ export const S = {
   S516: "Press and hold a talent to rename, rest or delete it.",
   S517: "Swipe a row left to delete it.",
   S520: "{n} practice days this week",
+  S526: "{name} joined.",
+  S527: "first practice here",
+  S528: "{name}, {dimension}.",
+  S529: "{companionTalent} \u00b7 Rank {rank} \u00b7 joined today",
+  S530: "{companionTalent} \u00b7 Rank {rank} \u00b7 joined {day}",
+  S531: "Met when {dimension} reached Lv {lv}",
+  S532: "Met on your first day",
+  S533: "Met you \u00b7 {date}",
+  S534: "Everyone meets a different three.",
+  S535: "{name} \u00b7 new",
+  S536: "Everyone's here.",
+  S537: "30 companions \u2014 six in every Part. Each one practices their own talent.",
+  S538: "They'll keep practicing. You'll see them in World.",
+  S539: "All 30 here \u00b7 since {date}",
+  S540: "{name} said hi to {newName}.",
+  S541: "Met {n} companions",
+  S542: "{n} players this draw",
+  S543: "{name} kept to their bedtime too.",
+  S544: "You and {name} have practiced on the same day {n} times.",
+  S546: "Keeps its target until {date}",
+  S547: "Will check where you are",
+  S548: "{talent} keeps its target until tomorrow.",
+  S549: "Held during your break.",
+  S550: "{dimension} is at Lv {lv} now. {n} more {count} bring it back.",
+  // {count} of S550 (copy sheet: practices for the practice parts, on-time nights for Sleep).
+  S550count: ["practices", "on-time nights"],
+  S551: "Up to 7 days. Nothing drops.",
+  S552: "One break a month. Next one from {date}.",
+  S553: "Take a break?",
+  S554: "Up to 7 days. End it any time and pick up where you left off.",
+  S555: "Until {date}",
+  S556: "Rings won't drop",
+  S557: "Targets won't step back",
+  S558: "Dormant days don't count",
+  S559: "No vault tickets while you rest",
+  S560: "One break a month. Your next one can start in {month}.",
+  S561: "Day {d} of 7",
+  S562: "Ends after {date}. Rings and targets are holding until you're back.",
+  S563: "End break?",
+  S564: "Your next break can start in {month}.",
+  S565: "Welcome back. Everything is where you left it.",
+  S566: "You practiced today, so the break starts tomorrow.",
+  S567: "Last 8 weeks \u00b7 1 = Had to, 5 = Wanted to",
+  S568: "You're on a break. End it to practice.",
   S545: "Since you met, {name} went from Rank {old} to Rank {rank}.",
   S521: "No practice this month yet.",
   S522: "Quiet so far today.",
@@ -352,6 +396,7 @@ export const E = {
   E14: ["Long weekend. Everyone is practicing less.", "First day of the long weekend. The feed is quiet."],
   E15: ["Typhoon day. Some practice more at home, some rest.", "Typhoon day. Everyone is staying in."],
   E16: ["{name} practiced {talent}.", "{name} finished today's {talent}."],
+  E17: ["{name} was in bed on time.", "{name} kept their bedtime."],
 };
 
 // Congratulations by tone.
@@ -512,6 +557,15 @@ export const L = {
   L231: "All",
   L232: "Share data for review",
   L233: ["Go to Today", "See companions", "See all"],
+  L234: ["One week", "One month", "100 days", "One year"],
+  L235: "Issue {n}",
+  L236: "Take a break",
+  L237: "Start break",
+  L238: "End break",
+  L239: "Surprise me",
+  L240: "On a break",
+  L241: "Joined today",
+  L242: "In Today",
   L243: ["Coach report", "Running", "Findings \u00b7 biggest first", "Habits last week", "Still learning", "Past experiments", "Past months"],
   L266: "Today's paper",
   L267: ["Today", "Not today"],
@@ -545,6 +599,7 @@ export const G = {
   G34: {"group": "Gestures", "title": "Swipe from the left edge", "text": "Goes back one page.", "unlock": null},
   G35: {"group": "Gestures", "title": "Pull down on Today", "text": "Shows tomorrow's plan.", "unlock": null},
   G36: {"group": "Gestures", "title": "Tap the date", "text": "Shows this week at a glance. Tap a day to open it in History.", "unlock": null},
+  G37: {"group": "Practice", "title": "Take a break", "text": "Rest up to 7 days in a row, once a month. Rings don't drop and targets don't step back. End it any time.", "unlock": null},
 };
 
 // How it works, in display order: title, text, example.
@@ -635,8 +690,6 @@ export const X = {
 };
 
 // The Ascendant stories (spec 5.22): type, title (headline and columns; briefs use only the title), lead.
-// {period} of N14 (copy sheet part 15 note): a week, a month, 100 days, a year after it was added.
-export const N14_PERIODS = ['One week', 'One month', '100 days', 'One year'];
 
 export const N = {
   N01: {"type": "quest", "title": "{dimension} could hit Lv {lv} today — a first.", "lead": "{n} more counted practices would do it."},
@@ -671,6 +724,10 @@ export const N = {
   N41: {"type": "rest", "title": "Stuck at {value}? Try a rest day.", "lead": "Rest and sleep often come right before a jump."},
   N42: {"type": "rest", "title": "Practice has felt hard lately.", "lead": "{x} of your last 5 passes felt Hard. Rest today, then come back to it."},
   N43: {"type": "rest", "title": "Rest pays off", "lead": "After rest days, your first practice passes {p}% of the time."},
+  N44: {"type": "growth", "title": "{n} tries at the edge", "lead": "Not yet means you aimed past what you can do today. That's where {talent} grows."},
+  N45: {"type": "growth", "title": "A year ago today", "lead": "You practiced {talent} at {old}. Today's target is {value}."},
+  N46: {"type": "world", "title": ["A new face", "Two new faces", "Three new faces"], "lead": "They joined after your {dimension} ring reached Lv {lv}."},
+  N47: {"type": "quest", "title": "{talent} keeps its target until tomorrow.", "lead": "After that, your first practice checks where you are again. Awaken it to pick up where you left off."},
 };
 
 // Companion tips for N37, by part.

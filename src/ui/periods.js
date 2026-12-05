@@ -67,8 +67,9 @@ function weekPage1(w, onNext) {
     if (x.kind === 'lv') return factRow(dimRing(x.dim, { lv: x.lv, progress: 0, last: false }, { size: 22 }), text('S364', { dimension: dimLabel(x.dim), lv: x.lv }));
     if (x.kind === 'one') return factRow('◆', text('S432', { talent: x.talent }), `${x.n} of 7 days`);
     if (x.kind === 'best') return factRow(x.dim ? dimIcon(x.dim) : '↑', text('S433', { talent: x.talent }), x.value);
+    if (x.kind === 'met') return factRow('', text('S541', { n: x.n }), el('span', { class: 'period-dims' }, x.dims.map((d) => dimIcon(d))));
     return factRow(dimIcon('sleep'), text('S435'), `${hhmmFromMinutes(x.old)} → ${hhmmFromMinutes(x.new)}`);
-  });
+  }).slice(0, 3);
   const L197 = raw('L197');
   return el('section', { class: 'full period fade-in' },
     el('p', { class: 'muted small' }, text('S429', { date: weekdayDate(fromDateKey(w.date)), n: w.week })),

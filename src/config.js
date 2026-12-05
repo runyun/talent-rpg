@@ -91,14 +91,21 @@ export const CONFIG = Object.freeze({
     newTeacherGrowthBoost: 1.5,
     congratsMin: 1,
     congratsMax: 3,
-    joinFirst: 3, // spec 7.9.1: 3 at the first open
-    joinPerLv: 3, // then 3 more each time a ring first reaches a new Lv
+    joinFirst: 3, // spec 7.9.1: 3 at the first meeting
+    joinPerLv: 3, // then 1-3 each time a ring first reaches a new Lv
+    batchOdds: [0.55, 0.35, 0.1], // 1, 2 or 3 in a batch
+    joinDeadline: 18, // everyone has joined by this event
+    togetherMilestones: [30, 100, 300], // S544 (spec 7.10.3)
+    sleepTogetherChance: 0.4, // S543 on a qualifying night (spec 7.10.2)
+    newDays: 7, // S530: joined within 7 days
     highRankWeeksFactor: 2,
     rankLogMax: 10,
     storyWeeks: [0, 4, 10],
     storyPrice: 10,
     recentDays: 14,
   },
+
+  breaks: { days: 7, gapDays: 7 }, // Take a break (spec 6.25)
 
   feed: { perDay: 5 }, // companion items a day; your milestones are not counted (spec 7.11)
 
@@ -107,4 +114,6 @@ export const CONFIG = Object.freeze({
   finishAnimMs: 1200, // the finish animation, before the 2 s stay with Auto-close on
   animDelayMs: 400, // animations that play when a screen opens start 0.4 s later (spec 3.3)
   noteMs: 2000, // short notes under Today (S321, S325)
+  lvDropNoteMs: 3000, // S550, S565 (6.21, 5.1.12)
+  dormantNoteMs: 4000, // S548 (6.18)
 });

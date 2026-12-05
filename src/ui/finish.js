@@ -17,8 +17,8 @@ import { finishRecord } from '../model/record.js';
 import { dimLabel, ringOf } from '../model/dims.js';
 import { stepToward } from '../model/practice.js';
 import { practicedTogether } from '../model/companionSim.js';
-import { congratsBlock, companionsOn } from './companions.js';
-import { effectSvg } from './effects.js';
+import { congratsBlock, companionsOn, newCompanionLines } from './companions.js';
+import { effectSvg, effectFor } from './effects.js';
 import { dimIcon, dimRing, MANA_ICON } from './icons.js';
 import { showNote, hideNote } from './widgets.js';
 import { clearExtra, arriveAtToday } from './today.js';
@@ -215,7 +215,7 @@ function eventLines(view) {
   if (view.slots) {
     out.push(el('p', { class: 'card-line' }, text('S204', { ...view.slots, dimension: dimLabel(view.slots.dimension) })));
   }
-  if (view.joined && companionsOn()) out.push(el('p', { class: 'card-line' }, text('S135', { count: view.joined })));
+  if (view.joined && companionsOn()) out.push(...newCompanionLines(view));
   if (view.vaultUnlocked) {
     out.push(el('button', {
       type: 'button',
@@ -320,7 +320,7 @@ export function renderFinish(root, { view, snapshot, talent }) {
   if (passedLook) {
     // The finish effect in use (spec 3.3; default Check) on the Passed screen only.
     const effect = view.kind === 'practice'
-      ? effectSvg((state.player.equipped && state.player.equipped.finishEffect) || 'check')
+      ? effectSvg(effectFor(state.player, snapshot ? snapshot.recordId : Date.now()))
       : svg(CHECK_ICON);
     parts.push(el('div', { class: 'finish-title' }, el('span', { class: 'check-icon' }, effect), el('p', { class: 'finish-big' }, raw('L111'))));
     parts.push(whoLine(t));

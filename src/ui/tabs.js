@@ -76,13 +76,28 @@ function worldMotion(root) {
     const pool = Number(node.textContent) || 0;
     const last = seenOf('poolSeen');
     if (typeof last === 'number' && last < pool) countUp(node, last, pool, 300, { fmt: (n) => String(n) });
-    if (last !== pool) markSeen({ poolSeen: pool });
+    const patch = {};
+    if (last !== pool) patch.poolSeen = pool;
+    // The players of this draw count up too (S542).
+    const pn = root.querySelector('.players-num');
+    if (pn) {
+      const players = Number(pn.textContent) || 0;
+      const seen = seenOf('playersSeen');
+      if (typeof seen === 'number' && seen < players) countUp(pn, seen, players, 300, { fmt: (n) => String(n) });
+      if (seen !== players) patch.playersSeen = players;
+    }
+    if (Object.keys(patch).length) markSeen(patch);
   }
 }
 
 /** Open World on the Vault (S183 on the finish screen). */
 export function showVault() {
   worldView = 'vault';
+}
+
+/** World opens on Companions next time (The Ascendant N46, 5.22). */
+export function showCompanions() {
+  worldView = 'companions';
 }
 
 // ---- Me ----

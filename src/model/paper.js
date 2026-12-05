@@ -20,12 +20,13 @@ import { challengeEntry, nextRank, stepsToNextChallenge, STAR } from './challeng
 import { talentsOfDay } from './anchors.js';
 import { titleList } from './titles.js';
 import { sleepAndPractice } from './checkup.js';
-import { joinOrder } from './companionSim.js';
 import { currentPool, drawDate } from './vault.js';
 import { COMPANIONS, EVENTS } from '../data/companions.js';
 import { STORIES } from '../data/stories.js';
 import { BUYABLE_ROOM_ITEMS } from '../data/room.js';
 import { THEME_IDS } from '../themes.js';
+import { breakToday } from './breaks.js';
+import { dormantInfo } from './roles.js';
 import { N, T, ITEMS } from '../strings.js';
 
 const DAY = 86400000;
@@ -119,7 +120,7 @@ export function storiesToday(state, now, { companions = true, vault = false } = 
   const rings = Object.fromEntries(DIMENSIONS.map((d) => [d, ringOf(state, d, now)]));
 
   // ---- QUEST ----
-  const waiting = state.world ? joinOrder(state.world.global.startDay).filter((id) => !state.world.companions[id - 1].joinedAt) : [];
+  const waiting = state.world ? state.world.companions.filter((c) => !c.joinedAt) : [];
   for (const dim of PRACTICE_DIMENSIONS) {
     const ring = rings[dim];
     const firsts = (p.dimFirstLv && p.dimFirstLv[dim]) || {};
@@ -155,6 +156,10 @@ export function storiesToday(state, now, { companions = true, vault = false } = 
     if (e.earned || !e.y || e.x === undefined) continue;
     if (e.x / e.y >= 0.9 && e.x < e.y) add('N05', `${e.id}|${e.x}`, { x: e.x, y: e.y }, { page: 'titles' });
   }
+  // N47: a dormant talent's last day to keep its target (6.18; never the headline).
+  for (const t of state.talents) {
+    if (t.role === 'dormant' && dormantInfo(t, now, p).lastDay) add('N47', `${t.id}|${t.roleSince}`, { talent: t.name }, { page: 'talent', arg: t.id }, { talentId: t.id });
+  }
   const mana = p.mana || 0;
   const owned = p.owned || {};
   const items = [
@@ -168,6 +173,23 @@ export function storiesToday(state, now, { companions = true, vault = false } = 
   }
 
   // ---- GROWTH ----
+  // N44: 3 or more Not yet in the last 7 days (the talent with the most).
+  const week7 = dateKey(addDays(startOfDay(now), -6));
+  const notYet = practices(state).filter((r) => r.result === 'notYet' && recordDate(r) >= week7);
+  if (notYet.length >= 3) {
+    const byTalent = new Map();
+    for (const r of notYet) byTalent.set(r.talentId, (byTalent.get(r.talentId) || 0) + 1);
+    const topId = [...byTalent.entries()].sort((a, b) => b[1] - a[1])[0][0];
+    const top = state.talents.find((t) => t.id === topId);
+    if (top) add('N44', `${week7}|${notYet.length}`, { n: notYet.length, talent: top.name }, { page: 'history' });
+  }
+  // N45: a year ago today there was a practice; then and now.
+  const yearAgo = dateKey(addDays(startOfDay(now), -365));
+  for (const t of talents) {
+    if (!counted(state, t.id).some((r) => recordDate(r) === yearAgo)) continue;
+    const old = valueOn(state, t, yearAgo);
+    if (old !== null) add('N45', `${t.id}|${yearAgo}`, { talent: t.name, old, value: t.target }, { page: 'talent', arg: t.id }, { talentId: t.id, talent: t });
+  }
   const ago30 = dateKey(addDays(startOfDay(now), -30));
   const ago28 = dateKey(addDays(startOfDay(now), -28));
   for (const t of talents) {
@@ -303,9 +325,25 @@ export function storiesToday(state, now, { companions = true, vault = false } = 
         if (!best || need < best.need) best = { dim, lv, need };
       }
       if (best) {
-        const c = companionOf(waiting[0]);
+        const nextId = (p.companionOrder || []).find((id) => !state.world.companions[id - 1].joinedAt) || waiting[0].id;
+        const c = companionOf(nextId);
         add('N33', `${c.id}|${best.dim}|${best.lv}`, { dimension: best.dim, lv: best.lv, companionTalent: c.talent }, { page: 'dimension', arg: best.dim }, { dim: best.dim });
       }
+    }
+    // N46: new faces yesterday (one batch, reported once). It leads only for a batch of 3, the
+    // first batch after the first meeting, or the day all 30 are here (5.22).
+    const fresh = state.world.companions.filter((c) => c.joinedAt === yesterday && c.metAt && c.metAt !== 'first');
+    if (fresh.length) {
+      const met = fresh[0].metAt;
+      const before = state.world.companions.filter((c) => c.joinedAt && c.joinedAt < yesterday);
+      const firstBatch = before.every((c) => c.metAt === 'first');
+      const all = p.allJoinedAt === yesterday;
+      add('N46', yesterday, {
+        count: fresh.length, dimension: met.dimension, lv: met.lv, all,
+      }, { page: 'companions' }, {
+        canLead: fresh.length >= 3 || firstBatch || all,
+        icons: fresh.map((c) => companionOf(c.id).dimension),
+      });
     }
     const rng = makeRng(`${today}|paper|who`);
     const sameDim = (dim) => joined.filter((s) => companionOf(s.id).dimension === dim);
@@ -411,7 +449,8 @@ export function storiesToday(state, now, { companions = true, vault = false } = 
     const usual = passRate(all);
     if (after !== null && usual !== null && unique.length >= 3 && after > usual) add('N43', `${used.length}`, { p: pct(after) }, { page: 'checkup' });
   }
-  return out;
+  // On a break the paper has no QUEST stories (6.25).
+  return breakToday(p, now) ? out.filter((x) => x.cat !== 'quest') : out;
 }
 
 // ---- Today's paper ----
@@ -451,7 +490,7 @@ export function buildPaper(state, now, opts = {}) {
   if (!headline) {
     const yesterday = dateKey(addDays(startOfDay(now), -1));
     const lastHead = log.find((e) => e.date === yesterday && e.slot === 'headline');
-    const canLead = (s) => (s.cat === 'growth' || s.cat === 'world' || (s.cat === 'rest' && REST_HEADLINES.includes(s.id)));
+    const canLead = (s) => (s.cat === 'growth' || (s.cat === 'world' && s.canLead !== false) || (s.cat === 'rest' && REST_HEADLINES.includes(s.id)));
     let cats = ['growth', 'world', 'rest'].filter((c) => all.some((s) => s.cat === c && canLead(s)));
     const others = cats.filter((c) => !lastHead || c !== lastHead.cat);
     if (others.length) cats = others;

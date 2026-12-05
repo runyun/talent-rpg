@@ -4,7 +4,7 @@
 import { el, mount, svg } from '../dom.js';
 import { text, raw, congrats } from '../text.js';
 import {
-  dateKey, fromDateKey, hm, addDays, dayLabel, fmtDateKey,
+  dateKey, fromDateKey, hm, addDays, dayLabel, fmtDateKey, weekdayLabel, isoWeekday, weekdayDate,
 } from '../time.js';
 import { COMPANIONS } from '../data/companions.js';
 import { state, savePlayer } from '../store.js';
@@ -15,6 +15,9 @@ import {
   backButton, openSheet, closeSheet, pageDots,
 } from './widgets.js';
 import { dimIcon } from './icons.js';
+import { seenOf, markSeen, countUp } from './anim.js';
+import { dimLabel } from '../model/dims.js';
+import { makeRng, sample } from '../rng.js';
 import { app } from './app.js';
 
 export function companionById(id) {
@@ -35,10 +38,13 @@ export function feedLine(item) {
 }
 
 function feedText(item, mark = false) {
-  if (item.type === 'you') return text(item.key, item.vars || {});
+  const v = item.vars || {};
+  const named = (c) => c && (mark ? `${NAME_OPEN}${c.title}${NAME_CLOSE}` : c.title);
+  // Your milestones about a companion (S526, S544, S545) carry his id.
+  if (item.type === 'you') return text(item.key, v.companion ? { ...v, name: named(companionById(v.companion)) } : v);
   const c = item.companionId ? companionById(item.companionId) : null;
-  const name = c && (mark ? `${NAME_OPEN}${c.title}${NAME_CLOSE}` : c.title);
-  const vars = { ...(item.vars || {}), name, talent: c && c.talent };
+  const vars = { ...v, name: named(c), talent: c && c.talent };
+  if (v.newId) vars.newName = companionById(v.newId).title;
   return text(item.key, vars, item.variant || 0);
 }
 
@@ -54,15 +60,18 @@ function feedNodes(item) {
 
 /** One feed row: a small icon (the companion's part, or a white dot for yours), the sentence and its time. */
 function feedRow(it) {
-  const c = it.companionId ? companionById(it.companionId) : null;
   const mine = it.type === 'you';
+  const cid = it.companionId || (mine && it.vars && it.vars.companion) || null;
+  const c = cid ? companionById(cid) : null;
   const icon = el('span', { class: 'feed-icon', 'aria-hidden': 'true' },
     mine ? el('span', { class: 'you-dot' }) : (c ? dimIcon(c.dimension) : el('span', { class: 'world-dot' })));
+  // A new companion's first practice: S527 before the time (7.11).
+  const first = it.type === 'practice' && it.vars && it.vars.first;
   const main = el('span', { class: 'row-main' },
     el('span', { class: `row-label${mine ? ' strong' : ''}` }, feedNodes(it)),
-    el('span', { class: 'row-sub num muted small' }, it.time));
+    el('span', { class: 'row-sub num muted small' }, first ? `${text('S527')} · ${it.time}` : it.time));
   const at = `${it.date} ${it.time}`;
-  if (c) return el('button', { type: 'button', class: 'row row-tap feed-item', 'data-at': at, onclick: () => app.companion(it.companionId) }, icon, main);
+  if (c) return el('button', { type: 'button', class: 'row row-tap feed-item', 'data-at': at, onclick: () => app.companion(cid) }, icon, main);
   return el('div', { class: 'row feed-item', 'data-at': at }, icon, main);
 }
 
@@ -91,23 +100,44 @@ export function renderFeedSection(onCompanions = null) {
   return el('div', { class: 'feed' }, ...days);
 }
 
-// ---- Companions list (5.4 item 3): joined only, in join order; no gaps, no ranking ----
+// ---- Companions list (5.4 item 3): joined only, grouped by part, in join order; no ranking ----
 
 export function renderCompanionsSection() {
   if (!companionsOn() || !state.world) return null;
-  const list = joinedInOrder(state.world);
-  return el('div', { class: 'companions-list' },
-    el('p', { class: 'muted small num' }, text('S338', { n: list.length })),
-    list.length ? el('section', { class: 'group' },
-      el('div', { class: 'group-card' }, list.map((s) => {
+  const today = dateKey(new Date());
+  const list = joinedInOrder(state.world, state.player.companionOrder);
+  // Those who joined since the list was last seen slide in from the right, once (3.3).
+  const seen = seenOf('companionsSeen');
+  const fresh = new Set(seen ? list.map((s) => s.id).filter((id) => !seen.includes(id)) : []);
+  if (!seen || fresh.size) markSeen({ companionsSeen: list.map((s) => s.id) });
+  const top = state.player.allJoinedAt && list.length === COMPANIONS.length
+    ? text('S539', { date: fmtDateKey(state.player.allJoinedAt) })
+    : text('S338', { n: list.length });
+  let k = 0;
+  const groups = CONFIG.dimensions.map((dim) => {
+    const rows = list.filter((s) => companionById(s.id).dimension === dim);
+    if (!rows.length) return null;
+    return el('section', { class: 'group' },
+      el('h2', { class: 'group-title icon-line' }, dimIcon(dim), dimLabel(dim)),
+      el('div', { class: 'group-card' }, rows.map((s) => {
         const c = companionById(s.id);
-        return el('button', { type: 'button', class: 'row row-tap', onclick: () => app.companion(s.id) },
-          el('span', { class: 'muted feed-icon' }, dimIcon(c.dimension, { label: true })),
-          el('span', { class: 'row-main' },
-            el('span', { class: 'row-label' }, c.title),
-            el('span', { class: 'row-sub muted small' }, text('S339', { companionTalent: c.talent, rank: s.rank }))),
-          el('span', { class: 'chev muted', 'aria-hidden': 'true' }, '›'));
-      }))) : null);
+        const sub = text('S339', { companionTalent: c.talent, rank: s.rank });
+        const slide = fresh.has(s.id);
+        return el('button', {
+          type: 'button', class: `row row-tap${slide ? ' slide-in' : ''}`, style: slide ? `--i:${k++}` : null, onclick: () => app.companion(s.id),
+        },
+        el('span', { class: 'row-main' },
+          el('span', { class: 'row-label' }, c.title),
+          el('span', { class: 'row-sub muted small' }, s.joinedAt === today ? `${sub} · ${raw('L241')}` : sub)),
+        el('span', { class: 'chev muted', 'aria-hidden': 'true' }, '›'));
+      })));
+  });
+  const topNode = el('p', { class: 'muted small num' }, top);
+  // The count above counts up from the number seen last time (3.3, 250 ms).
+  if (seen && seen.length < list.length && !(state.player.allJoinedAt && list.length === COMPANIONS.length)) {
+    countUp(topNode, seen.length, list.length, 250, { fmt: (n) => text('S338', { n }) });
+  }
+  return el('div', { class: 'companions-list' }, topNode, ...groups.filter(Boolean));
 }
 
 // ---- Profile ----
@@ -210,11 +240,15 @@ export function renderCompanion(root, id) {
     if (s.joinedAt && day < s.joinedAt) break;
     let items = state.feed.filter((x) => x.date === day && x.companionId === id);
     if (i === 0) items = items.filter((x) => x.time <= hm(now));
-    const pickOrder = ['rankUp', 'event', 'jackpot', 'breakthrough', 'return', 'practice'];
+    const pickOrder = ['rankUp', 'event', 'jackpot', 'breakthrough', 'return', 'welcome', 'practice'];
     const item = pickOrder.map((type) => items.find((x) => x.type === type)).find(Boolean);
     if (!item) continue;
     recent.push(el('div', { class: 'row' },
       el('span', { class: 'row-main' }, el('span', { class: 'row-label' }, feedLine(item)), el('span', { class: 'row-sub muted small num' }, dayLabel(fromDateKey(day), now)))));
+  }
+  // The last row is always when he met you (S533).
+  if (s.joinedAt) {
+    recent.push(el('div', { class: 'row' }, el('span', { class: 'row-label' }, text('S533', { date: fmtDateKey(s.joinedAt) }))));
   }
   const ranks = (s.rankLog || []).slice().reverse().map((r) => el('div', { class: 'row' },
     el('span', { class: 'row-label' }, text('L48', { rank: r.rank })), el('span', { class: 'row-value muted small num' }, fmtDateKey(r.date))));
@@ -222,8 +256,8 @@ export function renderCompanion(root, id) {
   mount(root, el('section', { class: 'page fade-in' },
     el('div', { class: 'page-top' }, backButton(() => app.back())),
     el('h1', { class: 'page-title' }, c.title),
-    el('p', { class: 'muted icon-line' }, dimIcon(c.dimension, { label: true }),
-      text('S459', { companionTalent: c.talent, rank: s.rank, n: weeksTogether })),
+    el('p', { class: 'muted icon-line' }, dimIcon(c.dimension, { label: true }), profileLine(c, s, now)),
+    metLine(s),
     rankTimeline(c, s),
     el('div', { class: 'card' }, el('span', { class: 'part-label small muted' }, L65[0]), el('p', {}, c.personality)),
     el('section', { class: 'group' },
@@ -232,8 +266,26 @@ export function renderCompanion(root, id) {
       el('p', { class: 'muted small' }, text('S267', { n: mana }))),
     el('section', { class: 'group' },
       el('h2', { class: 'group-title' }, L65[1]),
-      recent.length || ranks.length ? el('div', { class: 'group-card' }, [...recent, ...ranks]) : null),
+      recent.length || ranks.length ? el('div', { class: 'group-card' }, [...ranks, ...recent]) : null),
     el('p', { class: 'muted small page-end' }, text('S53'))));
+}
+
+/** S459, or S529 on the day he joined, or S530 within 7 days (5.9). */
+function profileLine(c, s, now) {
+  const vars = { companionTalent: c.talent, rank: s.rank };
+  const joined = fromDateKey(s.joinedAt);
+  const days = Math.round((fromDateKey(dateKey(now)) - joined) / 86400000);
+  if (days === 0) return text('S529', vars);
+  if (days < CONFIG.companions.newDays) return text('S530', { ...vars, day: weekdayLabel(isoWeekday(joined)) });
+  return text('S459', { ...vars, n: Math.floor(days / 7) });
+}
+
+/** How you met (5.9): S531 with the part's icon, or S532 for the first three. */
+function metLine(s) {
+  const m = s.metAt;
+  if (!m) return null;
+  if (m === 'first') return el('p', { class: 'muted small' }, text('S532'));
+  return el('p', { class: 'muted small icon-line' }, dimIcon(m.dimension), text('S531', { dimension: dimLabel(m.dimension), lv: m.lv }));
 }
 
 /** Reading sheet (5.9). */
@@ -248,27 +300,39 @@ function readSheet(c, i, ch) {
 
 // ---- First meeting (C5) ----
 
-const FIRST_THREE = [1, 2, 3];
-
 export function needsGreeting() {
-  return companionsOn() && state.player.onboardingDone && !state.player.companionsGreeted;
+  return companionsOn() && state.player.onboardingDone && !state.player.companionsGreeted
+    && Boolean(state.world) && state.world.companions.some((s) => s.joinedAt);
 }
 
-/** Companions say hello (5.17 step 5): S466, the first 3 as cards (C5), S467, dots, Go to Today. */
+/** The three you met first (metAt 'first'), in companionOrder. */
+function firstThree() {
+  const order = state.player.companionOrder || COMPANIONS.map((c) => c.id);
+  return order.filter((id) => state.world.companions[id - 1].metAt === 'first'
+    || (!state.world.companions[id - 1].metAt && state.world.companions[id - 1].joinedAt)).slice(0, CONFIG.companions.joinFirst);
+}
+
+/**
+ * Companions say hello (5.17 step 5): S466; 3 cards, face down with only the part's icon, turning
+ * over one after another (3.3); bold S534; S467; dots; Go to Today.
+ */
 export function renderGreeting(root) {
-  const cards = FIRST_THREE.map((id) => {
+  const cards = firstThree().map((id, i) => {
     const c = companionById(id);
-    const s = state.world && state.world.companions[id - 1];
-    return el('div', { class: 'card greet-card' },
-      el('div', { class: 'greet-head' },
-        el('span', { class: 'muted small' }, c.title),
-        el('span', { class: 'muted' }, dimIcon(c.dimension, { label: true }))),
-      el('p', { class: 'greet-line' }, congrats('C5', c.tone, { companionTalent: c.talent })),
-      el('span', { class: 'muted small' }, text('S339', { companionTalent: c.talent, rank: s ? s.rank : c.startRank })));
+    const s = state.world.companions[id - 1];
+    return el('div', { class: 'greet-flip', style: `--i:${i}` },
+      el('div', { class: 'card greet-back', 'aria-hidden': 'true' }, dimIcon(c.dimension)),
+      el('div', { class: 'card greet-card' },
+        el('div', { class: 'greet-head' },
+          el('span', { class: 'muted small' }, c.title),
+          el('span', { class: 'muted' }, dimIcon(c.dimension, { label: true }))),
+        el('p', { class: 'greet-line' }, congrats('C5', c.tone, { companionTalent: c.talent })),
+        el('span', { class: 'muted small' }, text('S339', { companionTalent: c.talent, rank: s.rank }))));
   });
   mount(root, el('section', { class: 'full fade-in' },
     el('h1', { class: 'page-title' }, text('S466')),
     el('div', { class: 'stack' }, cards),
+    el('p', { class: 'strong' }, text('S534')),
     el('p', { class: 'muted small' }, text('S467')),
     el('div', { class: 'full-bottom' },
       pageDots(3, 2),
@@ -280,6 +344,62 @@ export function renderGreeting(root) {
           app.home();
         },
       }, raw('L205')))));
+}
+
+// ---- Everyone's here (5.23): once in a lifetime ----
+
+export function needsAllHere() {
+  return companionsOn() && Boolean(state.player.allJoinedAt) && !state.player.allHereShown
+    && Boolean(state.world) && state.world.companions.every((s) => s.joinedAt);
+}
+
+/** Date; S536; S537; five rows of six circles with the part icon, growing in (3.3); S538; Done. */
+export function renderAllHere(root) {
+  const rows = CONFIG.dimensions.map((dim, r) => el('div', { class: 'all-row' },
+    el('span', { class: 'muted small all-dim' }, dimLabel(dim)),
+    el('span', { class: 'all-dots', 'aria-hidden': 'true' },
+      Array.from({ length: 6 }, (_, i) => el('span', { class: 'all-dot', style: `--i:${r * 6 + i}` }, dimIcon(dim))))));
+  mount(root, el('section', { class: 'full fade-in all-here' },
+    el('p', { class: 'muted small' }, weekdayDate(new Date())),
+    el('h1', { class: 'page-title' }, text('S536')),
+    el('p', { class: 'muted' }, text('S537')),
+    el('div', { class: 'all-grid', role: 'img', 'aria-label': text('S537') }, rows),
+    el('div', { class: 'full-bottom' },
+      el('p', { class: 'muted small center' }, text('S538')),
+      el('button', {
+        type: 'button',
+        class: 'btn btn-primary btn-main',
+        onclick: async () => {
+          await savePlayer({ ...state.player, allHereShown: true });
+          app.home();
+        },
+      }, raw('L02')))));
+}
+
+// ---- New companions on the finish screen (5.3.2) ----
+
+/**
+ * S135 with the parts of the new companions on the right (sliding in one after another, 3.3;
+ * VoiceOver S528 each), then S535 and the C5 hello of one new companion chosen by seed.
+ */
+export function newCompanionLines(view) {
+  const ids = view.newCompanions || [];
+  const icons = ids.map((id, i) => {
+    const c = companionById(id);
+    return el('span', {
+      class: 'new-comp', style: `--i:${i}`, role: 'img', 'aria-label': text('S528', { name: c.title, dimension: dimLabel(c.dimension) }),
+    }, dimIcon(c.dimension));
+  });
+  const out = [el('p', { class: 'card-line split-line' },
+    el('span', {}, text('S135', { count: view.joined })),
+    ids.length ? el('span', { class: 'new-comps' }, icons) : null)];
+  if (ids.length) {
+    const c = companionById(sample(makeRng(`hello|${ids.join(',')}`), ids, 1)[0]);
+    out.push(el('div', { class: 'card-line congrats-item' },
+      el('span', { class: 'muted small' }, text('S535', { name: c.title })),
+      el('span', {}, congrats('C5', c.tone, { companionTalent: c.talent }))));
+  }
+  return out;
 }
 
 // ---- Congratulations block ----

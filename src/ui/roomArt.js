@@ -46,9 +46,10 @@ const ART = {
   },
   lamp: {
     none: () => '',
-    'desk-lamp': () => '<path d="M200 128h16M208 128l-6-22 12-10"/><path d="M210 92l14 4-4 10z" class="fill"/>',
-    'floor-lamp': () => '<path d="M248 172h16M256 172V84"/><path d="M242 84h28l-6-16h-16z" class="fill"/>',
-    'paper-lantern': () => '<path d="M200 0v54"/><ellipse cx="200" cy="70" rx="13" ry="16" class="fill"/><path d="M188 64h24M188 76h24"/>',
+    // At night a lamp is lit: 3 short lines under its shade (5.14).
+    'desk-lamp': (day) => `<path d="M200 128h16M208 128l-6-22 12-10"/><path d="M210 92l14 4-4 10z" class="fill"/>${day ? '' : '<path class="lamp-light" d="M213 110l-3 6M219 111l-1 6M225 110l2 6"/>'}`,
+    'floor-lamp': (day) => `<path d="M248 172h16M256 172V84"/><path d="M242 84h28l-6-16h-16z" class="fill"/>${day ? '' : '<path class="lamp-light" d="M247 89l-3 6M256 89v6M265 89l3 6"/>'}`,
+    'paper-lantern': (day) => `<path d="M200 0v54"/><ellipse cx="200" cy="70" rx="13" ry="16" class="fill"/><path d="M188 64h24M188 76h24"/>${day ? '' : '<path class="lamp-light" d="M193 90l-3 6M200 91v6M207 90l3 6"/>'}`,
   },
   chair: {
     stool: () => '<path d="M146 146h30M150 146l-4 26M172 146l4 26M148 160h26"/>',

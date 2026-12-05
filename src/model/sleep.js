@@ -8,7 +8,9 @@ import {
   addDays, dateKey, hm, startOfDay,
 } from '../time.js';
 import { dimLabel, lastNights, sleepLv } from './dims.js';
-import { joinNext } from './companionSim.js';
+import {
+  joinLv, allJoined, together, sleptTogether,
+} from './companionSim.js';
 
 const DAY_MIN = 24 * 60;
 const NOON = 12 * 60; // the wheel runs from noon to the next noon
@@ -105,10 +107,11 @@ export function weeklyAdjust(state, now) {
 
 /**
  * What saving a night does (spec 6.21): when the sleep ring first reaches a Lv, Mana +10 each,
- * S365 in the feed, 5 more companions join (S135). Nothing is taken back when the Lv drops.
- * Returns { player, companions, feedItems, reached }.
+ * S365 in the feed, a batch of companions joins (S526, spec 7.9.1). Nothing is taken back when
+ * the Lv drops; on-time nights count with the sleep companions (7.10.2, 7.10.3).
+ * Returns { player, companions, feedItems, reached, allDone, sleptToo }.
  */
-export function applyNight(state, night, now) {
+export function applyNight(state, night, now, { morning = false } = {}) {
   const nights = new Map(state.nights || []);
   nights.set(night.night, night);
   const lv = sleepLv({ ...state, nights }, now);
@@ -124,7 +127,10 @@ export function applyNight(state, night, now) {
   }
   const player = { ...p };
   const feedItems = [];
-  let companions = [];
+  const world = state.world ? structuredClone(state.world) : null;
+  const touched = [];
+  let allDone = false;
+  let sleptToo = null;
   if (reached.length) {
     player.dimFirstLv = { ...(p.dimFirstLv || {}), sleep: first };
     player.dimBestLv = { ...(p.dimBestLv || {}), sleep: Math.max(((p.dimBestLv || {}).sleep) || 0, lv) };
@@ -133,19 +139,34 @@ export function applyNight(state, night, now) {
       date: today, time: hm(now), type: 'you', companionId: null, key, vars,
     });
     for (const l of reached) feedItems.push(item('S365', { dimension: dimLabel('sleep'), lv: l }));
-    if (state.world) {
-      const world = structuredClone(state.world);
-      const start = world.global.startDay || dateKey(new Date(p.firstOpenedAt || now.getTime()));
-      let ids = [];
-      for (let i = 0; i < reached.length; i += 1) ids = ids.concat(joinNext(world, start, today));
-      if (ids.length) {
-        companions = world.companions.filter((c) => ids.includes(c.id));
-        feedItems.push(item('S135', { count: ids.length }));
+    if (world) {
+      const joined = joinLv(world, player, 'sleep', reached, today, hm(now));
+      player.joinEvents = joined.joinEvents;
+      if (joined.ids.length) {
+        touched.push(...joined.ids);
+        feedItems.push(...joined.feedItems);
+        allDone = allJoined(world);
+        if (allDone) player.allJoinedAt = today;
       }
     }
   }
+  if (world && night.onTime) {
+    // An on-time night counts with the sleep companions who kept their bedtime that night (7.10.3).
+    const tg = together(world, 'sleep', night.night, state.feed || [], hm(now));
+    touched.push(...tg.ids);
+    feedItems.push(...tg.feedItems);
+    // The sleep companion line (7.10.2), at most once a week, from the morning question.
+    if (morning) {
+      const line = sleptTogether(world, player, night.night, state.feed || [], now);
+      if (line) {
+        sleptToo = line.companionId;
+        player.sleepTogetherWeek = { week: line.week, companionId: line.companionId };
+      }
+    }
+  }
+  const companions = world ? world.companions.filter((c) => touched.includes(c.id)) : [];
   return {
-    player, companions, feedItems, reached,
+    player, companions, feedItems, reached, allDone, sleptToo,
   };
 }
 

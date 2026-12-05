@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.3.0 (stage-20)
+
+Companions in five parts, Take a break, and new stories in The Ascendant. Data v10 (backup first; on failure the data stays at v9 and S483 shows).
+
+- Data v10 (spec 4.13): player.breaks, companionOrder, joinEvents, allJoinedAt, sleepTogetherWeek; each companion gets metAt, rankAtJoin, togetherCount and the feed thresholds already shown. Companions who joined stay; their part and talent come from the new data. companionOrder puts the joined ones first (by joinedAt), then the rest in the old seeded order; joinEvents counts the part + Lv pairs already reached. v9 -> v10 runs as its own upgrade step.
+- Companions (spec 7.9, 7.9.1, copy sheet part 8): six in each of the five parts, with new talents and personalities. The first three are chosen for each person (one of each tone, one who skips at times, one who can grow, one of your first talent's part) and join after first use. Each first Lv of any ring adds a batch of 1-3 (55 / 35 / 10 %), one of that part first; everyone has joined by event 18. Undo takes a batch back. Sleep companions "practice" by being in bed on time (E17) and have no E07-E09.
+- New companions (spec 5.3.2, 5.4, 5.9, 5.23, 7.11): the finish card shows S135 with their parts sliding in, then one of them says hello (S535 + C5). Feed: S526 for each new one, S540 the next day, S527 before a new one's first practice, S544 at 30 / 100 / 300 days together, S545 when one you met reaches B, A or S. Companions is grouped by part, new rows slide in, L241 on the day they joined, S539 once all 30 are here. The profile shows S529 / S530, how you met (S531 / S532) and S533 as the last Recent row. Everyone's here (5.23): once in a lifetime after the last batch. The first meeting turns its three cards over one by one and adds S534.
+- Together (spec 7.10.2, 7.10.3): a formal practice counts a day together with each companion of that part who practiced that day; an on-time night counts with the sleep companions. Once a week the morning answer may show S543 about a sleep companion.
+- Take a break (spec 6.25, 5.1.12): More → Take a break (S551), once a month and 7 days after the last one; gray with S552 when it cannot start. The sheet shows the 7 days, the end date and what holds (S553-S560); after a practice today it starts tomorrow (S566). During a break Today shows only the break card (Day d of 7) and End break; rings get a thin outer line and S549; break days do not count for the rings, the nights, the grace, steps back or dormant days; no practice (S568), no Rest today, no QUEST stories. Ending shows S565. A break ends by itself after its last day.
+- Dormant (spec 6.18): each Dormant row says how long it keeps its target (S546 / S547); on day 6 the list opens with that line inverted, Today shows S548 + Awaken › once, and the paper may carry N47.
+- Rest today (spec 6.23): Practice anyway gives this week's use back.
+- Rings (spec 6.21): on the day a ring's Lv drops, S550 says how many more bring it back.
+- The Ascendant (spec 5.22): N44-N47; N46 leads only for a batch of 3, the first batch after the first meeting, or the day all 30 are here (S536), with the new parts' icons under the title. A season drawing left of the name; NO. 100, 365 and 1000 carry L235. QUEST rewards say +1-3 companions.
+- Vault (spec 5.4): S542, the players of this draw, counting up from the number seen last.
+- Week start (spec 5.19): S541 with the new companions' parts.
+- Coach report (spec 5.20): Wanted to opens the last 8 weeks (S567), dots appearing one by one. For now on the Check-up page.
+- Appearance (spec 5.13): Surprise me (L239), free; each Passed picks one of your owned finish effects by seed.
+- Room (spec 5.14): at night the lamp is lit.
+- Adding a talent (spec 5.6): page 6 shows the big card as it will look on Today (L242).
+- Guide (spec 5.12): G37 Take a break; each gesture plays a small demo when opened (tap to play again; Reduced shows the last frame).
+
 ## 1.2.0 (stage-19)
 
 Motion, gestures, first-time hints and a clearer Me. No data schema change (new optional fields, filled in when read: settings.animations, player.animSeen).

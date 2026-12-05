@@ -11,6 +11,7 @@ import {
 import { DAY_KINDS, recordAt, recordDate } from './records.js';
 import { doesOn } from './anchors.js';
 import { minutesUntil, targetOf } from './sleep.js';
+import { onBreakDay } from './breaks.js';
 
 export const DIMENSIONS = CONFIG.dimensions;
 export const PRACTICE_DIMENSIONS = CONFIG.practiceDimensions;
@@ -32,9 +33,11 @@ export function lvFromCount(count, from) {
   return lv;
 }
 
-const isRestDay = (state, key) => ((state.player && state.player.restDays) || []).includes(key);
+// Rest days and break days do not exist for the rings (spec 6.23, 6.25).
+const isRestDay = (state, key) => ((state.player && state.player.restDays) || []).includes(key)
+  || onBreakDay(state.player, key);
 
-/** Is this day (date key) a rest day? (spec 6.23) */
+/** Is this day (date key) a rest day or a break day? (spec 6.23, 6.25) */
 export function restOn(state, key) {
   return isRestDay(state, key);
 }
@@ -179,10 +182,20 @@ export function lastNights(now, n = CONFIG.dimLv.days) {
   return out;
 }
 
-/** On-time nights among the last 14 (a night without a record is not on time). */
+/** The last 14 nights that count: nights of a break are skipped and older ones fill in (6.25). */
+export function countedNights(state, now) {
+  const out = [];
+  for (let i = 1; out.length < CONFIG.dimLv.days && i < 400; i += 1) {
+    const key = dateKey(addDays(startOfDay(now), -i));
+    if (!onBreakDay(state.player, key, now)) out.push(key);
+  }
+  return out;
+}
+
+/** On-time nights among the last 14 counted (a night without a record is not on time). */
 export function onTimeNights(state, now) {
   const nights = state.nights || new Map();
-  return lastNights(now).filter((k) => nights.get(k) && nights.get(k).onTime).length;
+  return countedNights(state, now).filter((k) => nights.get(k) && nights.get(k).onTime).length;
 }
 
 /** The sleep Lv (spec 6.21): 0, 1-4 = 1, 5-7 = 2, 8-10 = 3, 11-12 = 4, 13-14 = 5. */
@@ -232,7 +245,8 @@ export function ringOf(state, dim, now) {
     const pos = posOf(count, from);
     // Tonight can still be on time until 30 minutes past the target: one more on-time night.
     const target = targetOf(state.player);
-    const open = target !== null && minutesUntil(target, now) > -CONFIG.sleep.onTimeWithin;
+    const open = target !== null && minutesUntil(target, now) > -CONFIG.sleep.onTimeWithin
+      && !onBreakDay(state.player, dateKey(now), now); // tonight of a break does not count (6.25)
     const maxPos = open && count < CONFIG.dimLv.days ? posOf(count + 1, from) : null;
     return {
       lv,

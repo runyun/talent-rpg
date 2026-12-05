@@ -4,7 +4,9 @@
 import { el } from '../dom.js';
 import { text, raw } from '../text.js';
 import { fmtNumber, fmtValue, parseNumber } from '../format.js';
-import { dayLabel } from '../time.js';
+import {
+  dayLabel, addDays, startOfDay, fromDateKey, weekdayDate, weekdayLetter, isoWeekday, monthName,
+} from '../time.js';
 import {
   state, talentById, savePlayer, saveTalent, newId,
 } from '../store.js';
@@ -15,12 +17,16 @@ import { STAR, anyTimeChallenge, challengeEntry } from '../model/challenge.js';
 import { dimLabel, safeUntil } from '../model/dims.js';
 import { talentsOfDay } from '../model/anchors.js';
 import { dateKey } from '../time.js';
-import { restState, withRest } from '../model/today.js';
+import { restState, withRest, practicedToday } from '../model/today.js';
+import {
+  canStartBreak, nextBreakFrom, newBreak, nextAfter,
+} from '../model/breaks.js';
 import {
   openSheet, closeSheet, textInput, toggle, cancelButton, group, explain,
 } from './widgets.js';
 import { dimIcon } from './icons.js';
 import { completePractice } from './finish.js';
+import { CONFIG } from '../config.js';
 import { focusTalent, arriveAtToday } from './today.js';
 import { app } from './app.js';
 
@@ -330,6 +336,51 @@ const navButton = (label, value, onClick) => el('button', { type: 'button', clas
   el('span', { class: 'chev muted', 'aria-hidden': 'true' }, '›'));
 
 /**
+ * Take a break? (6.25): S553; S554 (S566 when there was a practice today: it starts tomorrow); 7
+ * circles with the weekday letters from the first day; bold S555; ✓ S556-S558, gray S559; S560;
+ * Start break; Cancel.
+ */
+export function openBreakConfirm() {
+  const now = new Date();
+  if (!canStartBreak(state.player, now)) return;
+  const tomorrow = practicedToday(state, now);
+  const start = dateKey(addDays(startOfDay(now), tomorrow ? 1 : 0));
+  const b = newBreak(start);
+  const days = Array.from({ length: CONFIG.breaks.days }, (_, i) => addDays(fromDateKey(start), i));
+  const check = (key, muted = false) => el('div', { class: `row${muted ? ' muted' : ''}` },
+    el('span', { class: 'row-label' }, muted ? text(key) : `✓ ${text(key)}`));
+  openSheet([
+    el('h2', { class: 'sheet-title' }, text('S553')),
+    el('p', { class: 'muted' }, text('S554')),
+    tomorrow ? el('p', { class: 'muted small' }, text('S566')) : null,
+    el('div', { class: 'break-week', 'aria-hidden': 'true' }, days.map((d) => el('span', { class: 'break-day' },
+      el('span', { class: 'break-circle' }), el('span', { class: 'muted small' }, weekdayLetter(isoWeekday(d)))))),
+    el('p', { class: 'strong' }, text('S555', { date: weekdayDate(fromDateKey(b.plannedEnd)) })),
+    el('div', { class: 'group-card' }, check('S556'), check('S557'), check('S558'), check('S559', true)),
+    el('p', { class: 'muted small' }, text('S560', { month: monthName(fromDateKey(nextAfter(b.start, b.plannedEnd))) })),
+    el('button', {
+      type: 'button',
+      class: 'btn btn-primary btn-main',
+      onclick: async (e) => {
+        if (!canStartBreak(state.player, new Date())) return;
+        e.currentTarget.disabled = true;
+        closeSheet({ instant: true });
+        await savePlayer({ ...state.player, breaks: [...(state.player.breaks || []), b] });
+        // A break that starts today: the timeline fades out row by row, then the rings get a thin line (3.3).
+        if (b.start === dateKey(new Date())) {
+          const rows = [...document.querySelectorAll('.today .timeline > .tl-group:not(.tl-past)')];
+          rows.forEach((r, i) => setTimeout(() => r.classList.add('fade-gray'), i * 80));
+          if (rows.length) await new Promise((ok) => { setTimeout(ok, rows.length * 80 + 120); });
+          arriveAtToday('break');
+        }
+        app.refresh({ force: true });
+      },
+    }, raw('L237')),
+    cancelButton(),
+  ].filter(Boolean));
+}
+
+/**
  * Rest today? (spec 6.23): S503, S504 with the rest days left this week after this one, Rest today
  * and Cancel. Only Rest today makes today a rest day. Also opened from The Ascendant (N40-N42).
  */
@@ -395,9 +446,28 @@ export function openMore(card, now) {
     el('span', { class: 'muted small' }, text('S416'))),
   el('span', { class: 'row-value muted' }, text('S415', { n: rest.left })));
   const notToday = others.filter((t) => !planned.has(t.id)).map((t) => t.name);
+  // Take a break (6.25): once a month and 7 days after the last; gray with S552 when it cannot start.
+  const canBreak = canStartBreak(state.player, now);
+  const breakRow = el('button', {
+    type: 'button',
+    class: `row row-tap row-two${canBreak ? '' : ' row-off'}`,
+    'aria-disabled': canBreak ? undefined : 'true',
+    onclick: () => {
+      if (!canStartBreak(state.player, new Date())) {
+        explain(text('S552', { date: weekdayDate(fromDateKey(nextBreakFrom(state.player, new Date()))) }));
+        return;
+      }
+      closeSheet({ instant: true });
+      openBreakConfirm();
+    },
+  },
+  el('span', { class: 'row-main' },
+    el('span', { class: 'row-label' }, raw('L236')),
+    el('span', { class: 'muted small' }, text('S551'))));
   const elseGroup = group(L228[1], [
     others.length ? navButton(raw('L77'), notToday.join(' · '), () => otherTalentSheet(exceptId, now)) : null,
     restRow,
+    breakRow,
   ]);
   openSheet([mine, elseGroup, cancelButton()].filter(Boolean));
 }

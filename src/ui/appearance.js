@@ -17,6 +17,7 @@ import { effectSvg } from './effects.js';
 import { backButton } from './widgets.js';
 import { todayPreview } from './today.js';
 import { app } from './app.js';
+import { SURPRISE } from './effects.js';
 import { countUp } from './anim.js';
 
 const CHECK_ART = '<path class="check-path" d="M5 12.5l4.5 4.5L19 7.5"/>';
@@ -240,7 +241,17 @@ export function renderAppearance(root) {
   }));
   const effects = FINISH_EFFECTS.map((f) => ({
     kind: 'finishEffects', slot: 'finishEffect', code: f.code, name: f.name, price: f.price, tile: () => effectTile(f.code), big: () => effectDemo(f.code),
-  }));
+    }));
+  // Surprise me (5.13): free; each Passed picks one of the effects you own, by seed. Its tile is a ?.
+  effects.push({
+    kind: 'finishEffects',
+    slot: 'finishEffect',
+    code: SURPRISE,
+    name: raw('L239'),
+    price: 0,
+    tile: () => el('span', { class: 'fx-tile fx-surprise', 'aria-hidden': 'true' }, '?'),
+    big: () => el('span', { class: 'fx-demo fx-surprise-big', 'aria-hidden': 'true' }, '?'),
+  });
 
   mount(root, el('section', { class: 'page fade-in' },
     el('div', { class: 'page-top' }, backButton(() => app.back())),

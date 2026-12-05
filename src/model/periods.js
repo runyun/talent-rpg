@@ -13,6 +13,7 @@ import { dirOf } from './practice.js';
 import { DIMENSIONS, dimLabel, ringOf } from './dims.js';
 import { joinedInOrder } from './companionSim.js';
 import { COMPANIONS } from '../data/companions.js';
+import { breakDaysBetween } from './breaks.js';
 import { weekLine } from '../text.js';
 
 // ---- What is due today ----
@@ -135,9 +136,11 @@ function ringLvs(state, day) {
 
 // ---- The companion line (W01-W15) ----
 
+const companionsShown = (state) => !(state.settings && state.settings.companionsOn === false);
+
 function companionLine(state, situation, seed, vars = {}) {
   if (!state.world || (state.settings && state.settings.companionsOn === false)) return null;
-  const joined = joinedInOrder(state.world);
+  const joined = joinedInOrder(state.world, state.player && state.player.companionOrder);
   if (!joined.length) return null;
   const c = COMPANIONS[pick(makeRng(`line|${seed}`), joined).id - 1];
   return { text: weekLine(situation, c.tone, vars), name: c.title };
@@ -181,14 +184,15 @@ function newBests(state, from, to) {
 /**
  * Page 1 of the week start screen: last week (Sunday to Saturday before today).
  * Returns { date, week, from, to, talentDays, fresh, rings, numbers, lines, line }.
- * lines: up to 3 of { kind: 'lv'|'one'|'best'|'bed', ... } in that order.
+ * lines: up to 3 of { kind: 'lv'|'one'|'best'|'bed'|'met', ... } in that order.
  */
 export function lastWeek(state, now, oneThingId = null) {
   const today = startOfDay(now);
   const from = dateKey(addDays(today, -7));
   const to = dateKey(addDays(today, -1));
   const talentDays = talentDayKeys(state, from, to).size;
-  const fresh = talentDays <= 2; // New week (spec 5.19)
+  // New week (spec 5.19); days of a break are not held against it (6.25): a week with a break is not low.
+  const fresh = talentDays <= 2 && !breakDaysBetween(state.player, from, to);
   const lines = [];
   let grewDim = null;
   if (!fresh) {
@@ -210,6 +214,9 @@ export function lastWeek(state, now, oneThingId = null) {
     }
     const change = (state.player.sleepTargetChanges || []).find((c) => c.date === dateKey(now));
     if (change) lines.push({ kind: 'bed', old: change.old, new: change.new });
+    // S541: companions who joined last week (their parts on the right).
+    const met = state.world ? state.world.companions.filter((c) => c.joinedAt && c.joinedAt >= from && c.joinedAt <= to) : [];
+    if (met.length && companionsShown(state)) lines.push({ kind: 'met', n: met.length, dims: met.map((c) => COMPANIONS[c.id - 1].dimension) });
   }
   let situation = 'W04';
   if (fresh) situation = 'W07';
