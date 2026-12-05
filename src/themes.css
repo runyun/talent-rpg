@@ -251,7 +251,6 @@
 [data-theme="terminal"] .today,
 [data-theme="terminal"] .btn { font-family: var(--font-mono); }
 [data-theme="terminal"] .today { text-transform: lowercase; }
-[data-theme="terminal"] .today-title { font-family: var(--font-mono); }
 [data-theme="terminal"] .card-big { background: transparent; border: none; border-left: 2px solid #ffffff; border-radius: 0; }
 [data-theme="terminal"] .card-big .deco-short { display: inline; }
 [data-theme="terminal"] .card-big .deco-short::after { content: ": "; }
@@ -312,8 +311,7 @@
 
 [data-theme="receipt"] { --bg: #1a1a1a; --card: #1a1a1a; --radius: 0; --btn-radius: 0; --font: var(--font-mono); }
 [data-theme="receipt"] .today { font-family: var(--font-mono); }
-[data-theme="receipt"] .today-date,
-[data-theme="receipt"] .today-title { text-transform: uppercase; font-family: var(--font-mono); }
+[data-theme="receipt"] .today-date { text-transform: uppercase; font-family: var(--font-mono); }
 [data-theme="receipt"] .card-big { --muted: #595959; background: #ffffff; color: #000000; border: none; border-bottom: 4px dotted #1a1a1a; font-family: var(--font-mono); }
 [data-theme="receipt"] .card-big .dim-icon { stroke: #000000; }
 [data-theme="receipt"] .card-big .line-tap,
@@ -420,7 +418,6 @@
 /* ---- 15 Emblem: hexagon badges ---- */
 
 [data-theme="emblem"] { --bg: #0d0d0d; --card: #1c1c1c; --radius: 0; --btn-radius: 0; }
-[data-theme="emblem"] .today-title,
 [data-theme="emblem"] .card-big .target-big { font-family: var(--font-serif); }
 [data-theme="emblem"] .card-big { border-color: #484848; }
 [data-theme="emblem"] .card-big .deco-emblem { display: flex; float: left; align-items: center; justify-content: center; width: 38px; height: 42px; margin-right: 10px; background: #ffffff; color: #000000; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
@@ -473,7 +470,6 @@
 /* ---- 18 Stamp: round stamps, still (never animated) ---- */
 
 [data-theme="stamp"] { --bg: #ececec; --radius: 0; --btn-radius: 0; }
-[data-theme="stamp"] .today-title,
 [data-theme="stamp"] .card-big .target-big,
 [data-theme="stamp"] .card-big .talent-name { font-family: var(--font-serif); }
 [data-theme="stamp"] .card-big { border: 1px solid #c7c7c7; position: relative; }

@@ -2108,10 +2108,6 @@ html[data-motion="reduced"] .seg-btn:active {
   min-width: 0;
 }
 
-.today-title {
-  font-weight: 600;
-}
-
 .timeline {
   flex: 1 1 auto;
   min-height: 0;
@@ -2470,11 +2466,6 @@ html[data-motion="reduced"] .seg-btn:active {
 .today-top {
   align-items: center;
   flex: 0 0 auto;
-}
-
-.today-title {
-  font-family: "New York", ui-serif, Georgia, serif;
-  font-weight: 400;
 }
 
 .today-rings {
@@ -3726,12 +3717,12 @@ html[data-motion="reduced"] .hint-new {
   font-family: "New York", ui-serif, Georgia, serif;
 }
 
-/* The title in use on Today is a button (44pt to tap), underlined (spec 5.1). */
-button.today-title {
+/* The title in use under Me's big title is a button (44pt to tap), underlined, cut with ... (spec 5.5). */
+.me-title {
   display: block;
   max-width: 100%;
   min-height: 44px;
-  margin: -12px 0 -12px;
+  margin: -10px 0 -10px;
   padding: 0;
   border: 0;
   background: none;

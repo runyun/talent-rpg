@@ -1,4 +1,4 @@
-// Today (spec 5.1): the header (date, title, the five rings), the timeline (done line, the
+// Today (spec 5.1): the header (date, the five rings), the timeline (done line, the
 // day's anchors with the next talent as the big card, Tomorrow) and the bottom buttons, which
 // always act on the big card. Tapping a ring shows only that part (5.1.3); Rest today turns the
 // day into a rest day (5.1.6). Sleep: the morning question at the top until last night is
@@ -6,7 +6,7 @@
 // The same parts draw the theme previews of Appearance (todayPreview(), X01-X12).
 
 import { el, mount, svg } from '../dom.js';
-import { text, raw, title as titleEntry } from '../text.js';
+import { text, raw } from '../text.js';
 import {
   addDays, dateKey, dayType, hhmmFromMinutes, weekdayDate, weekdayLabel, isoWeekday, startOfDay,
   fromDateKey, monthName,
@@ -51,7 +51,6 @@ import {
   breakToday, breakAhead, breakDayNumber, endBreak, nextAfter, onBreakDay,
 } from '../model/breaks.js';
 import { dormantInfo } from '../model/roles.js';
-import { openTitleSheet } from './titles.js';
 import { app } from './app.js';
 
 // What Today remembers between renders: the talent picked as the big card, the done line,
@@ -276,18 +275,12 @@ function bigDate(now) {
 }
 
 function header(now, rings) {
-  const p = cur.st.player;
-  const inUse = p.titleInUse && titleEntry(p.titleInUse);
-  const name = cur.preview ? raw('X02') : inUse && inUse.name;
   return el('header', { class: 'today-top' },
     el('div', { class: 'today-head' },
       cur.preview
         ? el('p', { class: 'muted small today-date' }, raw('X01'))
         : el('button', { type: 'button', class: 'muted small today-date date-tap', onclick: () => openWeekPanel(now) }, weekdayDate(now)),
-      deco('bigdate', bigDate(now)),
-      name && !cur.preview
-        ? el('button', { type: 'button', class: 'today-title clip', onclick: () => openTitleSheet() }, name)
-        : (name ? el('p', { class: 'today-title clip' }, name) : null)),
+      deco('bigdate', bigDate(now))),
     ringsBlock(rings));
 }
 
@@ -1195,7 +1188,7 @@ function sampleNumbers() {
 }
 
 /**
- * Today drawn by the same parts with the sample data (X01-X12): date, title and rings, one done
+ * Today drawn by the same parts with the sample data (X01, X03-X12): date and rings, one done
  * talent, Guitar as the big card under its anchor, the next anchor with two talents, the bottom
  * buttons and the tab bar. Nothing can be tapped. Returns [section, tabBar].
  */

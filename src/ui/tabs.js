@@ -1,7 +1,7 @@
 // World tab (spec 5.4), Me tab (5.5) and Settings (5.10).
 
 import { el, mount, svg } from '../dom.js';
-import { text, raw } from '../text.js';
+import { text, raw, title as titleEntry } from '../text.js';
 import { APP_VERSION } from '../version.js';
 import { ITEMS } from '../strings.js';
 import { THEME_IDS, DEFAULT_THEME } from '../themes.js';
@@ -9,6 +9,7 @@ import { roomCard } from './room.js';
 import { dateKey } from '../time.js';
 import { DIMENSIONS, dimLabel, allRings } from '../model/dims.js';
 import { titleCount } from '../model/titles.js';
+import { openTitleSheet } from './titles.js';
 import { dimRing, MANA_ICON } from './icons.js';
 import { fmtNumber } from '../format.js';
 import {
@@ -161,6 +162,14 @@ function manaHead() {
     svg(MANA_ICON), num);
 }
 
+/** The title in use under the big title (5.5 item 1); tapped, its sheet (5.1.7). None when no title is in use. */
+function titleLine() {
+  const id = state.player.titleInUse;
+  const e = id && titleEntry(id);
+  if (!e) return null;
+  return el('button', { type: 'button', class: 'me-title serif clip', onclick: () => openTitleSheet() }, e.name);
+}
+
 export async function renderMe(root) {
   const L82 = raw('L82');
   const L142 = raw('L142');
@@ -169,6 +178,7 @@ export async function renderMe(root) {
   const mana = disclosed('mana');
   mount(root, el('div', { class: 'tab-page fade-in' },
     el('header', { class: 'page-head-tab me-head' }, el('h1', { class: 'big-title' }, raw('L81')[3]), mana ? manaHead() : null),
+    titleLine(),
     partsCard(now),
     group(L142[0], [
       disclosed('checkup') || state.sessions.length ? navRow(L82[0], coachRowValue(now), () => app.coach()) : null,

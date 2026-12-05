@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.7.4 (stage-28)
+
+The title moves from Today to Me. No data change.
+
+- Today (5.1): the header shows only the date and the five rings; no title. The theme previews in Appearance have no title either.
+- Me (5.5): the title in use sits under the big title Me, in New York, underlined, cut with ... when long; none when no title is in use. Tapping it opens the title sheet (5.1.7) with All titles.
+- Titles (5.21): S427 now reads "tap one you earned to show it in Me".
+
 ## 1.7.3 (stage-27)
 
 Answers to the open questions. No data change.

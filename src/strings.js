@@ -225,7 +225,7 @@ export const S = {
   S423: "All titles · {x} of {y} ›",
   S425: "{x} of {y}",
   S426: "In bed · {time}",
-  S427: "{x} of {y} · tap one you earned to show it on Today",
+  S427: "{x} of {y} · tap one you earned to show it in Me",
   S428: "✓ Earned {date}",
   S429: "{date} · Week {n}",
   S430: "{start} – {end} · {n} talent-days",

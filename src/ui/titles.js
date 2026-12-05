@@ -1,4 +1,4 @@
-// Titles (spec 5.21, 7.12): the Titles page in Me, the sheet of the title in use on Today
+// Titles (spec 5.21, 7.12): the Titles page in Me, the sheet of the title in use in Me
 // (5.1.7), and titles earned outside a practice (a night saved, Master it, a story read, or
 // a ring that dropped and came back), checked when a tab opens.
 
@@ -95,7 +95,7 @@ export function renderTitles(root) {
   if (!seenIds || earnedIds.some((x) => !seenIds.includes(x))) markSeen({ titlesSeen: earnedIds });
 }
 
-// ---- The title in use, tapped on Today (5.1.7) ----
+// ---- The title in use, tapped in Me (5.1.7) ----
 
 export function openTitleSheet() {
   const id = state.player.titleInUse;
