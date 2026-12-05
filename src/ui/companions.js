@@ -1,7 +1,7 @@
 // Companions: feed (spec 5.4 item 2, 7.11), the Companions list (5.4 item 3), profile page (5.9),
 // first meeting (5.17 step 5) and congratulations (7.10). Nothing here appears in the focus area of Home.
 
-import { el, mount } from '../dom.js';
+import { el, mount, svg } from '../dom.js';
 import { text, raw, congrats } from '../text.js';
 import {
   dateKey, fromDateKey, hm, addDays, dayLabel, fmtDateKey,
@@ -61,11 +61,13 @@ function feedRow(it) {
   const main = el('span', { class: 'row-main' },
     el('span', { class: `row-label${mine ? ' strong' : ''}` }, feedNodes(it)),
     el('span', { class: 'row-sub num muted small' }, it.time));
-  if (c) return el('button', { type: 'button', class: 'row row-tap feed-item', onclick: () => app.companion(it.companionId) }, icon, main);
-  return el('div', { class: 'row feed-item' }, icon, main);
+  const at = `${it.date} ${it.time}`;
+  if (c) return el('button', { type: 'button', class: 'row row-tap feed-item', 'data-at': at, onclick: () => app.companion(it.companionId) }, icon, main);
+  return el('div', { class: 'row feed-item', 'data-at': at }, icon, main);
 }
 
-export function renderFeedSection() {
+/** onCompanions: switch World to Companions (the empty state's button, 3.1). */
+export function renderFeedSection(onCompanions = null) {
   if (!companionsOn() || !state.world) return null;
   const now = new Date();
   const labels = raw('L66');
@@ -75,6 +77,12 @@ export function renderFeedSection() {
     let items = state.feed.filter((x) => x.date === day);
     if (i === 0) items = items.filter((x) => x.time <= hm(now)); // nothing from later today
     const picked = selectFeed(items, day);
+    // Nothing yet today (3.1 empty state): S522 and See companions.
+    if (!picked.length && i === 0) {
+      days.push(el('div', { class: 'empty-state' },
+        el('p', { class: 'muted' }, text('S522')),
+        onCompanions ? el('button', { type: 'button', class: 'btn btn-outline', onclick: onCompanions }, raw('L233')[1]) : null));
+    }
     if (!picked.length) continue;
     days.push(el('section', { class: 'group' },
       el('h2', { class: 'group-title' }, labels[i]),
@@ -103,6 +111,48 @@ export function renderCompanionsSection() {
 }
 
 // ---- Profile ----
+
+/**
+ * The rank on the day a companion joined (4.10 rankAtJoin). Before data v10 it is not stored: the
+ * rank before the first rank-up logged after joining, or the rank now when none was logged.
+ */
+function rankAtJoin(s) {
+  if (s.rankAtJoin) return s.rankAtJoin;
+  const ranks = CONFIG.ranks;
+  const after = (s.rankLog || []).filter((r) => s.joinedAt && r.date > s.joinedAt);
+  if (!after.length) return s.rank;
+  return ranks[Math.max(0, ranks.indexOf(after[0].rank) - 1)];
+}
+
+/**
+ * Rank timeline (5.9): E D C B A S on a thin line; reached letters in the main color with a filled
+ * dot, the rest gray and hollow. The line is drawn from the left to his rank now (3.3, 300 ms): 1 pt
+ * before you met, 2 pt from rankAtJoin to now, a gray thin line ahead.
+ */
+function rankTimeline(c, s) {
+  const ranks = CONFIG.ranks;
+  const now = ranks.indexOf(s.rank);
+  const join = Math.min(now, ranks.indexOf(rankAtJoin(s)));
+  const w = 300;
+  const pad = 12;
+  const x = (i) => pad + ((w - 2 * pad) * i) / (ranks.length - 1);
+  const y = 30;
+  const seg = (a, b, cls, width) => (b > a
+    ? `<line class="${cls}" x1="${x(a)}" y1="${y}" x2="${x(b)}" y2="${y}" stroke-width="${width}" pathLength="1"/>` : '');
+  let marks = seg(0, ranks.length - 1, 'rt-ahead', 1);
+  marks += seg(0, join, 'rt-line rt-before', 1);
+  marks += seg(join, now, 'rt-line rt-met', 2);
+  ranks.forEach((r, i) => {
+    const on = i <= now;
+    marks += `<text x="${x(i)}" y="14" text-anchor="middle" class="${on ? 'rt-on' : 'rt-off'}">${r}</text>`;
+    marks += `<circle cx="${x(i)}" cy="${y}" r="3.5" class="${on ? 'rt-dot-on' : 'rt-dot-off'}"/>`;
+  });
+  const art = svg(marks, `0 0 ${w} 40`);
+  art.setAttribute('aria-hidden', 'true');
+  const label = [text('S459', { companionTalent: c.talent, rank: s.rank, n: null })];
+  if (now > join) label.push(text('S545', { name: c.title, old: ranks[join], rank: s.rank }));
+  return el('div', { class: 'rank-timeline', role: 'img', 'aria-label': label.join(' ') }, art);
+}
 
 export function renderCompanion(root, id) {
   const c = companionById(id);
@@ -174,6 +224,7 @@ export function renderCompanion(root, id) {
     el('h1', { class: 'page-title' }, c.title),
     el('p', { class: 'muted icon-line' }, dimIcon(c.dimension, { label: true }),
       text('S459', { companionTalent: c.talent, rank: s.rank, n: weeksTogether })),
+    rankTimeline(c, s),
     el('div', { class: 'card' }, el('span', { class: 'part-label small muted' }, L65[0]), el('p', {}, c.personality)),
     el('section', { class: 'group' },
       el('div', { class: 'page-head-split group-title-row' }, el('h2', { class: 'group-title' }, L161[0]), el('span', { class: 'muted small' }, text('S335'))),

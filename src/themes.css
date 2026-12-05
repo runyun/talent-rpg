@@ -172,10 +172,6 @@
   justify-content: flex-end;
 }
 
-[data-theme] .ring-btn.on .dalt {
-  outline: 1.5px solid currentColor;
-  outline-offset: 1px;
-}
 
 /* ---- 2 Polaroid: a slightly tilted instant photo; dark photo area on top ---- */
 
@@ -590,16 +586,16 @@
 }
 
 /* Reduce Motion: the final picture fades in (<= 150 ms); stay times do not change. */
-@media (prefers-reduced-motion: reduce) {
-  .fx * {
+/* Animations: Reduced (spec 3.3, 5.10) */
+html[data-motion="reduced"] .fx * {
     animation-duration: 1ms !important;
     animation-delay: 0ms !important;
   }
 
-  .fx {
+/* Animations: Reduced (spec 3.3, 5.10) */
+html[data-motion="reduced"] .fx {
     animation: fade-in 150ms ease-out both;
   }
-}
 
 .fx-tile {
   display: flex;
@@ -652,12 +648,11 @@
   to { transform: none; opacity: 1; }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .push-in,
-  .hint-new {
+/* Animations: Reduced (spec 3.3, 5.10) */
+html[data-motion="reduced"] .push-in,
+html[data-motion="reduced"] .hint-new {
     animation: fade-in 150ms ease-out both;
   }
-}
 
 /* S140 already says "Last pass"; the short label is not repeated there. */
 [data-theme] .last-pass .deco-short {

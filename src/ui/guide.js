@@ -14,8 +14,8 @@ import { disclosed } from './tabs.js';
 import { backButton, group, navRow } from './widgets.js';
 import { app } from './app.js';
 
-// Groups in L93 order (index 1-5); the group of each feature is in the copy (G series).
-const GROUPS = ['Practice', 'Growth', 'Records', 'World', 'Rewards'];
+// Groups in L93 order (index 1-6); the group of each feature is in the copy (G series).
+const GROUPS = ['Practice', 'Growth', 'Records', 'World', 'Rewards', 'Gestures'];
 
 /** Has the feature been met yet? Features without an Unlock line are open from the start. */
 const UNLOCKED = {
@@ -77,7 +77,7 @@ export function renderGuide(root) {
 
   mount(root, el('section', { class: 'page fade-in' },
     el('div', { class: 'page-top' }, backButton(() => app.back())),
-    el('h1', { class: 'page-title' }, raw('L82')[5]),
+    el('h1', { class: 'page-title' }, raw('L82')[4]),
     group(null, [navRow(L93[0], text('L156', { n: HOW_KEYS.length }), () => app.howItWorks())]),
     ...groups));
 }

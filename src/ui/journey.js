@@ -105,7 +105,7 @@ export function journeyChart(t, { until = Date.now(), marks = false } = {}) {
   }
   if (pts.length > 1) {
     const line = pts.map((p) => `${x(p.at).toFixed(1)},${y(p.v).toFixed(1)}`).join(' ');
-    marksSvg += `<polyline class="jr-line" points="${line}"/>`;
+    marksSvg += `<polyline class="jr-line" pathLength="1" points="${line}"/>`;
   }
   if (marks) {
     for (const m of rankMarks(t)) {

@@ -19,9 +19,9 @@ import { stepToward } from '../model/practice.js';
 import { practicedTogether } from '../model/companionSim.js';
 import { congratsBlock, companionsOn } from './companions.js';
 import { effectSvg } from './effects.js';
-import { dimIcon, dimRing } from './icons.js';
+import { dimIcon, dimRing, MANA_ICON } from './icons.js';
 import { showNote, hideNote } from './widgets.js';
-import { clearExtra } from './today.js';
+import { clearExtra, arriveAtToday } from './today.js';
 import { showVault } from './tabs.js';
 import { app } from './app.js';
 
@@ -48,6 +48,9 @@ export async function completePractice({
   return true;
 }
 
+/** The part whose ring may have grown (its ring lights on Today, 3.3). */
+const partOf = (t) => (t && t.dimension) || null;
+
 let leaveTimer = null;
 let goTimer = null;
 
@@ -55,10 +58,11 @@ let goTimer = null;
  * Back to Today; "Saved · Undo" rises 1 s later (spec 3.3) and stays 3 s. Undo is possible only
  * while the note is shown.
  */
-function leave(snapshot) {
+function leave(snapshot, dim = null) {
   clearTimeout(leaveTimer);
   clearTimeout(goTimer);
   leaveTimer = null;
+  arriveAtToday('done', dim);
   app.home();
   const undo = el('button', {
     type: 'button',
@@ -66,6 +70,7 @@ function leave(snapshot) {
     onclick: async () => {
       hideNote();
       await undoRecord(snapshot);
+      arriveAtToday('undo');
       app.refresh({ force: true });
     },
   }, raw('L116'));
@@ -127,7 +132,6 @@ function thenNow(t) {
     art);
 }
 
-const MANA_ICON = '<path d="M12 3l7 9-7 9-7-9z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>';
 
 /** A small tile: a picture, a bold value and a muted label (5.3.2). */
 function tile(pic, value, label, { cls = '' } = {}) {
@@ -385,9 +389,9 @@ export function renderFinish(root, { view, snapshot, talent }) {
   // Done by default; with Auto-close on there is no button and it closes by itself (3.3, 5.10).
   const autoClose = Boolean(state.settings && state.settings.finishAutoClose === true);
   const done = autoClose ? null : el('div', { class: 'full-bottom' },
-    el('button', { type: 'button', class: 'btn btn-primary btn-main', onclick: () => leave(snapshot) }, raw('L02')));
+    el('button', { type: 'button', class: 'btn btn-primary btn-main', onclick: () => leave(snapshot, partOf(t)) }, raw('L02')));
   const screen = el('section', { class: `finish anim-wait fade-in${passedLook ? ' inverse' : ''}` }, el('div', { class: 'finish-body' }, parts), done);
-  if (autoClose) screen.addEventListener('click', () => leave(snapshot));
+  if (autoClose) screen.addEventListener('click', () => leave(snapshot, partOf(t)));
   mount(root, screen);
   // Tiles fade in one after another once the animation starts.
   screen.querySelectorAll('.seq').forEach((node, i) => { node.style.animationDelay = `${300 + i * 120}ms`; });
@@ -402,7 +406,7 @@ export function renderFinish(root, { view, snapshot, talent }) {
         leaveTimer = setTimeout(tick, 500);
         return;
       }
-      leave(snapshot);
+      leave(snapshot, partOf(t));
     }, CONFIG.finishStayMs + CONFIG.finishAnimMs);
   }, CONFIG.animDelayMs);
 }

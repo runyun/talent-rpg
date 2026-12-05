@@ -4,7 +4,7 @@
 
 import { raw } from '../text.js';
 import {
-  addDays, fromDateKey, hhmmFromMinutes, monthDay, sundayKey,
+  addDays, dateKey, fromDateKey, hhmmFromMinutes, monthDay, sundayKey,
 } from '../time.js';
 import { fmtValue } from '../format.js';
 import { getAll } from '../db.js';
@@ -14,6 +14,7 @@ import { PRACTICE_DIMENSIONS, dimLabel } from '../model/dims.js';
 import { copyText } from './widgets.js';
 
 const NONE = '—';
+const BR = String.fromCharCode(10);
 
 const pct = (n, d) => (d ? `${Math.round((n / d) * 100)}%` : NONE);
 
@@ -139,13 +140,44 @@ function sections(metrics, now) {
   ];
 }
 
-/** Copy everything (10.2). Returns true when it reached the clipboard. */
-export async function copyData() {
+/** The whole review text (10.2). */
+export async function reviewText() {
   const metrics = await loadMetrics();
   const lines = (rows) => (rows.length ? rows.map(([a, b]) => `${a}: ${b}`) : [NONE]);
-  const s = sections(metrics, new Date()).map((b) => {
-    if (!b.groups) return [b.title, ...lines(b.rows)].join('\n');
-    return [b.title, ...(b.groups.length ? b.groups.flatMap((g) => [g.name, ...lines(g.rows)].filter((x) => x !== null)) : [NONE])].join('\n');
-  }).join('\n\n');
-  return copyText(s);
+  return sections(metrics, new Date()).map((b) => {
+    if (!b.groups) return [b.title, ...lines(b.rows)].join(BR);
+    return [b.title, ...(b.groups.length ? b.groups.flatMap((g) => [g.name, ...lines(g.rows)].filter((x) => x !== null)) : [NONE])].join(BR);
+  }).join(BR + BR);
+}
+
+/** Copy everything (10.2). Returns true when it reached the clipboard. */
+export async function copyData() {
+  return copyText(await reviewText());
+}
+
+/**
+ * Share data for review (10, L232): the same text as a .txt file through the iPhone's share sheet
+ * (talent-rpg-review-{YYYY-MM-DD}.txt). Without file sharing: share the text; without any sharing:
+ * copy it. Returns 'shared' | 'copied' | 'cancelled' | 'failed'.
+ */
+export async function shareData() {
+  const body = await reviewText();
+  const name = `talent-rpg-review-${dateKey(new Date())}.txt`;
+  const share = navigator.share ? navigator.share.bind(navigator) : null;
+  try {
+    if (share && typeof File === 'function') {
+      const file = new File([body], name, { type: 'text/plain' });
+      if (!navigator.canShare || navigator.canShare({ files: [file] })) {
+        await share({ files: [file], title: name });
+        return 'shared';
+      }
+    }
+    if (share) {
+      await share({ text: body, title: name });
+      return 'shared';
+    }
+  } catch (err) {
+    if (err && err.name === 'AbortError') return 'cancelled';
+  }
+  return (await copyText(body)) ? 'copied' : 'failed';
 }

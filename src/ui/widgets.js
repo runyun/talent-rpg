@@ -4,8 +4,7 @@
 import { el, svg } from '../dom.js';
 import { raw } from '../text.js';
 import { CONFIG } from '../config.js';
-
-const reduceMotion = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+import { reduceMotion } from '../motion.js';
 
 // ---- Bottom sheet (spec 2 "bottom sheet", 3.1, 3.3) ----
 // Rises from the bottom over a dimmed page; the page behind is locked (no scroll, no taps:
@@ -83,6 +82,16 @@ export function openSheet(nodes, { onClose = null } = {}) {
   document.body.append(backdrop);
   openSheetClose = close;
   return close;
+}
+
+/** L03 Cancel: the last thing of every sheet (spec 3.1). */
+export function cancelButton(onClick = () => closeSheet()) {
+  return el('button', { type: 'button', class: 'btn btn-text-wide sheet-cancel', onclick: onClick }, raw('L03'));
+}
+
+/** L195 Close: the last thing of a sheet that only shows things (spec 3.1). */
+export function closeButton(onClick = () => closeSheet()) {
+  return el('button', { type: 'button', class: 'btn btn-outline btn-wide sheet-cancel', onclick: onClick }, raw('L195'));
 }
 
 export function closeSheet(opts) {
@@ -179,6 +188,52 @@ export function swipeRow(content, actions) {
   return { node: row, close: () => { open = false; set(0); } };
 }
 
+/** A row folds away and the rows below move up (3.3: 200 ms); resolves when it is done. */
+export function foldAway(node, { right = false } = {}) {
+  if (!node || !node.isConnected) return Promise.resolve();
+  return new Promise((resolve) => {
+    const h = node.offsetHeight;
+    node.style.height = `${h}px`;
+    node.style.overflow = 'hidden';
+    // Next frame: fold (and slide right for Fixed).
+    requestAnimationFrame(() => {
+      node.classList.add(right ? 'fold-away-right' : 'fold-away');
+      node.style.height = '0px';
+    });
+    setTimeout(resolve, reduceMotion() ? 150 : 210);
+  });
+}
+
+/**
+ * Pull down while a list is already at its top (spec 5.1 item 2): past about 60 pt, letting go
+ * calls onPull. The list follows the finger a little (not with Reduced).
+ */
+export function onPullDown(scroller, onPull, { distance = 60 } = {}) {
+  let y0 = null;
+  let pulled = 0;
+  const reset = () => {
+    y0 = null;
+    pulled = 0;
+    scroller.style.transform = '';
+  };
+  scroller.addEventListener('touchstart', (e) => {
+    y0 = scroller.scrollTop <= 0 && e.touches.length === 1 ? e.touches[0].clientY : null;
+    pulled = 0;
+  }, { passive: true });
+  scroller.addEventListener('touchmove', (e) => {
+    if (y0 === null) return;
+    pulled = e.touches[0].clientY - y0;
+    if (pulled <= 0) return;
+    if (!reduceMotion()) scroller.style.transform = `translateY(${Math.min(pulled, distance * 1.5) / 3}px)`;
+  }, { passive: true });
+  scroller.addEventListener('touchend', () => {
+    const go = y0 !== null && pulled > distance;
+    reset();
+    if (go) onPull();
+  });
+  scroller.addEventListener('touchcancel', reset);
+}
+
 // ---- Segmented choice ----
 
 /**
@@ -249,9 +304,69 @@ export function textInput(value = '', attrs = {}) {
   });
 }
 
-export function numberInput(value = '', attrs = {}) {
+/**
+ * A number field: the number keyboard (spec 2), with a decimal point unless whole is true
+ * (Whole numbers). setWhole(input, on) changes it later.
+ */
+export function numberInput(value = '', { whole = false, ...attrs } = {}) {
   return el('input', {
-    type: 'text', inputmode: 'decimal', value: value === null || value === undefined ? '' : value, class: 'num', autocomplete: 'off', ...attrs,
+    type: 'text',
+    inputmode: whole ? 'numeric' : 'decimal',
+    value: value === null || value === undefined ? '' : value,
+    class: 'num',
+    autocomplete: 'off',
+    ...attrs,
+  });
+}
+
+export function setWhole(input, whole) {
+  input.setAttribute('inputmode', whole ? 'numeric' : 'decimal');
+}
+
+const FIELDS = 'input:not([type="hidden"]):not([type="checkbox"]):not([type="range"]):not([disabled]), textarea:not([disabled])';
+
+/** The fields of the screen or sheet a field is on, in order, that can be seen. */
+function fieldsNear(field) {
+  const box = field.closest('.sheet-panel') || field.closest('#app') || document.body;
+  return [...box.querySelectorAll(FIELDS)].filter((f) => f.offsetParent !== null);
+}
+
+/** The screen's or sheet's main button (Next or Save), if one can be pressed. */
+function mainButtonNear(field) {
+  const box = field.closest('.sheet-panel') || document.getElementById('app') || document.body;
+  const list = [...box.querySelectorAll('.btn-primary, .btn-main')].filter((b) => b.offsetParent !== null);
+  return list[list.length - 1] || null;
+}
+
+/**
+ * The keyboard's return key (spec 2): goes to the next field of the same page; on the last field
+ * it presses the page's main button (Next or Save). The key shows "next" or the final word.
+ * A field that handles return itself (calls preventDefault) is left alone. Multi-line fields keep
+ * their new line.
+ */
+export function startReturnKey() {
+  document.addEventListener('focusin', (e) => {
+    const f = e.target;
+    if (!f.matches || !f.matches('input') || f.hasAttribute('data-own-hint')) return;
+    if (f.getAttribute('enterkeyhint') && f.dataset.autoHint !== '1') return;
+    const list = fieldsNear(f);
+    f.dataset.autoHint = '1';
+    f.setAttribute('enterkeyhint', list.indexOf(f) < list.length - 1 ? 'next' : 'done');
+  });
+  document.addEventListener('keydown', (e) => {
+    const f = e.target;
+    if (e.key !== 'Enter' || e.defaultPrevented || e.isComposing || !f.matches || !f.matches('input')) return;
+    const list = fieldsNear(f);
+    const i = list.indexOf(f);
+    if (i < 0) return;
+    e.preventDefault();
+    if (i < list.length - 1) {
+      list[i + 1].focus();
+      return;
+    }
+    const main = mainButtonNear(f);
+    if (main && !main.disabled) main.click();
+    else f.blur();
   });
 }
 
@@ -349,9 +464,12 @@ let noteTimer = null;
 export function showNote(content, ms = CONFIG.noteMs) {
   hideNote();
   noteNode = el('div', { class: 'note', role: 'status' }, content);
-  // On Today the note rises right above the bottom buttons, never over them.
-  const buttons = document.querySelector('.today-bottom');
+  // The note rises right above the bottom buttons (Today, a page's fixed button, an open sheet's
+  // last button), never over them.
+  const sheet = document.querySelector('.sheet-panel');
+  const buttons = sheet || document.querySelector('.today-bottom, .fixed-bottom');
   if (buttons) noteNode.style.bottom = `${Math.max(0, window.innerHeight - buttons.getBoundingClientRect().top + 8)}px`;
+  if (sheet) noteNode.classList.add('note-over');
   document.body.append(noteNode);
   noteTimer = setTimeout(hideNote, ms);
   return hideNote;
@@ -366,6 +484,14 @@ export function hideNote() {
     n.classList.add('closing');
     setTimeout(() => n.remove(), reduceMotion() ? 0 : 200);
   }
+}
+
+/**
+ * Something gray was tapped (spec 3.1): say why in one line above the bottom buttons or the tab
+ * bar for 2 seconds, and do nothing else.
+ */
+export function explain(reason) {
+  return showNote(reason, CONFIG.noteMs);
 }
 
 /** Copy text with the browser clipboard (spec 2); falls back to a hidden text box. */

@@ -5,13 +5,12 @@ import { text, raw } from '../text.js';
 import { state, talentById, saveTalent } from '../store.js';
 import { dimLabel } from '../model/dims.js';
 import { bringBack, masterTalent } from '../model/mastery.js';
-import {
-  backButton, openSheet, closeSheet, showNote,
-} from './widgets.js';
+import { backButton, openSheet, closeSheet, showNote, cancelButton } from './widgets.js';
 import {
   journeyChart, masteredTime, rankValueLine, shownRankValues, thenNowLine, weeklyBars,
 } from './journey.js';
 import { app } from './app.js';
+import { seenOf, markSeen, playLater } from './anim.js';
 
 /**
  * Master {talent}? (5.8.3): the focus, Then·Now, what it does (+1, –, ↺), Master it, Cancel.
@@ -42,7 +41,7 @@ export function openMasterSheet(t, { onCancel = null } = {}) {
         app.mastered(t.id);
       },
     }, raw('L181')[0]),
-    el('button', { type: 'button', class: 'btn btn-text-wide', onclick: () => closeSheet() }, raw('L03')),
+    cancelButton(),
   ].filter(Boolean), { onClose: () => { if (!done && onCancel) onCancel(); } });
 }
 
@@ -82,4 +81,12 @@ export function renderMastered(root, talentId) {
       thenNowLine(t, { endAt: until, endValue: t.goal }),
       weeklyBars(t, { until })),
     back));
+  // First open after a passed Check-in: the Then·Now line grows to the right once (3.3, 300 ms).
+  const passed = state.sessions.filter((r) => r.talentId === t.id && r.kind === 'checkIn' && r.result === 'passed').length;
+  const seen = seenOf('masteredLineSeen') || {};
+  if (seen[t.id] !== undefined && passed > seen[t.id]) {
+    const rules = root.querySelectorAll('.mastered-card .tn-rule');
+    playLater(rules[rules.length - 1], 'extend-right');
+  }
+  if (seen[t.id] !== passed) markSeen({ masteredLineSeen: { ...seen, [t.id]: passed } });
 }

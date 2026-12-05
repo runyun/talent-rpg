@@ -105,6 +105,6 @@ export const CONFIG = Object.freeze({
   undoMs: 3000, // Saved · Undo note (spec 5.3.2)
   finishStayMs: 2000, // finish screen stays about 2 s
   finishAnimMs: 1200, // the finish animation, before the 2 s stay with Auto-close on
-  animDelayMs: 1000, // animations that play when a screen opens start 1 s later (spec 3.3)
+  animDelayMs: 400, // animations that play when a screen opens start 0.4 s later (spec 3.3)
   noteMs: 2000, // short notes under Today (S321, S325)
 });

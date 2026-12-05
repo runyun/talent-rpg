@@ -10,9 +10,10 @@ import { POSITIONS, ROOM_ITEMS, BUYABLE_ROOM_ITEMS } from '../data/room.js';
 import { ROOM_DEFAULTS } from '../migrateV6.js';
 import { roomSvg, itemSvg, isDay } from './roomArt.js';
 import {
-  backButton, group, navRow, openSheet, closeSheet,
+  backButton, group, navRow, openSheet, closeSheet, cancelButton,
 } from './widgets.js';
 import { app } from './app.js';
+import { playLater } from './anim.js';
 
 const keepsakeLabel = (k) => (k.stars ? `★${k.stars}` : k.rank);
 
@@ -33,7 +34,7 @@ export function roomPicture() {
   return roomSvg(equippedRoom(), placedKeepsakes().map(keepsakeLabel), isDay());
 }
 
-/** Me: the Room card (5.5 item 3). */
+/** Me: the Room card (5.5 item 4): the room, then "Room" with S305 or S306 and ›. */
 export function roomCard() {
   const waiting = waitingKeepsakes().length;
   const owned = (state.player.owned && state.player.owned.room) || [];
@@ -41,11 +42,11 @@ export function roomCard() {
   const line = waiting
     ? text('S305', { n: waiting })
     : text('S306', { owned: bought, total: BUYABLE_ROOM_ITEMS.length });
-  return el('section', { class: 'group' },
-    el('h2', { class: 'group-title' }, raw('L142')[0]),
-    el('button', { type: 'button', class: 'card room-card', onclick: () => app.room() },
-      roomPicture(),
-      el('span', { class: 'row' }, el('span', { class: 'row-label muted small' }, line), el('span', { class: 'chev muted' }, '›'))));
+  return el('button', { type: 'button', class: 'room-card', onclick: () => app.room() },
+    roomPicture(),
+    el('span', { class: 'row' },
+      el('span', { class: 'row-main' }, el('span', { class: 'row-label' }, raw('L158')[0]), el('span', { class: 'row-sub muted small' }, line)),
+      el('span', { class: 'chev muted' }, '›')));
 }
 
 function manaLine() {
@@ -63,6 +64,10 @@ async function place(k) {
     owned: { ...p.owned, keepsakes: [...((p.owned && p.owned.keepsakes) || []), k.id] },
   });
   app.refresh();
+  // The new keepsake falls onto the shelf from above (3.3, 250 ms).
+  const plaques = document.querySelectorAll('.room-art [class^="plaque-"]');
+  const last = plaques[plaques.length - 1];
+  if (last) playLater(last, 'fall-in', 0);
 }
 
 export function renderRoom(root) {
@@ -174,5 +179,5 @@ function furnitureSheet(pos, index) {
     app.refresh();
   }
   paintAction();
-  openSheet([sheet]);
+  openSheet([sheet, cancelButton()]);
 }

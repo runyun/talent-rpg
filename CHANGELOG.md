@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.2.0 (stage-19)
+
+Motion, gestures, first-time hints and a clearer Me. No data schema change (new optional fields, filled in when read: settings.animations, player.animSeen).
+
+- Animations setting (spec 3.3, 5.10): Settings → Display → Animations, Full | Reduced (S514). The first open follows the iPhone's Reduce Motion; after that only the app's setting counts. Reduced turns every move, scale, slide, line drawing and count into a short fade; stay times do not change. Animations that start by themselves wait 0.4 s.
+- Motion (spec 3.3): back on Today after a practice the done count rolls up, the next item opens into the big card and the part's ring lights up, then the timeline scrolls; Undo plays it backwards. A tapped row opens into the big card. Filtering by a part draws a short dash under the ring and fades the other four to 35%. Rings shrink a little when pressed; the tapped tab's label grows once. S486 slides down once a day; on a step-back day the target rolls down one place; the day after a rest day the kept rings get a thin traced line; a ring whose Lv dropped fades that piece once. Talents fills new challenge dots, Titles turns over new titles, Feed slides in new items, the Vault pool and the Me Mana count up from what was seen last, the sleep page fills new nights, the Mastered page's line grows after a Check-in. The talent page draws its journey line; The Ascendant slides up and its forecast counts up; the Rank letter stamps down after a passed challenge; the moon sinks on On time and rises when all is done; Rest today fades the rest of the day; deleted rows fold away and Fixed slides right; Appearance counts the Mana down and draws ✓ before Owned; a placed keepsake falls onto the shelf. What was seen is kept in player.animSeen.
+- Gestures (spec 3.1, 5.12): swipe right from the left edge goes back on pushed pages (the page follows the finger); pull down at the top of Today opens Tomorrow; tap the date for This week (5.1.10: Today's paper row, 7 days, S520; a day opens History on that day); press and hold an anchor's name for its sheet (5.1.11: Rename and the order of today's day type, S525). Guide has a Gestures group (G31-G36).
+- First-time hints (spec 3.1): S515 under the Today header, S516 under the Talents title, S517 above the first rows that swipe (History, Needs work), S185 by an open challenge. One per screen per opening, smaller number first; each once in a lifetime.
+- More (spec 5.1.4): two groups, This talent · {name} and Something else; Rest today is gray when it cannot be used and a tap says why (0 left this week or S518).
+- Filter (spec 5.1.3): Today and Not today groups (L267); Not today lists the part's Active talents not planned today with the reason (L268) and S608; VoiceOver reads S607 on the chosen ring. Works on rest days too.
+- Me (spec 5.5): Mana on the right of the title (S513); Progress (Coach report, History, Titles), Style (Room card, Appearance), App (Guide, Settings). Coach report shows after the first practice; until stage 21 it opens the Check-up page, which now also lists Past months.
+- Talents (spec 5.2): talents that ease tomorrow come first in their part, with S486 in an inverted box on line 2. With no talent at all: S165 and Add your first talent.
+- Talent page (spec 5.8): a fixed Practice now button (L230) for Active talents: it becomes the big card on Today. A talent picked from outside today's plan now shows as the big card at the top of the timeline.
+- History (spec 5.15): filter capsules (All, the five parts, every talent); an empty month shows S521 and Go to Today.
+- Companion page (spec 5.9): the Rank timeline E D C B A S, with the line drawn to his rank now (thicker since you met).
+- Empty states (spec 3.1): Feed (S522, See companions), Titles Earned (S523, See all).
+- Common rules (spec 3.1): group names stick to the top while scrolling; back returns to the same scroll position; every sheet ends with Cancel (or Close when it only shows things); gray things explain themselves in a 2-second note.
+- Input (spec 2): number fields bring up the number keyboard (no decimal point with Whole numbers); return goes to the next field, and on the last one presses the page's main button.
+- Launch screen (spec 2): the icon and the name on the theme's background until the first screen is ready (at most 1 s), then a 200 ms fade.
+- Settings → Data: Share data for review (L232) shares the review text as a .txt file through the share sheet (copies it when sharing is not possible).
+- Copy: S513-S518, S520-S523, S525, S545, S606-S608; L228-L233, L243, L266-L268; G31-G36; L82, L93 and L142 updated to the copy sheet.
+
 ## 1.1.1 (stage-18, spec of 2026-12-05)
 
 Stage 18 brought up to the updated spec. No data schema change (new optional field: player.paperToday).

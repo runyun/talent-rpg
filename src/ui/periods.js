@@ -275,7 +275,7 @@ export async function renderReviews(root) {
   const list = (await loadReviews()).reverse();
   mount(root, el('section', { class: 'page fade-in' },
     el('div', { class: 'page-top' }, backButton(() => app.back())),
-    el('h1', { class: 'page-title' }, raw('L82')[3]),
+    el('h1', { class: 'page-title' }, raw('L243')[6]),
     el('p', { class: 'muted small' }, text('S496')),
     el('div', { class: 'group' }, el('div', { class: 'group-card' }, list.map((r) => el('button', {
       type: 'button', class: 'row row-tap', onclick: () => app.review(r.key),
@@ -291,5 +291,5 @@ export async function renderReview(root, key) {
     app.back();
     return;
   }
-  mount(root, reviewPage(review, { back: backButton(() => app.back(), raw('L82')[3]) }));
+  mount(root, reviewPage(review, { back: backButton(() => app.back(), raw('L243')[6]) }));
 }

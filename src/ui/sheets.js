@@ -2,9 +2,7 @@
 
 import { el } from '../dom.js';
 import { raw } from '../text.js';
-import {
-  openSheet, closeSheet, textInput,
-} from './widgets.js';
+import { openSheet, closeSheet, textInput, cancelButton } from './widgets.js';
 
 /** One line of text (Rename, Focus, Needs work): input, Save, Cancel. */
 export function textSheet({
@@ -30,7 +28,7 @@ export function textSheet({
     input,
     help ? el('p', { class: 'muted small' }, help) : null,
     save,
-    el('button', { type: 'button', class: 'btn btn-text-wide', onclick: () => closeSheet() }, raw('L03')),
+    cancelButton(),
   ].filter(Boolean));
   setTimeout(() => input.focus(), 50);
 }

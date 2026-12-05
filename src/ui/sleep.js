@@ -11,10 +11,10 @@ import {
   applyNight, fmtOff, nightRecord, normBedtime, targetOf, weeklyOff,
 } from '../model/sleep.js';
 import { bigRing } from './icons.js';
-import {
-  backButton, group, navRow, openSheet, closeSheet, showNote,
-} from './widgets.js';
+import { backButton, group, navRow, openSheet, closeSheet, showNote, cancelButton } from './widgets.js';
 import { app } from './app.js';
+import { seenOf, markSeen, playLater } from './anim.js';
+import { arriveAtToday } from './today.js';
 
 /** "{t−30} · {t} · {t+30}" with the middle one large (5.1 item 2.1, 5.18). */
 export function bedtimeSpan(target, { cls = '' } = {}) {
@@ -68,7 +68,7 @@ export function openTimeWheel({
         closeSheet({ instant: true });
       },
     }, raw('L21')),
-    el('button', { type: 'button', class: 'btn btn-text-wide', onclick: () => closeSheet() }, raw('L03')),
+    cancelButton(),
   ]);
 }
 
@@ -94,6 +94,13 @@ export async function saveBedtime(nightKey, bedtime) {
 /** ✓ On time: bedtime = the target (spec 6.20). */
 export async function answerOnTime(nightKey) {
   await saveBedtime(nightKey, targetOf(state.player));
+  // The moon sinks and the sleep card folds; the next item opens into the big card (3.3, 300 ms).
+  const moon = document.querySelector('.today .card-sleep .dim-icon-wrap');
+  if (moon) {
+    moon.classList.add('moon-sink');
+    await new Promise((ok) => { setTimeout(ok, 300); });
+  }
+  arriveAtToday('pick');
   app.refresh({ force: true });
 }
 
@@ -136,8 +143,28 @@ function nightDots(now) {
       const n = state.nights.get(k);
       let cls = 'none';
       if (n) cls = n.onTime ? 'on' : 'off';
-      return el('span', { class: `night-dot night-${cls}` });
+      return el('span', { class: `night-dot night-${cls}`, 'data-night': n ? k : undefined });
     }));
+}
+
+/**
+ * Nights saved since the sleep page was last seen fill one after another (3.3, 80 ms each).
+ * The nights seen are kept as their latest saved time (animSeen.sleepNightsSeen).
+ */
+function fillNewNights(root) {
+  const last = seenOf('sleepNightsSeen');
+  let newest = last || 0;
+  let i = 0;
+  for (const dot of root.querySelectorAll('.night-dot[data-night]')) {
+    const n = state.nights.get(dot.dataset.night);
+    const at = (n && n.answeredAt) || 0;
+    if (last !== undefined && at > last) {
+      playLater(dot, 'dot-fill', CONFIG.animDelayMs + i * 80);
+      i += 1;
+    }
+    newest = Math.max(newest, at);
+  }
+  if (newest !== last) markSeen({ sleepNightsSeen: newest });
 }
 
 /** One point per week (minutes off the target on average), the number on the point. */
@@ -189,4 +216,5 @@ export function renderSleepPage(root) {
     group(text('S468'), [el('div', { class: 'row row-chart' }, nightDots(now))]),
     group(text('S469'), [el('div', { class: 'row row-chart' }, weekChart(now))]),
     group(text('S470'), [navRow(text('S470'), hhmmFromMinutes(target), changeTarget)], { note: text('S471') })));
+  fillNewNights(root);
 }

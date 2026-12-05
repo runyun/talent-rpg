@@ -32,6 +32,7 @@ html {
   font-family: var(--font);
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
+  overscroll-behavior-x: none;
   background: var(--bg);
   color: var(--fg);
 }
@@ -50,6 +51,8 @@ body {
   -webkit-touch-callout: none;
   -webkit-tap-highlight-color: transparent;
   overscroll-behavior-y: none;
+  /* The left-edge swipe is the app's own back (3.1), not the browser's. */
+  overscroll-behavior-x: none;
 }
 
 p {
@@ -1565,42 +1568,46 @@ html:has(.inverse) body {
 }
 
 /* Reduce Motion: no movement or scaling, only short fades; stay times do not change. */
-@media (prefers-reduced-motion: reduce) {
-  .sheet-panel,
-  .sheet-backdrop.closing .sheet-panel,
-  .note,
-  .note.closing {
+/* Animations: Reduced (spec 3.3, 5.10) */
+html[data-motion="reduced"] .sheet-panel,
+html[data-motion="reduced"] .sheet-backdrop.closing .sheet-panel,
+html[data-motion="reduced"] .note,
+html[data-motion="reduced"] .note.closing {
     animation: fade-in 150ms ease-out both;
   }
 
-  .sheet-backdrop.closing .sheet-panel,
-  .note.closing {
+/* Animations: Reduced (spec 3.3, 5.10) */
+html[data-motion="reduced"] .sheet-backdrop.closing .sheet-panel,
+html[data-motion="reduced"] .note.closing {
     animation-name: fade-out;
   }
 
-  .finish-target {
+/* Animations: Reduced (spec 3.3, 5.10) */
+html[data-motion="reduced"] .finish-target {
     animation: none;
   }
 
-  .check-path {
+/* Animations: Reduced (spec 3.3, 5.10) */
+html[data-motion="reduced"] .check-path {
     animation: none;
     stroke-dashoffset: 0;
   }
 
-  .card-track,
-  .swipe-front,
-  .bar-fill {
+/* Animations: Reduced (spec 3.3, 5.10) */
+html[data-motion="reduced"] .card-track,
+html[data-motion="reduced"] .swipe-front,
+html[data-motion="reduced"] .bar-fill {
     transition: none !important;
   }
 
-  .btn:active,
-  .btn-text:active,
-  .row-tap:active,
-  .icon-btn:active,
-  .seg-btn:active {
+/* Animations: Reduced (spec 3.3, 5.10) */
+html[data-motion="reduced"] .btn:active,
+html[data-motion="reduced"] .btn-text:active,
+html[data-motion="reduced"] .row-tap:active,
+html[data-motion="reduced"] .icon-btn:active,
+html[data-motion="reduced"] .seg-btn:active {
     transform: none;
   }
-}
 
 /* Ask AI saved the talent: result card on page 6 (spec 5.6.1). */
 .added-card {
@@ -2554,9 +2561,37 @@ html:has(.inverse) body {
   color: inherit;
 }
 
-.ring-btn.on .ring-mid {
-  outline: 1.5px solid var(--fg);
-  outline-offset: 1px;
+/* Filtering by a part (5.1.3): a short dash under the chosen ring (14 x 2 pt, 4 pt below it);
+   the other four fade to 35%. No inverting. */
+.ring-btn {
+  position: relative;
+  transition: opacity 200ms ease-out;
+}
+
+.today-rings.filtering .ring-btn:not(.on) {
+  opacity: 0.35;
+}
+
+.ring-btn.on::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 1px;
+  width: 14px;
+  height: 2px;
+  margin-left: -7px;
+  background: var(--fg);
+  animation: dash-in 200ms ease-out both;
+}
+
+@keyframes dash-in {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+html[data-motion="reduced"] .ring-btn.on::after {
+  animation: fade-in 150ms linear both;
 }
 
 /* The timeline: a thin line on the left, one stop per group; only this part scrolls. */
@@ -3033,7 +3068,7 @@ p.tl-fold {
   margin-top: -4px;
 }
 
-/* Animations that play when a screen opens wait 1 s (spec 3.3): until then they hold their first frame. */
+/* Animations that play when a screen opens wait 0.4 s (spec 3.3): until then they hold their first frame. */
 .anim-wait *,
 .anim-wait *::before,
 .anim-wait *::after {
@@ -3249,20 +3284,20 @@ p.tl-fold {
   animation: fade-in 200ms ease-out both;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .hero-num.bump {
+/* Animations: Reduced (spec 3.3, 5.10) */
+html[data-motion="reduced"] .hero-num.bump {
     animation: fade-in 150ms ease-out both;
   }
 
-  .then-now-path {
+/* Animations: Reduced (spec 3.3, 5.10) */
+html[data-motion="reduced"] .then-now-path {
     animation: none;
     stroke-dashoffset: 0;
   }
-}
 
-/* A hint box the first time it shows: drops in once, 1 s after the screen (spec 3.3). */
+/* A hint box the first time it shows: drops in once, 0.4 s after the screen (spec 3.3). */
 .hint-new {
-  animation: drop-in 250ms ease-out 1s both;
+  animation: drop-in 250ms ease-out 0.4s both;
 }
 
 @keyframes drop-in {
@@ -3270,11 +3305,10 @@ p.tl-fold {
   to { opacity: 1; transform: translateY(0); }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .hint-new {
-    animation: fade-in 150ms ease-out 1s both;
+/* Animations: Reduced (spec 3.3, 5.10) */
+html[data-motion="reduced"] .hint-new {
+    animation: fade-in 150ms ease-out 0.4s both;
   }
-}
 
 /* ---- 0.13.0: talent page, Records, Master it, Mastered, part page (spec 5.7, 5.8, 5.18) ---- */
 
@@ -4122,14 +4156,13 @@ button.today-title {
   to { opacity: 1; transform: none; }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .jp-ray,
-  .jp-title,
-  .jackpot .balls .ball,
-  .jp-cheer {
+/* Animations: Reduced (spec 3.3, 5.10) */
+html[data-motion="reduced"] .jp-ray,
+html[data-motion="reduced"] .jp-title,
+html[data-motion="reduced"] .jackpot .balls .ball,
+html[data-motion="reduced"] .jp-cheer {
     animation: fade-in 150ms ease-out both !important;
   }
-}
 
 /* Appearance (spec 5.13): the tile in use has a 2px frame in the main color. */
 .preview-tile.in-use .theme-shot,
@@ -4453,4 +4486,710 @@ html:has(.paper) body {
   font: inherit;
   font-size: 1.0625rem;
   font-weight: 600;
+}
+
+/* ---- 1.2.0 (stage 19): common rules (spec 3.1), Me, motion (3.3) ---- */
+
+/* Group names stick to the top while their group scrolls by (3.1). */
+.group-title {
+  position: sticky;
+  top: env(safe-area-inset-top);
+  z-index: 3;
+  margin-left: 0;
+  margin-right: 0;
+  padding: 6px 4px 4px;
+  background: var(--bg);
+}
+
+.sheet-panel .group-title {
+  top: 0;
+  background: var(--sheet-bg, var(--card));
+}
+
+/* Me: Mana on the right of the title (5.5 item 1). */
+.me-mana {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+  font-size: 1.0625rem;
+}
+
+.me-mana svg {
+  width: 18px;
+  height: 18px;
+}
+
+.group-card > .room-card {
+  border: none;
+  border-radius: 0;
+  background: none;
+  padding: 12px 12px 4px;
+}
+
+/* A note while a sheet is open: right above the sheet, over the dimmed page. */
+.note.note-over {
+  z-index: 60;
+}
+
+/* Launch screen (spec 2): icon about 72 pt and the name, centered; fades out in 200 ms. */
+#launch {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  background: var(--bg);
+  color: var(--fg);
+}
+
+#launch img {
+  width: 72px;
+  height: 72px;
+  border-radius: 16px;
+}
+
+#launch p {
+  margin: 0;
+  font-weight: 600;
+}
+
+#launch.launch-out {
+  animation: fade-out 200ms ease-in both;
+}
+
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+/* This week panel (5.1.10). */
+.wk-row {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+}
+
+.wk-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 0;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+
+.wk-cell.is-today {
+  border-color: var(--line-strong);
+}
+
+.wk-dot {
+  position: relative;
+  width: 10px;
+  height: 10px;
+  border: 1.5px solid var(--fg);
+  border-radius: 50%;
+}
+
+.wk-dot.on {
+  background: var(--fg);
+}
+
+.wk-cell.ahead .wk-dot {
+  border-color: var(--muted);
+  opacity: 0.5;
+}
+
+.wk-dot.rest::after {
+  content: "";
+  position: absolute;
+  left: -2px;
+  right: -2px;
+  top: 50%;
+  height: 1.5px;
+  margin-top: -0.75px;
+  background: var(--muted);
+}
+
+.paper-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+  color: inherit;
+  font: inherit;
+}
+
+.paper-row svg {
+  width: 24px;
+  height: 24px;
+  flex: none;
+}
+
+.date-tap {
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  text-align: left;
+  color: var(--muted);
+}
+
+/* Filter capsules (History 5.15). */
+.chip-bar {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  margin: 8px 0 12px;
+  padding-bottom: 2px;
+}
+
+.chip-bar::-webkit-scrollbar {
+  display: none;
+}
+
+.chip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 32px;
+  padding: 4px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+
+.chip.on {
+  border-color: var(--fg);
+  background: var(--fg);
+  color: var(--bg);
+}
+
+.chip svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* Empty states (3.1): one gray line and one button. */
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 12px 0;
+}
+
+.first-hint {
+  margin: 4px 0 8px;
+}
+
+/* A row folds away (delete 200 ms; Fixed slides right as it folds). */
+.fold-away,
+.fold-away-right {
+  transition: height 200ms ease-in, opacity 200ms ease-in, transform 200ms ease-in;
+  opacity: 0;
+}
+
+.fold-away-right {
+  transform: translateX(40%);
+}
+
+html[data-motion="reduced"] .fold-away,
+html[data-motion="reduced"] .fold-away-right {
+  transition: opacity 150ms linear;
+  transform: none;
+}
+
+.rename-row {
+  gap: 8px;
+}
+
+.rename-row input {
+  flex: 1;
+}
+
+.row-label.strong {
+  font-weight: 700;
+}
+
+/* Gray with a reason (3.1): looks off, still takes the tap that explains it. */
+.row-off .row-label,
+.btn-off {
+  color: var(--muted);
+}
+
+.btn-off {
+  border-color: var(--line);
+}
+
+/* A page's fixed main button (talent page Practice now, 5.8 item 11): above the tab bar, does not
+   scroll; the page keeps room for it at the bottom. */
+.fixed-bottom {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: calc(env(safe-area-inset-bottom) + var(--tabbar-h));
+  z-index: 20;
+  padding: 8px 16px;
+  background: var(--bg);
+}
+
+.page:has(> .fixed-bottom) {
+  padding-bottom: 80px;
+}
+
+body:not(.with-tabs) .fixed-bottom {
+  bottom: env(safe-area-inset-bottom);
+}
+
+/* Today's first-time hint under the header. */
+.today-hint {
+  margin: 6px 0 0;
+}
+
+/* ---- Motion (spec 3.3), 1.2.0 ---- */
+
+/* A ring is pressed: 0.94, back on release (100 ms). */
+.ring-btn .ring {
+  transition: transform 100ms ease-out;
+}
+
+.ring-btn:active .ring {
+  transform: scale(0.94);
+}
+
+/* The tapped tab: its label grows to 1.15 and back once. */
+.tab.tab-bump {
+  animation: tab-bump 150ms ease-out;
+}
+
+@keyframes tab-bump {
+  50% {
+    transform: scale(1.15);
+  }
+}
+
+/* A row opens into the big card (250 ms). */
+.grow-in {
+  animation: grow-in 250ms ease-out both;
+  transform-origin: top center;
+}
+
+@keyframes grow-in {
+  from {
+    opacity: 0.4;
+    transform: scaleY(0.4);
+  }
+}
+
+/* Undo: the item flies back from the done line and becomes the big card again (300 ms). */
+.fly-back {
+  animation: fly-back 300ms ease-out both;
+}
+
+@keyframes fly-back {
+  from {
+    opacity: 0;
+    transform: translateY(-40px) scale(0.6);
+  }
+}
+
+/* Numbers that roll one place like an odometer (150 ms). */
+.roll-up,
+.roll-down {
+  display: inline-block;
+  animation: roll-up 150ms ease-out;
+}
+
+.roll-down {
+  animation-name: roll-down;
+}
+
+@keyframes roll-up {
+  from {
+    transform: translateY(60%);
+    opacity: 0;
+  }
+}
+
+@keyframes roll-down {
+  from {
+    transform: translateY(-60%);
+    opacity: 0;
+  }
+}
+
+/* A ring's new piece lights up (300 ms). */
+.ring-lit {
+  animation: ring-lit 300ms ease-out;
+}
+
+@keyframes ring-lit {
+  40% {
+    transform: scale(1.12);
+  }
+}
+
+/* A thin line traced once around a ring (300 ms), then gone. */
+.ring-trace {
+  position: absolute;
+  inset: -4px;
+  width: calc(100% + 8px);
+  height: calc(100% + 8px);
+  pointer-events: none;
+  animation: fade-out 200ms ease-in 320ms both;
+}
+
+.ring-trace circle {
+  fill: none;
+  stroke: var(--fg);
+  stroke-width: 1;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  transform: rotate(-90deg);
+  transform-origin: center;
+  animation: draw 300ms ease-out forwards;
+}
+
+/* The piece of a ring that dropped: gray, then gone (300 ms each). */
+.ring-ghost {
+  position: absolute !important;
+  inset: 0;
+  pointer-events: none;
+  color: var(--muted);
+  animation: ghost-out 600ms ease-in 400ms both;
+}
+
+.ring-ghost .ring-mid {
+  display: none;
+}
+
+@keyframes ghost-out {
+  0% {
+    opacity: 1;
+    filter: none;
+  }
+  50% {
+    opacity: 1;
+    filter: grayscale(1) brightness(0.55);
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* S486 slides down from the top of the card, once that day (250 ms). */
+.slide-down {
+  animation: slide-down 250ms ease-out both;
+}
+
+@keyframes slide-down {
+  from {
+    opacity: 0;
+    transform: translateY(-12px);
+  }
+}
+
+/* New rows slide in: from the top (Feed), from the right (Companions). */
+.slide-in-top {
+  animation: slide-down 250ms ease-out both;
+}
+
+.slide-in-right {
+  animation: slide-in-right 250ms ease-out both;
+}
+
+@keyframes slide-in-right {
+  from {
+    opacity: 0;
+    transform: translateX(40px);
+  }
+}
+
+/* A dot fills once (Talents challenge dots, sleep nights). */
+.dot-fill {
+  display: inline-block;
+  animation: dot-fill 200ms ease-out both;
+}
+
+@keyframes dot-fill {
+  from {
+    opacity: 0.2;
+    transform: scale(0.4);
+  }
+}
+
+/* A newly earned title flips once from its gray side (300 ms). */
+.flip-in {
+  animation: flip-in 300ms ease-out both;
+  transform-origin: center;
+}
+
+@keyframes flip-in {
+  from {
+    transform: perspective(400px) rotateX(90deg);
+    opacity: 0.4;
+  }
+}
+
+/* Something falls into place from above (Room, 250 ms). */
+.fall-in {
+  animation: fall-in 250ms ease-in both;
+}
+
+@keyframes fall-in {
+  from {
+    opacity: 0;
+    transform: translateY(-40px);
+  }
+}
+
+/* A sheet's chosen block slides to its new place (report panel, 150 ms). */
+.seg-btn {
+  transition: background-color 150ms ease-out, color 150ms ease-out;
+}
+
+/* Rest today takes effect: the rest of today fades to gray one row after another (80 ms each). */
+.fade-gray {
+  animation: fade-gray 80ms ease-out both;
+}
+
+@keyframes fade-gray {
+  to {
+    color: var(--muted);
+    opacity: 0.5;
+  }
+}
+
+/* With Reduced: no move, no scale, no drawing; short fades only (3.3). */
+html[data-motion="reduced"] .ring-btn:active .ring,
+html[data-motion="reduced"] .tab.tab-bump {
+  transform: none;
+  animation: none;
+}
+
+html[data-motion="reduced"] .grow-in,
+html[data-motion="reduced"] .fly-back,
+html[data-motion="reduced"] .roll-up,
+html[data-motion="reduced"] .roll-down,
+html[data-motion="reduced"] .slide-down,
+html[data-motion="reduced"] .slide-in-top,
+html[data-motion="reduced"] .slide-in-right,
+html[data-motion="reduced"] .dot-fill,
+html[data-motion="reduced"] .flip-in,
+html[data-motion="reduced"] .fall-in {
+  animation: fade-in 150ms linear both;
+  transform: none;
+}
+
+html[data-motion="reduced"] .ring-lit {
+  animation: none;
+}
+
+html[data-motion="reduced"] .ring-trace circle {
+  animation: none;
+  stroke-dashoffset: 0;
+}
+
+html[data-motion="reduced"] .ring-trace {
+  animation: fade-out 150ms linear 300ms both;
+}
+
+html[data-motion="reduced"] .ring-ghost {
+  animation: fade-out 150ms linear 400ms both;
+}
+
+/* Companion Rank timeline (5.9); the line draws from the left (3.3, 300 ms). */
+.rank-timeline {
+  margin: 8px 0 12px;
+}
+
+.rank-timeline svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.rank-timeline text {
+  font: 600 12px var(--font);
+}
+
+.rt-on {
+  fill: var(--fg);
+}
+
+.rt-off {
+  fill: var(--muted);
+}
+
+.rt-ahead {
+  stroke: var(--muted);
+}
+
+.rt-line {
+  stroke: var(--fg);
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: draw 150ms linear 400ms forwards;
+}
+
+.rt-met {
+  animation-delay: 550ms;
+}
+
+.rt-dot-on {
+  fill: var(--fg);
+}
+
+.rt-dot-off {
+  fill: var(--bg);
+  stroke: var(--muted);
+  stroke-width: 1;
+}
+
+html[data-motion="reduced"] .rt-line {
+  animation: none;
+  stroke-dashoffset: 0;
+}
+
+/* Talent page: the journey's target line draws from the left each time it opens (3.3, 300 ms). */
+.talent-page .jr-line {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: draw 300ms ease-out 400ms forwards;
+}
+
+html[data-motion="reduced"] .talent-page .jr-line {
+  animation: none;
+  stroke-dashoffset: 0;
+}
+
+/* The Ascendant slides up from the bottom (3.3, 300 ms). */
+.slide-up {
+  animation: slide-up 300ms ease-out both;
+}
+
+@keyframes slide-up {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+html[data-motion="reduced"] .slide-up {
+  animation: fade-in 150ms linear both;
+}
+
+.owned-check svg {
+  width: 12px;
+  height: 12px;
+  vertical-align: -1px;
+  margin-right: 2px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+
+.room-art .fall-in {
+  transform-box: fill-box;
+}
+
+/* The new Rank letter stamps down (1.3 to 1, 150 ms). */
+.stamp-in {
+  display: inline-block;
+  animation: stamp-in 150ms ease-out both;
+}
+
+@keyframes stamp-in {
+  from {
+    transform: scale(1.3);
+    opacity: 0.3;
+  }
+}
+
+/* The moon rises from the card's lower edge once; sinks when the night is answered (300 ms). */
+.moon-rise {
+  display: inline-block;
+  animation: moon-rise 300ms ease-out both;
+}
+
+@keyframes moon-rise {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+}
+
+.moon-sink {
+  display: inline-block;
+  animation: moon-sink 300ms ease-in both;
+}
+
+@keyframes moon-sink {
+  to {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+}
+
+html[data-motion="reduced"] .stamp-in,
+html[data-motion="reduced"] .moon-rise {
+  animation: fade-in 150ms linear both;
+}
+
+html[data-motion="reduced"] .moon-sink {
+  animation: fade-out 150ms linear both;
+}
+
+/* The Then·Now line grows to the right (Mastered page after a Check-in, 300 ms). */
+.extend-right {
+  transform-origin: left center;
+  animation: extend-right 300ms ease-out both;
+}
+
+@keyframes extend-right {
+  from {
+    transform: scaleX(0.5);
+  }
+}
+
+html[data-motion="reduced"] .extend-right {
+  animation: none;
+}
+
+/* A segmented control inside a row (Settings → Animations): as wide as its words. */
+.row > .seg {
+  flex: 0 0 auto;
+  margin-left: auto;
+}
+
+.row > .seg .seg-btn {
+  flex: 0 0 auto;
+  padding: 4px 12px;
+  white-space: nowrap;
+}
+
+.card.paper-row {
+  flex-direction: row;
+  align-items: center;
+}
+
+.paper-row .row-main {
+  flex: 1;
+  min-width: 0;
 }

@@ -20,10 +20,21 @@ import {
 } from '../model/today.js';
 import { dirOf, shownTarget, stepToward } from '../model/practice.js';
 import { STAR, challengeEntry } from '../model/challenge.js';
-import { DIMENSIONS, PRACTICE_DIMENSIONS, dimLabel, allRings } from '../model/dims.js';
+import {
+  DIMENSIONS, PRACTICE_DIMENSIONS, dimLabel, allRings, restOn,
+} from '../model/dims.js';
+import { recordDate } from '../model/records.js';
 import { dayPlan, settingFor, settingName } from '../model/anchors.js';
 import { dimIcon, dimRing } from './icons.js';
-import { openSheet, closeSheet } from './widgets.js';
+import {
+  openSheet, closeSheet, closeButton, cancelButton, onLongPress, onPullDown,
+} from './widgets.js';
+import { savedPaper } from './paper.js';
+import { pickHint, hintLine } from './hints.js';
+import {
+  seenOf, markSeen, playLater, traceRing, rollNumber,
+} from './anim.js';
+import { anchorGroupSheet } from './anchors.js';
 import {
   needsSleepQuestion, lastNightKey, targetOf, minutesUntil,
 } from '../model/sleep.js';
@@ -54,7 +65,23 @@ export function rankText(talent) {
 export function focusTalent(talentId) {
   ui.pickedId = talentId;
   ui.filter = null;
+  ui.arrival = { kind: 'pick' };
   app.refresh({ force: true });
+}
+
+/**
+ * How Today is reached next (spec 3.3): 'done' after a practice (dim: the part whose ring grew),
+ * 'undo' after Undo. Played once by the next drawing of Today.
+ */
+export function arriveAtToday(kind, dim = null, id = null) {
+  ui.arrival = { kind, dim, id };
+}
+
+/** Practice now (5.8 item 11): this talent becomes the big card, then Today. */
+export function practiceNow(talentId) {
+  ui.pickedId = talentId;
+  ui.filter = null;
+  app.tab('today');
 }
 
 /** Open Today filtered by a part (Check-up S450, spec 5.20). */
@@ -196,8 +223,10 @@ function ringButton(dim, ring) {
   }
   return el('button', {
     type: 'button',
+    'data-dim': dim,
     class: `ring-btn${ui.filter === dim ? ' on' : ''}`,
     'aria-pressed': ui.filter === dim ? 'true' : 'false',
+    'aria-description': ui.filter === dim ? text('S607') : undefined,
     onclick: () => {
       ui.filter = ui.filter === dim ? null : dim;
       app.refresh({ force: true });
@@ -213,7 +242,7 @@ const blockTheme = () => BLOCK_THEMES.includes(document.documentElement.dataset.
 
 /** The parts panel: one row (icon, name, Lv) per part; a row filters Today, Sleep opens Sleep. */
 function openPartsSheet(rings) {
-  openSheet(el('div', { class: 'group-card' }, DIMENSIONS.map((d) => el('button', {
+  openSheet([el('div', { class: 'group-card' }, DIMENSIONS.map((d) => el('button', {
     type: 'button',
     class: `row row-tap parts-row${ui.filter === d ? ' on' : ''}`,
     onclick: () => {
@@ -228,11 +257,11 @@ function openPartsSheet(rings) {
   },
   el('span', { class: 'feed-icon' }, dimIcon(d)),
   el('span', { class: 'row-label' }, dimLabel(d)),
-  el('span', { class: 'muted num' }, text('S497', { lv: (rings[d] && rings[d].lv) || 0 }))))));
+  el('span', { class: 'muted num' }, text('S497', { lv: (rings[d] && rings[d].lv) || 0 }))))), cancelButton()]);
 }
 
 function ringsBlock(rings) {
-  const node = el('div', { class: 'today-rings' },
+  const node = el('div', { class: `today-rings${ui.filter && !cur.preview ? ' filtering' : ''}` },
     deco('status', raw('L221')),
     orbitArt(rings),
     DIMENSIONS.map((d) => ringButton(d, rings[d])));
@@ -262,7 +291,9 @@ function header(now, rings) {
   const name = cur.preview ? raw('X02') : inUse && inUse.name;
   return el('header', { class: 'today-top' },
     el('div', { class: 'today-head' },
-      el('p', { class: 'muted small today-date' }, cur.preview ? raw('X01') : weekdayDate(now)),
+      cur.preview
+        ? el('p', { class: 'muted small today-date' }, raw('X01'))
+        : el('button', { type: 'button', class: 'muted small today-date date-tap', onclick: () => openWeekPanel(now) }, weekdayDate(now)),
       deco('bigdate', bigDate(now)),
       name && !cur.preview
         ? el('button', { type: 'button', class: 'today-title clip', onclick: () => openTitleSheet() }, name)
@@ -300,11 +331,7 @@ function hintFor(t, now) {
     } else {
       out.push(hintBox(text('S146', { rank: entry.rank === STAR ? 'S' : entry.rank, value }), null, null));
     }
-    const seen = state.player.seenExplanations || [];
-    if (!seen.includes('S185')) {
-      out.push(el('p', { class: 'muted small' }, text('S185')));
-      savePlayer({ ...state.player, seenExplanations: [...seen, 'S185'] });
-    }
+    if (ui.hint === 'S185') out.push(hintLine('S185'));
     return out;
   }
   if (t.plateau && t.plateau.active) {
@@ -571,9 +598,13 @@ function groupNode(g, nextId, now) {
     ? bigCard(i.talent, now)
     : row(i.talent, { onTap: () => focusTalent(i.talent.id) })));
   const isNow = items.some((i) => i.talent.id === nextId);
+  const label = el('p', { class: 'tl-name muted small clip' }, name);
+  // Long press an anchor's name: its sheet (5.1.11). Anytime today cannot be held.
+  if (g.anchor && !cur.preview) {
+    onLongPress(label, () => anchorGroupSheet(g.anchor.id, dayType(now), () => app.refresh({ force: true })));
+  }
   return el('div', { class: `tl-group${isNow ? ' tl-now' : ''}` },
-    stop(isNow ? 'now' : 'later'),
-    el('p', { class: 'tl-name muted small clip' }, name), ...nodes);
+    stop(isNow ? 'now' : 'later'), label, ...nodes);
 }
 
 function stateCard(mode) {
@@ -692,6 +723,62 @@ export function openTomorrow(now) {
   ]);
 }
 
+// ---- This week (5.1.10): tap the date in the header ----
+
+const PAPER_ICON = '<rect x="4" y="5" width="16" height="14" rx="1" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M7 9h10M7 12h10M7 15h6" stroke="currentColor" stroke-width="1.5" fill="none"/>';
+
+/**
+ * This week: today's paper (when one came out today), the 7 days Sunday to Saturday (a dot
+ * filled on a day with any practice, hollow without, fainter ahead; today framed; a rest day's
+ * dot crossed), S520 and Close. A day up to today opens it in History; tomorrow opens Tomorrow.
+ */
+export function openWeekPanel(now = new Date()) {
+  const sunday = addDays(startOfDay(now), -now.getDay());
+  const today = dateKey(now);
+  const days = new Set(state.sessions.map((r) => recordDate(r)));
+  const L55 = raw('L55');
+  let practiced = 0;
+  const cells = Array.from({ length: 7 }, (_, i) => {
+    const d = addDays(sunday, i);
+    const k = dateKey(d);
+    const done = days.has(k);
+    if (done && k <= today) practiced += 1;
+    const ahead = k > today;
+    const rest = restOn(state, k);
+    const tomorrow = k === dateKey(addDays(startOfDay(now), 1));
+    const tap = !ahead ? () => { closeSheet({ instant: true }); app.historyDay(k); }
+      : (tomorrow ? () => { closeSheet({ instant: true }); openTomorrow(now); } : null);
+    return el(tap ? 'button' : 'div', {
+      type: tap ? 'button' : undefined,
+      class: `wk-cell${k === today ? ' is-today' : ''}${ahead ? ' ahead' : ''}`,
+      onclick: tap,
+      'aria-label': `${weekdayDate(d)}`,
+    },
+    el('span', { class: 'muted small' }, L55[3 + i].slice(0, 1)),
+    el('span', { class: 'num' }, String(d.getDate())),
+    el('span', { class: `wk-dot${done && !ahead ? ' on' : ''}${rest ? ' rest' : ''}`, 'aria-hidden': 'true' }));
+  });
+  const paper = savedPaper(now);
+  const head = paper && paper.items.find((i) => i.slot === 'headline');
+  const paperRow = paper ? el('button', {
+    type: 'button',
+    class: 'card paper-row',
+    onclick: () => { closeSheet({ instant: true }); app.paperAgain(); },
+  },
+  svg(PAPER_ICON),
+  el('span', { class: 'row-main' },
+    el('span', { class: 'row-label' }, raw('L266')),
+    el('span', { class: 'row-sub muted small clip' }, text('S606', { n: fmtNumber(paper.issue, true), headline: head ? head.title : '' }))),
+  chev()) : null;
+  openSheet([
+    el('h2', { class: 'sheet-title' }, raw('L218')),
+    paperRow,
+    el('div', { class: 'wk-row' }, cells),
+    el('p', { class: 'muted small' }, text('S520', { n: practiced })),
+    closeButton(),
+  ]);
+}
+
 // ---- Filter by a ring (5.1.3) ----
 
 function anchorOf(t, now) {
@@ -699,22 +786,41 @@ function anchorOf(t, now) {
   return settingName(state, settingFor(t, dayType(now)), afterLabel) || raw('L189')[2];
 }
 
+/** One small card of the filtered list: name, gray "anchor · Rank" (or the reason), target. */
+function filterCard(t, now, { done = false, reason = null } = {}) {
+  const value = fmtValue(t, shownTarget(t));
+  return el('button', {
+    type: 'button',
+    class: `card filter-card${done ? ' tl-done' : ''}`,
+    onclick: () => focusTalent(t.id),
+  },
+  el('span', { class: 'filter-main' },
+    el('span', { class: 'talent-name clip' }, done ? '✓ ' : null, t.name),
+    el('span', { class: 'muted small clip' }, `${reason || anchorOf(t, now)} · ${rankText(t)}`)),
+  value ? el('span', { class: 'num filter-value' }, value) : null);
+}
+
+/** Why an Active talent is not on today (5.1.3, L268): Off on weekends / weekdays, Rest day. */
+function notTodayReason(now, rest) {
+  const L268 = raw('L268');
+  if (rest) return L268[2];
+  return dayType(now) === 'weekend' ? L268[0] : L268[1];
+}
+
+/**
+ * Today filtered by a part (5.1.3): its head with ×, S410; Today (the part's talents planned
+ * today); Not today (its Active talents not planned today, with the reason; S608 under them);
+ * then S411. Tapping one makes it the big card and shows the whole timeline again.
+ */
 function filtered(plan, now) {
   const dim = ui.filter;
-  const list = plan.groups.flatMap((g) => g.items).filter((i) => i.talent.dimension === dim);
-  const cards = list.map(({ talent: t }) => {
-    const done = doneToday(state, t.id, now);
-    const value = fmtValue(t, shownTarget(t));
-    return el('button', {
-      type: 'button',
-      class: `card filter-card${done ? ' tl-done' : ''}`,
-      onclick: () => focusTalent(t.id),
-    },
-    el('span', { class: 'filter-main' },
-      el('span', { class: 'talent-name clip' }, done ? '✓ ' : null, t.name),
-      el('span', { class: 'muted small clip' }, `${anchorOf(t, now)} · ${rankText(t)}`)),
-    value ? el('span', { class: 'num filter-value' }, value) : null);
-  });
+  const L267 = raw('L267');
+  const rest = plan.mode === 'rest';
+  const list = rest ? [] : plan.groups.flatMap((g) => g.items).filter((i) => i.talent.dimension === dim);
+  const planned = new Set(list.map((i) => i.talent.id));
+  const others = state.talents.filter((t) => t.role === 'active' && t.dimension === dim && !planned.has(t.id));
+  const today = list.map(({ talent: t }) => filterCard(t, now, { done: doneToday(state, t.id, now) }));
+  const reason = notTodayReason(now, rest);
   return [
     el('div', { class: 'filter-head' },
       el('span', { class: 'filter-title' }, dimIcon(dim), ' ', dimLabel(dim)),
@@ -722,10 +828,14 @@ function filtered(plan, now) {
         type: 'button', class: 'icon-btn', 'aria-label': raw('L195'), onclick: () => { ui.filter = null; app.refresh({ force: true }); },
       }, '×')),
     el('p', { class: 'muted small' }, text('S410')),
-    ...cards,
+    today.length ? el('p', { class: 'tl-name muted small' }, L267[0]) : null,
+    ...today,
+    others.length ? el('p', { class: 'tl-name muted small' }, L267[1]) : null,
+    ...others.map((t) => filterCard(t, now, { reason })),
+    others.length ? el('p', { class: 'muted small' }, text('S608')) : null,
     el('button', { type: 'button', class: 'row row-tap filter-history', onclick: () => app.dimension(dim) },
       el('span', { class: 'row-label' }, text('S411', { dimension: dimLabel(dim) }))),
-  ];
+  ].filter(Boolean);
 }
 
 // ---- Bottom buttons (always for the big card) ----
@@ -805,7 +915,7 @@ function build(plan, now, rings, { fresh = true } = {}) {
   const timeline = el('div', { class: 'timeline', 'aria-label': raw('L55')[0] });
   const add = (node) => { if (node) timeline.append(node); };
   const ask = sleepAskPlace(plan, now);
-  if (ui.filter && !cur.preview && plan.mode !== 'rest') {
+  if (ui.filter && !cur.preview) {
     filtered(plan, now).forEach(add);
   } else {
     if (ask) add(sleepQuestion(now, { inline: ask === 'inline' }));
@@ -818,6 +928,10 @@ function build(plan, now, rings, { fresh = true } = {}) {
     } else {
       add(stateCard(plan.mode));
       const nextId = ask === 'bottom' ? null : plan.next && plan.next.id;
+      // A talent picked from outside today's plan (Other talent, Not today, Practice now: 5.1.4,
+      // 5.1.3, 5.8) is the big card too; it has no anchor today, so it stands first, unnamed.
+      const planned = plan.groups.some((g) => g.items.some((i) => i.talent.id === nextId));
+      if (nextId && !planned) add(el('div', { class: 'tl-group tl-now' }, stop('now'), bigCard(plan.next, now)));
       for (const g of plan.groups) add(groupNode(g, nextId, now));
       if (!['empty', 'allResting'].includes(plan.mode)) {
         add(tonight(now, { big: plan.mode === 'allDone' && !ask }));
@@ -825,8 +939,12 @@ function build(plan, now, rings, { fresh = true } = {}) {
       }
     }
   }
+  // At the top of the timeline, pull down: Tomorrow (5.1.5).
+  if (!cur.preview) onPullDown(timeline, () => openTomorrow(new Date()));
   return el('section', { class: `today${fresh ? ' fade-in' : ''}` },
     header(now, rings),
+    // First return to Today after the first practice: S515 under the header (3.1).
+    !cur.preview && ui.hint === 'S515' ? hintLine('S515', 'today-hint') : null,
     el('div', { class: 'timeline-wrap' }, timeline),
     bottom(plan, now, ask));
 }
@@ -859,6 +977,11 @@ export function renderToday(root, { refresh = false } = {}) {
   easeMissedTalents(now);
   const plan = todayPlan(state, now, ui.pickedId);
   const rings = allRings(state, now);
+  // One first-time hint per opening of Today (3.1): S185 by the open challenge, S515 under the header.
+  ui.hint = pickHint('tab:today', [
+    plan.next && challengeEntry(state, plan.next, now) ? 'S185' : null,
+    state.sessions.length ? 'S515' : null,
+  ]);
   const section = build(plan, now, rings, { fresh: !refresh });
   // "in 45 min" is left out of the comparison: a new minute only swaps those words (5.1 item 2.5).
   const soon = section.querySelector('.bed-soon');
@@ -873,13 +996,110 @@ export function renderToday(root, { refresh = false } = {}) {
   }
   ui.signature = signature;
   mount(root, section);
-  // The next talent comes into view (spec 3.3).
+  const wait = playArrival(section, plan, now);
+  // The next talent comes into view (spec 3.3): after the card has moved; a refresh keeps its place.
   const big = section.querySelector('.card-big');
   if (big && big.scrollIntoView) {
-    // A new Today scrolls smoothly 1 s after it appears (spec 3.3); a refresh keeps its place.
-    if (refresh) big.scrollIntoView({ block: 'nearest', behavior: 'auto' });
-    else setTimeout(() => { if (big.isConnected) big.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, CONFIG.animDelayMs);
+    if (refresh && !wait) big.scrollIntoView({ block: 'nearest', behavior: 'auto' });
+    else setTimeout(() => { if (big.isConnected) big.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, CONFIG.animDelayMs + wait);
   }
+  playOnce(section, plan, now, rings);
+}
+
+/**
+ * The way here (3.3), after the 0.4 s wait. Done: the done line's number rolls up, the next item
+ * opens into the big card, the ring of that part lights its new piece. Undo: the reverse (the
+ * number rolls down, the card comes back). A tapped row opens into the big card. Returns how
+ * long the moves take (ms) so the scroll waits for them.
+ */
+function playArrival(section, plan, now) {
+  const a = ui.arrival;
+  ui.arrival = null;
+  if (!a) return 0;
+  const big = section.querySelector('.card-big');
+  const count = section.querySelector('.tl-fold');
+  if (a.kind === 'pick') {
+    playLater(big, 'grow-in', 0);
+    return 0;
+  }
+  if (a.kind === 'undo') {
+    rollNumber(count, 'down');
+    playLater(big, 'fly-back');
+    return 300;
+  }
+  if (a.kind === 'rank') {
+    // Back from a passed challenge: the new Rank letter stamps down on its card (1.3 to 1, 150 ms).
+    if (plan.next && plan.next.id === a.id && big) playLater(big.querySelector('.card-rank'), 'stamp-in');
+    if (a.dim) playLater(section.querySelector(`.ring-btn[data-dim="${a.dim}"] .ring`), 'ring-lit', CONFIG.animDelayMs + 150);
+    return 300;
+  }
+  rollNumber(count, 'up');
+  playLater(big, 'grow-in', CONFIG.animDelayMs + 300);
+  if (a.dim) playLater(section.querySelector(`.ring-btn[data-dim="${a.dim}"] .ring`), 'ring-lit', CONFIG.animDelayMs + 600);
+  // All done: the moon of the In bed by card rises once (300 ms).
+  if (plan.mode === 'allDone') playLater(section.querySelector('.card-bed .dim-icon-wrap'), 'moon-rise', CONFIG.animDelayMs + 300);
+  void now;
+  return 600;
+}
+
+/**
+ * Animations that play once (4.1 animSeen): the S486 box slides down the first time that day; on
+ * the day a talent stepped back its target rolls down one place; the day after a rest day the
+ * kept rings get a thin line traced around them; a ring whose Lv dropped today fades that piece.
+ */
+function playOnce(section, plan, now, rings) {
+  if (cur.preview) return;
+  const day = dateKey(now);
+  const patch = {};
+  const big = section.querySelector('.card-big');
+  const t = plan.next;
+  if (big && t) {
+    const box = big.querySelector('.warn-box');
+    const warn = seenOf('warnSlide') || {};
+    if (box && !(warn.date === day && (warn.ids || []).includes(t.id))) {
+      playLater(box, 'slide-down');
+      patch.warnSlide = { date: day, ids: [...(warn.date === day ? warn.ids || [] : []), t.id] };
+    }
+    const back = seenOf('stepBackSeen') || {};
+    if (t.awayEasedAt === day && !(back.date === day && (back.ids || []).includes(t.id))) {
+      rollNumber(big.querySelector('.target-num'), 'down');
+      patch.stepBackSeen = { date: day, ids: [...(back.date === day ? back.ids || [] : []), t.id] };
+    }
+  }
+  // The day after a rest day: the rings that were kept.
+  const yesterday = dateKey(addDays(startOfDay(now), -1));
+  if (restOn(state, yesterday) && seenOf('ringHoldSeen') !== day) {
+    for (const d of PRACTICE_DIMENSIONS) {
+      if ((rings[d].lv || 0) > 0) traceRing(section.querySelector(`.ring-btn[data-dim="${d}"] .ring`));
+    }
+    patch.ringHoldSeen = day;
+  }
+  // A ring's Lv dropped since it was last seen (6.21): the dropped piece fades out, once that day.
+  const lvSeen = seenOf('lvDropSeen') || {};
+  const lvNow = {};
+  for (const d of DIMENSIONS) {
+    lvNow[d] = rings[d].lv || 0;
+    const before = lvSeen.lv ? lvSeen.lv[d] : undefined;
+    if (before !== undefined && before > lvNow[d] && lvSeen.date !== day) {
+      const ring = section.querySelector(`.ring-btn[data-dim="${d}"] .ring`)
+        || section.querySelector(`.today-rings .ring[aria-label^="${dimLabel(d)}"]`);
+      if (ring) ring.append(ghostPiece(d, rings[d], before));
+    }
+  }
+  if (lvSeen.date !== day || JSON.stringify(lvSeen.lv) !== JSON.stringify(lvNow)) patch.lvDropSeen = { date: day, lv: lvNow };
+  if (Object.keys(patch).length) markSeen(patch);
+}
+
+/** The piece of a ring that dropped: drawn over it, it turns gray and fades away (3.3, 300 ms). */
+function ghostPiece(dim, ring, before) {
+  const ghost = dimRing(dim, { lv: before, progress: 0 });
+  ghost.classList.add('ring-ghost');
+  ghost.removeAttribute('role');
+  ghost.removeAttribute('aria-label');
+  ghost.setAttribute('aria-hidden', 'true');
+  void ring;
+  setTimeout(() => ghost.remove(), CONFIG.animDelayMs + 700);
+  return ghost;
 }
 
 export function forgetTodaySignature() {

@@ -5,7 +5,7 @@
 // inside a small frame that carries the app's CSS and that theme, so it looks exactly like Today
 // in that theme.
 
-import { el, mount } from '../dom.js';
+import { el, mount, svg } from '../dom.js';
 import { text, raw } from '../text.js';
 import { ITEMS } from '../strings.js';
 import { CONFIG } from '../config.js';
@@ -17,6 +17,9 @@ import { effectSvg } from './effects.js';
 import { backButton } from './widgets.js';
 import { todayPreview } from './today.js';
 import { app } from './app.js';
+import { countUp } from './anim.js';
+
+const CHECK_ART = '<path class="check-path" d="M5 12.5l4.5 4.5L19 7.5"/>';
 
 /** Apply a theme to the whole app right away. */
 export function applyTheme(code) {
@@ -123,9 +126,13 @@ function status(item) {
   return item.name;
 }
 
+// The last purchase, shown on the Appearance page when it is next drawn (3.3).
+let bought = null;
+
 async function buy(item) {
   const p = state.player;
   if ((p.mana || 0) < item.price) return;
+  bought = { code: item.code, from: p.mana || 0 };
   await savePlayer({ ...p, mana: p.mana - item.price, owned: { ...p.owned, [item.kind]: [...owned(item.kind), item.code] } });
 }
 
@@ -197,7 +204,9 @@ function tile(items, i) {
   const item = items[i];
   return el('button', { type: 'button', class: `preview-tile${isInUse(item) ? ' in-use' : ''}`, onclick: () => openPreview(item.swipe ? items : [item], item.swipe ? i : 0) },
     item.tile(),
-    el('span', { class: 'tile-name small muted' }, status(item)));
+    bought && bought.code === item.code && isOwned(item) && !isInUse(item)
+      ? el('span', { class: 'tile-name small muted' }, `${item.name} · `, el('span', { class: 'owned-check' }, svg(CHECK_ART)), raw('L171'))
+      : el('span', { class: 'tile-name small muted' }, status(item)));
 }
 
 function itemGroup(title, price, items, columns) {
@@ -235,8 +244,13 @@ export function renderAppearance(root) {
 
   mount(root, el('section', { class: 'page fade-in' },
     el('div', { class: 'page-top' }, backButton(() => app.back())),
-    el('h1', { class: 'page-title' }, raw('L82')[4]),
-    el('p', { class: 'muted' }, text('S267', { n: state.player.mana || 0 })),
+    el('h1', { class: 'page-title' }, raw('L82')[3]),
+    el('p', { class: 'muted mana-left' }, text('S267', { n: state.player.mana || 0 })),
     itemGroup(L68[0], prices.theme, themes, 2),
     itemGroup(L68[1], prices.finishEffect, effects, 3)));
+  // After a purchase: the Mana counts down; the ✓ before Owned draws (3.3, 300 ms). Once.
+  if (bought) {
+    countUp(root.querySelector('.mana-left'), bought.from, state.player.mana || 0, 300, { fmt: (n) => text('S267', { n }) });
+    bought = null;
+  }
 }

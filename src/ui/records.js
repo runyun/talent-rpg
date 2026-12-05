@@ -10,8 +10,10 @@ import { fmtValue } from '../format.js';
 import { state, talentById, deleteRecord } from '../store.js';
 import { recordDate } from '../model/records.js';
 import {
-  backButton, group, openSheet, closeSheet, swipeRow, onLongPress,
+  backButton, group, openSheet, closeSheet, swipeRow, onLongPress, cancelButton, foldAway,
 } from './widgets.js';
+import { pickHint, hintLine } from './hints.js';
+import { DIMENSIONS, dimLabel } from '../model/dims.js';
 import { app } from './app.js';
 import { dimIcon } from './icons.js';
 import { editNight } from './sleep.js';
@@ -21,6 +23,21 @@ import { fmtOff, targetOf } from '../model/sleep.js';
 
 let monthShown = null; // 'YYYY-MM'
 let dayShown = null;
+let filterShown = 'all'; // 'all' | a part | a talent id (5.15); back to All when History opens anew
+
+/** History opens anew: All, this month, no day picked. */
+export function resetHistory() {
+  filterShown = 'all';
+  monthShown = null;
+  dayShown = null;
+}
+
+/** History opens on one day (This week panel, 5.1.10). */
+export function showHistoryDay(key) {
+  resetHistory();
+  monthShown = key.slice(0, 7);
+  dayShown = key;
+}
 
 /** One line for a record (S258-S261, S287, S288). */
 export function historyLine(r) {
@@ -40,18 +57,49 @@ export function historyLine(r) {
   }
 }
 
+/** Does a record belong to the filter? */
+function inFilter(r) {
+  if (filterShown === 'all') return true;
+  const t = talentById(r.talentId);
+  if (!t) return false;
+  return filterShown === t.id || filterShown === t.dimension;
+}
+
+/** The capsules (5.15): All, the five parts, then every talent (Dormant and Mastered too). */
+function filterBar() {
+  const chip = (value, ...label) => el('button', {
+    type: 'button',
+    class: `chip${filterShown === value ? ' on' : ''}`,
+    'aria-pressed': filterShown === value ? 'true' : 'false',
+    onclick: () => {
+      filterShown = value;
+      app.refresh();
+    },
+  }, ...label);
+  return el('div', { class: 'chip-bar', role: 'group' },
+    chip('all', raw('L231')),
+    DIMENSIONS.map((d) => chip(d, dimIcon(d), ' ', dimLabel(d))),
+    state.talents.map((t) => chip(t.id, t.name)));
+}
+
 export function renderHistory(root) {
   const now = new Date();
   if (!monthShown) monthShown = dateKey(now).slice(0, 7);
   const [y, m] = monthShown.split('-').map(Number);
   const first = new Date(y, m - 1, 1);
+  const sleepToo = filterShown === 'all' || filterShown === 'sleep';
   const days = new Map();
   for (const r of state.sessions) {
+    if (!inFilter(r)) continue;
     const k = recordDate(r);
     if (!days.has(k)) days.set(k, []);
     days.get(k).push(r);
   }
-  const monthDays = [...days.keys()].filter((k) => k.startsWith(monthShown)).length;
+  // Sleep: only All and Sleep count the nights.
+  const nightDays = new Set();
+  if (filterShown === 'sleep') for (const k of state.nights.keys()) nightDays.add(k);
+  const marked = (k) => days.has(k) || nightDays.has(k);
+  const monthDays = [...new Set([...days.keys(), ...nightDays])].filter((k) => k.startsWith(monthShown)).length;
   const go = (delta) => {
     const d = new Date(y, m - 1 + delta, 1);
     monthShown = dateKey(d).slice(0, 7);
@@ -65,7 +113,7 @@ export function renderHistory(root) {
     const k = dateKey(d);
     cells.push(el('button', {
       type: 'button',
-      class: `day-cell num${days.has(k) ? ' done' : ''}${k === dateKey(now) ? ' is-today' : ''}${k === dayShown ? ' on' : ''}`,
+      class: `day-cell num${marked(k) ? ' done' : ''}${k === dateKey(now) ? ' is-today' : ''}${k === dayShown ? ' on' : ''}`,
       onclick: () => { dayShown = k; app.refresh(); },
     }, String(d.getDate())));
   }
@@ -77,12 +125,21 @@ export function renderHistory(root) {
     const content = el('div', { class: 'row history-row' },
       t && t.dimension ? el('span', { class: 'muted history-icon' }, dimIcon(t.dimension, { label: true })) : null,
       el('span', { class: 'row-label' }, line));
-    const sw = swipeRow(content, [{ label: raw('L16'), onClick: () => { sw.close(); deleteSheet(r); } }]);
-    onLongPress(content, () => deleteSheet(r));
+    const sw = swipeRow(content, [{ label: raw('L16'), onClick: () => { sw.close(); deleteSheet(r, sw.node); } }]);
+    onLongPress(content, () => deleteSheet(r, sw.node));
     return sw.node;
-  }) : [];
-  if (dayShown) rows.push(sleepRow(dayShown, now));
-  const picked = dayShown && rows.some(Boolean) ? group(monthDay(fromDateKey(dayShown)), rows) : null;
+  }).filter(Boolean) : [];
+  const swipeable = rows.length > 0;
+  if (dayShown && sleepToo) rows.push(sleepRow(dayShown, now));
+  // First time a row that swipes is on screen: S517 above its group (3.1).
+  const hint = swipeable ? pickHint('history', ['S517']) : null;
+  const picked = dayShown && rows.some(Boolean)
+    ? el('div', {}, hint === 'S517' ? hintLine('S517') : null, group(monthDay(fromDateKey(dayShown)), rows))
+    : null;
+  // Nothing this month (3.1 empty state): S521 and Go to Today.
+  const empty = monthDays === 0 ? el('div', { class: 'empty-state' },
+    el('p', { class: 'muted' }, text('S521')),
+    el('button', { type: 'button', class: 'btn btn-outline', onclick: () => app.home() }, raw('L233')[0])) : null;
   mount(root, el('section', { class: 'page fade-in' },
     el('div', { class: 'page-top' }, backButton(() => app.back())),
     el('div', { class: 'page-head page-head-split' },
@@ -91,7 +148,9 @@ export function renderHistory(root) {
         el('button', { type: 'button', class: 'icon-btn', onclick: () => go(-1) }, '‹'),
         el('button', { type: 'button', class: 'icon-btn', onclick: () => go(1) }, '›'))),
     el('p', { class: 'muted small' }, text('S59', { count: monthDays })),
+    filterBar(),
     el('div', { class: 'month-grid' }, [7, 1, 2, 3, 4, 5, 6].map((d) => el('span', { class: 'muted small month-head' }, weekdayLetter(d))), cells),
+    empty,
     picked));
 }
 
@@ -112,8 +171,8 @@ function sleepRow(key, now) {
     right ? el('span', { class: 'row-value muted num' }, right) : null);
 }
 
-/** Delete this practice? (S329, S328): Delete or Cancel. */
-function deleteSheet(r) {
+/** Delete this practice? (S329, S328): Delete or Cancel. The row folds away (3.3). */
+function deleteSheet(r, rowNode = null) {
   openSheet([
     el('h2', { class: 'sheet-title' }, text('S329')),
     el('p', {}, text('S328')),
@@ -124,9 +183,10 @@ function deleteSheet(r) {
         e.currentTarget.disabled = true;
         await deleteRecord(r.id);
         closeSheet({ instant: true });
+        await foldAway(rowNode);
         app.refresh();
       },
     }, raw('L16')),
-    el('button', { type: 'button', class: 'btn btn-text-wide', onclick: () => closeSheet() }, raw('L03')),
+    cancelButton(),
   ]);
 }

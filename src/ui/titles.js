@@ -10,9 +10,10 @@ import {
   checkTitles, titleFeedItems, titleList, titleCount, earnedAt, TITLE_GROUPS,
 } from '../model/titles.js';
 import {
-  backButton, segmented, openSheet, closeSheet,
+  backButton, segmented, openSheet, closeSheet, closeButton,
 } from './widgets.js';
 import { app } from './app.js';
+import { seenOf, markSeen, playLater } from './anim.js';
 
 /** Check the titles now; save and return how many were earned. */
 export async function awardTitles(now = new Date()) {
@@ -65,7 +66,7 @@ export function renderTitles(root) {
       const body = el('span', { class: 'row-main' }, lines);
       if (!t.earned) return el('div', { class: 'row title-row' }, body);
       return el('button', {
-        type: 'button', class: 'row row-tap title-row', 'aria-pressed': inUse === t.id ? 'true' : 'false', onclick: () => pick(t.id),
+        type: 'button', class: 'row row-tap title-row', 'data-title': t.id, 'aria-pressed': inUse === t.id ? 'true' : 'false', onclick: () => pick(t.id),
       }, body);
     });
     return el('section', { class: 'group' },
@@ -80,7 +81,18 @@ export function renderTitles(root) {
     el('h1', { class: 'page-title' }, raw('L82')[2]),
     el('p', { class: 'muted small' }, text('S427', { x, y })),
     seg.node,
+    // Earned is 0 (3.1 empty state): S523 and See all.
+    view === 'earned' && x === 0 ? el('div', { class: 'empty-state' },
+      el('p', { class: 'muted' }, text('S523')),
+      el('button', { type: 'button', class: 'btn btn-outline', onclick: () => { view = 'all'; app.refresh(); } }, raw('L233')[2])) : null,
     ...groups));
+  // A title earned and not yet seen here turns over once (3.3: from gray to earned, 300 ms).
+  const seenIds = seenOf('titlesSeen');
+  const earnedIds = list.filter((t) => t.earned).map((t) => t.id);
+  if (seenIds) {
+    for (const id of earnedIds.filter((x) => !seenIds.includes(x))) playLater(root.querySelector(`[data-title="${id}"]`), 'flip-in');
+  }
+  if (!seenIds || earnedIds.some((x) => !seenIds.includes(x))) markSeen({ titlesSeen: earnedIds });
 }
 
 // ---- The title in use, tapped on Today (5.1.7) ----
@@ -105,5 +117,6 @@ export function openTitleSheet() {
         app.titles();
       },
     }, el('span', { class: 'row-label' }, text('S423', { x, y }))),
+    closeButton(),
   ].filter(Boolean));
 }

@@ -12,7 +12,7 @@ import {
   anchorList, dropAnchor, makesLoop, settingFor, settingName,
 } from '../model/anchors.js';
 import {
-  openSheet, closeSheet, segmented, toggle, textInput, onLongPress, confirmDeleteButton,
+  openSheet, closeSheet, segmented, toggle, textInput, onLongPress, confirmDeleteButton, cancelButton,
 } from './widgets.js';
 
 const afterLabel = (name) => text('L188', { talent: name }, 1);
@@ -180,7 +180,7 @@ function pageList(draft, type, repaint) {
           disabled: c.loop,
           onTap: () => { draft.set(type, { kind: 'after', talentId: c.talent.id }); closeSheet(); repaint(); },
         }))),
-        el('button', { type: 'button', class: 'btn btn-text-wide', onclick: () => closeSheet() }, raw('L03')),
+        cancelButton(),
       ]);
     },
   },
@@ -346,5 +346,76 @@ export function anchorSheet(talent, onSaved, { type: startType = 'weekday' } = {
     seg.node,
     body,
     save,
+    cancelButton(),
+  ]);
+}
+
+/**
+ * An anchor group's sheet (spec 5.1.11; long press its name on Today): the anchor's name as the
+ * title, Rename (one line and Save), and the order of today's day type (drag ≡; the same order
+ * as the anchor sheet 5.8.5) with this anchor in bold; Save keeps the order. onSaved() after a change.
+ */
+export function anchorGroupSheet(anchorId, type, onSaved) {
+  const stored = state.anchors.find((a) => a.id === anchorId);
+  if (!stored) return;
+  const key = type === 'weekend' ? 'weekendOrder' : 'weekdayOrder';
+  const title = el('h2', { class: 'sheet-title' }, stored.name);
+  const renameBox = el('div', { class: 'group-card' });
+  const paintRename = () => {
+    renameBox.replaceChildren(el('button', {
+      type: 'button',
+      class: 'row row-tap',
+      onclick: () => {
+        const input = textInput(stored.name, { maxlength: 40, enterkeyhint: 'done' });
+        const saveName = async () => {
+          const v = input.value.trim();
+          if (!v) return;
+          const latest = state.anchors.find((a) => a.id === anchorId);
+          await saveAnchors([{ ...latest, name: v }]);
+          title.textContent = v;
+          list.querySelector(`[data-id="${anchorId}"] .row-label`).textContent = v;
+          paintRename();
+          onSaved();
+        };
+        input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); saveName(); } });
+        renameBox.replaceChildren(el('div', { class: 'row rename-row' }, input,
+          el('button', { type: 'button', class: 'btn btn-small', onclick: saveName }, raw('L21'))));
+        input.focus();
+      },
+    }, el('span', { class: 'row-label' }, raw('L18')), el('span', { class: 'chev muted', 'aria-hidden': 'true' }, '›')));
+  };
+  paintRename();
+  const list = el('div', { class: 'group-card anchor-list' }, anchorList(state, type).map((a) => {
+    const row = el('div', { class: 'row', 'data-id': a.id },
+      el('span', { class: 'drag-handle muted', 'aria-hidden': 'true' }, '≡'),
+      el('span', { class: `row-label${a.id === anchorId ? ' strong' : ''}` }, a.name));
+    return row;
+  }));
+  let order = null;
+  makeDraggable(list, (ids) => { order = ids; });
+  const save = el('button', {
+    type: 'button',
+    class: 'btn btn-primary btn-main',
+    onclick: async () => {
+      save.disabled = true;
+      if (order) {
+        const changed = [];
+        order.forEach((id, i) => {
+          const a = state.anchors.find((x) => x.id === id);
+          if (a && a[key] !== i) changed.push({ ...a, [key]: i });
+        });
+        if (changed.length) await saveAnchors(changed);
+      }
+      closeSheet();
+      onSaved();
+    },
+  }, raw('L21'));
+  openSheet([
+    title,
+    renameBox,
+    el('h3', { class: 'group-title' }, text('S525', { daytype: `${raw('L194')[type === 'weekend' ? 1 : 0]}s` })),
+    list,
+    save,
+    cancelButton(),
   ]);
 }

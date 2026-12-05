@@ -1,6 +1,6 @@
 // World tab (spec 5.4), Me tab (5.5) and Settings (5.10).
 
-import { el, mount } from '../dom.js';
+import { el, mount, svg } from '../dom.js';
 import { text, raw } from '../text.js';
 import { APP_VERSION } from '../version.js';
 import { ITEMS } from '../strings.js';
@@ -9,10 +9,14 @@ import { roomCard } from './room.js';
 import { dateKey } from '../time.js';
 import { DIMENSIONS, dimLabel, allRings } from '../model/dims.js';
 import { titleCount } from '../model/titles.js';
-import { dimRing } from './icons.js';
-import { checkupData } from './checkup.js';
-import { reviewCount } from './periods.js';
-import { copyData } from './copyData.js';
+import { dimRing, MANA_ICON } from './icons.js';
+import { fmtNumber } from '../format.js';
+import {
+  countUp, markSeen, seenOf, playLater,
+} from './anim.js';
+import { CONFIG } from '../config.js';
+import { copyData, shareData } from './copyData.js';
+import { applyMotion } from '../motion.js';
 import {
   state, saveSettings, addMetric, resetAllData,
 } from '../store.js';
@@ -21,7 +25,7 @@ import {
   renderVaultSection, luckyLabel, luckyNumbersSheet, vaultVisible,
 } from './vault.js';
 import {
-  backButton, group, navRow, infoRow, toggle, openSheet, closeSheet, showNote, segmented,
+  backButton, group, navRow, infoRow, toggle, openSheet, closeSheet, showNote, segmented, explain, cancelButton,
 } from './widgets.js';
 import { app } from './app.js';
 
@@ -43,11 +47,37 @@ export function renderWorld(root) {
   let body;
   if (worldView === 'vault') body = renderVaultSection();
   else if (worldView === 'companions') body = renderCompanionsSection();
-  else body = renderFeedSection();
+  else body = renderFeedSection(() => { worldView = 'companions'; app.refresh(); });
   mount(root, el('div', { class: 'tab-page fade-in' },
     el('header', { class: 'page-head-tab' }, el('h1', { class: 'big-title' }, raw('L81')[2])),
     seg ? seg.node : null,
     body));
+  worldMotion(root);
+}
+
+/**
+ * World (3.3), since it was last opened: new Feed items slide in from the top (animSeen.feedAt);
+ * the Vault pool counts up from the number seen last (animSeen.poolSeen; a smaller one just shows).
+ */
+function worldMotion(root) {
+  const now = new Date();
+  if (worldView === 'feed') {
+    const last = seenOf('feedAt');
+    const at = `${dateKey(now)} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    if (last) {
+      [...root.querySelectorAll('.feed-item[data-at]')].filter((r) => r.dataset.at > last)
+        .forEach((r, i) => playLater(r, 'slide-in-top', CONFIG.animDelayMs + i * 60));
+    }
+    if (last !== at) markSeen({ feedAt: at });
+  }
+  if (worldView === 'vault') {
+    const node = root.querySelector('.pool-num');
+    if (!node) return;
+    const pool = Number(node.textContent) || 0;
+    const last = seenOf('poolSeen');
+    if (typeof last === 'number' && last < pool) countUp(node, last, pool, 300, { fmt: (n) => String(n) });
+    if (last !== pool) markSeen({ poolSeen: pool });
+  }
 }
 
 /** Open World on the Vault (S183 on the finish screen). */
@@ -64,8 +94,8 @@ export function disclosed(what) {
 
 /**
  * Features that appear with progress (spec 5.5): Mana (with Room and Appearance) once any Mana
- * was earned, Titles once a title was earned. Check-up and Monthly reviews are marked by their
- * screens. Returns the new player or null.
+ * was earned, Titles once a title was earned, Coach report after the first practice. Monthly
+ * reviews are marked by their screen. Returns the new player or null.
  */
 export function disclosureUpdate(p, now = new Date()) {
   const d = { ...(p.disclosure || {}) };
@@ -82,10 +112,15 @@ export function disclosureUpdate(p, now = new Date()) {
     d.titles = day;
     changed = true;
   }
+  // Coach report: after the first practice (5.5).
+  if (!d.checkup && state.sessions && state.sessions.length) {
+    d.checkup = day;
+    changed = true;
+  }
   return changed ? { ...p, disclosure: d } : null;
 }
 
-/** The parts card: five rings with names (the last grace day inverted), then Mana. */
+/** The parts card (5.5 item 2): five rings with names (the last grace day inverted). */
 function partsCard(now) {
   const rings = allRings(state, now);
   return el('section', { class: 'card me-parts' },
@@ -93,31 +128,44 @@ function partsCard(now) {
       type: 'button',
       class: `me-ring${rings[dim].last ? ' is-last' : ''}`,
       onclick: () => (dim === 'sleep' ? app.sleep() : app.dimension(dim)),
-    }, dimRing(dim, rings[dim], { size: 52 }), el('span', { class: `small${rings[dim].last ? '' : ' muted'}` }, dimLabel(dim))))),
-    disclosed('mana') ? el('hr', { class: 'rule' }) : null,
-    disclosed('mana') ? el('div', { class: 'mana-line' }, el('span', {}, raw('L141')), el('span', { class: 'mana-num num' }, String(state.player.mana || 0))) : null);
+    }, dimRing(dim, rings[dim], { size: 52 }), el('span', { class: `small${rings[dim].last ? '' : ' muted'}` }, dimLabel(dim))))));
+}
+
+/**
+ * Mana on the right of the title (5.5 item 1). When it grew since Me was last seen, the number
+ * counts up from the old one (3.3, animSeen.meMana); a smaller number (spent) just changes.
+ */
+function manaHead() {
+  const mana = state.player.mana || 0;
+  const seen = state.player.animSeen && state.player.animSeen.meMana;
+  const num = el('span', { class: 'num me-mana-num' }, fmtNumber(typeof seen === 'number' && seen < mana ? seen : mana, true));
+  if (typeof seen === 'number' && seen < mana) countUp(num, seen, mana, 300);
+  if (seen !== mana) markSeen({ meMana: mana });
+  return el('span', { class: 'me-mana', role: 'img', 'aria-label': text('S513', { n: fmtNumber(mana, true) }) },
+    svg(MANA_ICON), num);
 }
 
 export async function renderMe(root) {
   const L82 = raw('L82');
+  const L142 = raw('L142');
   const now = new Date();
-  const tips = disclosed('checkup') ? (await checkupData(now)).tips.length : 0;
-  const reviews = disclosed('monthly') ? await reviewCount() : 0;
   const titles = titleCount(state.player);
+  const mana = disclosed('mana');
   mount(root, el('div', { class: 'tab-page fade-in' },
-    el('header', { class: 'page-head-tab' }, el('h1', { class: 'big-title' }, raw('L81')[3])),
+    el('header', { class: 'page-head-tab me-head' }, el('h1', { class: 'big-title' }, raw('L81')[3]), mana ? manaHead() : null),
     partsCard(now),
-    disclosed('mana') ? roomCard() : null,
-    group(raw('L142')[1], [
-      navRow(L82[0], null, () => app.history()),
-      disclosed('checkup') ? navRow(L82[1], tips ? text('S424', { n: tips }) : null, () => app.checkup()) : null,
+    group(L142[0], [
+      disclosed('checkup') || state.sessions.length ? navRow(L82[0], null, () => app.checkup()) : null,
+      navRow(L82[1], null, () => app.history()),
       disclosed('titles') ? navRow(L82[2], text('S425', titles), () => app.titles()) : null,
-      disclosed('monthly') ? navRow(L82[3], String(reviews), () => app.reviews()) : null,
     ]),
-    group(raw('L142')[2], [
-      disclosed('mana') ? navRow(L82[4], themeName(), () => app.appearance()) : null,
-      navRow(L82[5], null, () => app.guide()),
-      navRow(L82[6], null, () => app.settings()),
+    mana ? group(L142[1], [
+      roomCard(),
+      navRow(L82[3], themeName(), () => app.appearance()),
+    ]) : null,
+    group(L142[2], [
+      navRow(L82[4], null, () => app.guide()),
+      navRow(L82[5], null, () => app.settings()),
     ])));
 }
 
@@ -154,14 +202,13 @@ function resetSheet() {
     el('p', { class: 'small muted' }, text('S314')),
     input,
     reset,
-    el('button', { type: 'button', class: 'btn btn-text-wide', onclick: () => closeSheet() }, raw('L03')),
+    cancelButton(),
   ]);
 }
 
 // ---- Settings ----
 
 export async function renderSettings(root) {
-  const copied = el('p', { class: 'muted small', hidden: true }, text('S90'));
   const items = raw('L69');
   const vaultOn = !(state.settings && state.settings.vaultOn === false);
   // Each switch is recorded for the validation data (spec 10).
@@ -175,17 +222,23 @@ export async function renderSettings(root) {
       app.refresh();
     }, label));
 
-  const lockedNote = el('p', { class: 'muted small', hidden: true }, text('S268'));
+  // Lucky numbers before the vault opens: gray; a tap says why (S268, spec 3.1).
   const lucky = state.player.vaultUnlocked
     ? navRow(items[2], luckyLabel(), () => luckyNumbersSheet(() => app.refresh()))
-    : el('button', { type: 'button', class: 'row row-tap row-off', onclick: () => { lockedNote.hidden = false; } },
+    : el('button', { type: 'button', class: 'row row-tap row-off', 'aria-disabled': 'true', onclick: () => explain(text('S268')) },
       el('span', { class: 'row-label muted' }, items[2]),
       el('span', { class: 'row-value muted' }, raw('L83')[0]));
+  const L229 = raw('L229');
+  const motion = segmented([{ value: 'full', label: L229[2] }, { value: 'reduced', label: L229[3] }],
+    (state.settings && state.settings.animations) || 'full', async (v) => {
+      await saveSettings({ ...state.settings, animations: v });
+      applyMotion(v);
+    });
 
   mount(root, el('section', { class: 'page fade-in' },
     el('div', { class: 'page-top' }, backButton(() => app.back())),
-    el('h1', { class: 'page-title' }, raw('L82')[6]),
-    // Practice (5.10): Auto-close finish screen, on by default (4.2).
+    el('h1', { class: 'page-title' }, raw('L82')[5]),
+    // Practice (5.10): Auto-close finish screen, off by default (4.2).
     group(raw('L170')[0], [
       el('label', { class: 'row' },
         el('span', { class: 'row-label' }, raw('L170')[1]),
@@ -194,17 +247,20 @@ export async function renderSettings(root) {
           app.refresh();
         }, raw('L170')[1])),
     ], { note: text('S331') }),
+    // Display: Animations Full | Reduced (3.3).
+    group(L229[0], [
+      el('div', { class: 'row' }, el('span', { class: 'row-label' }, L229[1]), motion.node),
+    ], { note: text('S514') }),
     group(raw('L93')[4], [
       setting(items[0], companionsOn(), 'companionsOn', 'companions'),
       setting(items[1], vaultOn, 'vaultOn', 'vault'),
       lucky,
     ], { note: null }),
-    lockedNote,
     group(raw('L157'), [
       infoRow(items[4]),
-      el('button', { type: 'button', class: 'row row-tap', onclick: async () => { if (await copyData()) copied.hidden = false; } }, el('span', { class: 'row-label' }, raw('L78'))),
+      el('button', { type: 'button', class: 'row row-tap', onclick: async () => { if (await copyData()) explain(text('S90')); } }, el('span', { class: 'row-label' }, raw('L78'))),
+      el('button', { type: 'button', class: 'row row-tap', onclick: async () => { if ((await shareData()) === 'copied') explain(text('S90')); } }, el('span', { class: 'row-label' }, raw('L232'))),
       navRow(raw('L163'), null, resetSheet),
     ], { note: text('S54') }),
-    copied,
     el('p', { class: 'muted small num page-end' }, text('S64', { version: APP_VERSION }))));
 }

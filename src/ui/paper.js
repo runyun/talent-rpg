@@ -21,6 +21,7 @@ import { feedLine, companionsOn } from './companions.js';
 import { vaultVisible } from './vault.js';
 import { openRestConfirm } from './report.js';
 import { app } from './app.js';
+import { countUp } from './anim.js';
 
 const weekdayFmt = new Intl.DateTimeFormat('en-US', { weekday: 'long' });
 const WEEKDAY_SUNDAY = new Date(2024, 0, 7); // a Sunday
@@ -128,7 +129,9 @@ function forecast(cells) {
     const value = c.max !== null && c.max !== undefined ? `${c.lv} → ${c.max}` : String(c.lv);
     return el('div', { class: 'paper-cell', role: 'img', 'aria-label': [dimLabel(c.dim), value, c.note].filter(Boolean).join(', ') },
       el('span', { class: 'paper-cell-icon', 'aria-hidden': 'true' }, dimIcon(c.dim)),
-      el('b', { class: 'num', 'aria-hidden': 'true' }, value),
+      c.max !== null && c.max !== undefined
+        ? el('b', { class: 'num', 'aria-hidden': 'true' }, `${c.lv} → `, el('span', { class: 'paper-max', 'data-lv': String(c.lv), 'data-max': String(c.max) }, String(c.max)))
+        : el('b', { class: 'num', 'aria-hidden': 'true' }, value),
       el('span', { class: 'paper-cell-note', 'aria-hidden': 'true' }, c.note || ' '));
   }));
 }
@@ -181,7 +184,7 @@ export function renderPaper(root, paper, onDone) {
       el('h3', { class: 'paper-col-title serif' }, s.title),
       s.lead ? el('p', { class: 'paper-col-body' }, s.lead) : null,
       readLink(s, close)))) : null;
-  mount(root, el('section', { class: 'paper fade-in' },
+  mount(root, el('section', { class: 'paper slide-up' },
     el('header', { class: 'paper-mast' },
       el('h1', { class: 'paper-name serif' }, L223[0]),
       el('p', { class: 'paper-dateline' },
@@ -203,6 +206,8 @@ export function renderPaper(root, paper, onDone) {
       briefs.map((s) => el('p', { class: 'paper-brief' }, `◆ ${s.title}`))) : null,
     el('div', { class: 'paper-space' }),
     el('button', { type: 'button', class: 'paper-start', onclick: (e) => { e.currentTarget.disabled = true; close(); } }, raw('L225'))));
+  // The forecast's numbers count up from the Lv now to today's most (3.3, 300 ms).
+  for (const n of root.querySelectorAll('.paper-max')) countUp(n, Number(n.dataset.lv), Number(n.dataset.max), 300, { fmt: String });
 }
 
 /** Today's saved paper (null after midnight or when none came out today). */

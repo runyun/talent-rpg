@@ -18,6 +18,9 @@ import { dimIcon } from './icons.js';
 import { rankText } from './today.js';
 import { talentMenu, anchorText } from './talent.js';
 import { app } from './app.js';
+import { pickHint, hintLine } from './hints.js';
+import { seenOf, markSeen, playLater } from './anim.js';
+import { CONFIG } from '../config.js';
 
 const ui = { type: null, dormantOpen: false, masteredOpen: false };
 
@@ -64,16 +67,22 @@ function progressLine(t) {
     : left;
   const shown = Math.min(total, 20);
   const filled = Math.max(0, Math.min(shown, total - left));
-  const dots = Array.from({ length: shown }, (_, i) => (i < filled ? '●' : '○')).join('');
+  const dots = Array.from({ length: shown }, (_, i) => el('span', { class: 'chal-dot' }, i < filled ? '●' : '○'));
   return el('span', { class: 'chal-line small num' },
-    el('span', { class: 'chal-dots', 'aria-hidden': 'true' }, dots), ' → ', el('span', { class: 'muted' }, r));
+    el('span', {
+      class: 'chal-dots', 'aria-hidden': 'true', 'data-id': t.id, 'data-key': `${t.rank}:${filled}`, 'data-filled': String(filled),
+    }, dots), ' → ', el('span', { class: 'muted' }, r));
 }
 
 function talentRow(t, type, rerender) {
+  // Eases tomorrow (6.16): line 2 becomes an inverted small box with S486.
+  const warn = !t.needsSetup && easesTomorrow(state, t, new Date());
   const row = el('div', { class: 'row row-tap row-talent', role: 'button', tabindex: '0' },
     el('span', { class: 'row-main' },
       el('span', { class: 'row-label' }, el('span', { class: 'talent-name' }, t.name)),
-      el('span', { class: 'row-sub muted small num' }, secondLine(t, type)),
+      warn
+        ? el('span', { class: 'row-sub small' }, el('span', { class: 'warn-box' }, text('S486', { value: fmtValue(t, t.target) })))
+        : el('span', { class: 'row-sub muted small num' }, secondLine(t, type)),
       progressLine(t)),
     el('span', { class: 'rank-big' }, t.rank));
   onLongPress(row, () => talentMenu(t, rerender), () => app.talent(t.id));
@@ -93,7 +102,11 @@ function inAnchorOrder(list, type) {
 
 function dimGroup(dim, type, rerender) {
   const use = slotUse(state, dim);
-  const talents = inAnchorOrder(state.talents.filter((t) => t.dimension === dim && t.role === 'active'), type);
+  const inOrder = inAnchorOrder(state.talents.filter((t) => t.dimension === dim && t.role === 'active'), type);
+  // Talents that ease tomorrow come first in their group (5.2).
+  const now = new Date();
+  const warned = inOrder.filter((t) => !t.needsSetup && easesTomorrow(state, t, now));
+  const talents = [...warned, ...inOrder.filter((t) => !warned.includes(t))];
   return el('section', { class: 'group' },
     el('div', { class: 'group-title-row dim-head' },
       // The part's name opens its page (5.18).
@@ -132,14 +145,45 @@ export function renderTalentsTab(root) {
   });
   const dormant = state.talents.filter((t) => t.role === 'dormant');
   const mastered = state.talents.filter((t) => t.role === 'mastered');
+  // First time any talent is listed: S516 under the title row (3.1).
+  const hint = state.talents.some((t) => t.role === 'active') ? pickHint('tab:talents', ['S516']) : null;
   mount(root, el('div', { class: 'tab-page fade-in' },
     el('header', { class: 'page-head-tab' },
       el('h1', { class: 'big-title' }, raw('L81')[1]),
       el('button', {
         type: 'button', class: 'icon-btn plus', 'aria-label': raw('L20'), onclick: () => app.addTalent(),
       }, '+')),
+    hint ? hintLine(hint) : null,
+    // No talent at all (3.1 empty state): S165 and Add your first talent.
+    state.talents.length ? null : el('div', { class: 'empty-state' },
+      el('p', { class: 'muted' }, text('S165')),
+      el('button', { type: 'button', class: 'btn btn-primary btn-main', onclick: () => app.addTalent() }, raw('L109'))),
     seg.node,
     ...PRACTICE_DIMENSIONS.map((dim) => dimGroup(dim, ui.type, rerender)),
     foldGroup('dormantOpen', raw('L91'), dormant, (t) => app.talent(t.id)),
     foldGroup('masteredOpen', raw('L181')[3], mastered, (t) => app.mastered(t.id), { mark: '✓ ' })));
+  fillNewDots(root);
+}
+
+/**
+ * Talents (3.3): a talent whose challenge dots grew since Talents was last seen fills its new dots
+ * once (200 ms). The last seen dots are kept in animSeen.talentsDots.
+ */
+function fillNewDots(root) {
+  const seen = seenOf('talentsDots') || {};
+  const next = { ...seen };
+  let changed = false;
+  for (const box of root.querySelectorAll('.chal-dots[data-id]')) {
+    const { id, key } = box.dataset;
+    const filled = Number(box.dataset.filled);
+    const before = seen[id];
+    if (before !== key) {
+      const [rank, n] = String(before || '').split(':');
+      const from = before && rank === key.split(':')[0] ? Number(n) : filled;
+      [...box.children].slice(from, filled).forEach((d, i) => playLater(d, 'dot-fill', CONFIG.animDelayMs + i * 80));
+      next[id] = key;
+      changed = true;
+    }
+  }
+  if (changed) markSeen({ talentsDots: next });
 }

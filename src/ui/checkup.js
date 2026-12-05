@@ -11,6 +11,8 @@ import { dimIcon } from './icons.js';
 import { backButton, group, navRow } from './widgets.js';
 import { filterToday } from './today.js';
 import { app } from './app.js';
+import { reviewCount } from './periods.js';
+import { disclosed } from './tabs.js';
 
 /** The data of the page (metrics are read from the phone). */
 export async function checkupData(now = new Date()) {
@@ -53,7 +55,10 @@ export async function renderCheckup(root) {
   const c = await checkupData();
   const L201 = raw('L201');
   const L220 = raw('L220');
+  // Past months (5.20) lived under Me until 1.2.0; until the Coach report comes it is here.
+  const reviews = disclosed('monthly') ? await reviewCount() : 0;
   const more = [
+    reviews ? navRow(raw('L243')[6], String(reviews), () => app.reviews()) : null,
     navRow(L201[2], c.rated ? text('S494', { x: c.inRange, y: c.rated }) : null, () => app.checkupPage('rates')),
     c.sleep.shown
       ? navRow(L201[3], text('S495', { a: pct(c.sleep.onTime.rate), b: pct(c.sleep.late.rate) }), () => app.checkupPage('sleep'))
@@ -61,7 +66,7 @@ export async function renderCheckup(root) {
   ];
   mount(root, el('section', { class: 'page fade-in' },
     el('div', { class: 'page-top' }, backButton(() => app.back())),
-    el('h1', { class: 'page-title' }, raw('L82')[1]),
+    el('h1', { class: 'page-title' }, raw('L82')[0]),
     el('p', { class: 'muted small' }, text('S445', { start: monthDay(fromDateKey(c.from)), end: monthDay(fromDateKey(c.to)) })),
     el('div', { class: 'habits' }, c.habits.map((h, i) => habitBox(h, L220[i]))),
     c.tips.length ? group(`${L201[0]} · ${c.tips.length}`, c.tips.map(tipRow)) : null,
@@ -81,7 +86,7 @@ function rateBar(rate, { marks = true } = {}) {
 export async function renderCheckupPage(root, which) {
   const c = await checkupData();
   const L201 = raw('L201');
-  const back = el('div', { class: 'page-top' }, backButton(() => app.back(), raw('L82')[1]));
+  const back = el('div', { class: 'page-top' }, backButton(() => app.back(), raw('L82')[0]));
   if (which === 'sleep') {
     const L202 = raw('L202');
     const side = (label, s) => el('div', { class: 'rate-line' },

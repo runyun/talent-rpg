@@ -16,6 +16,7 @@ import { textSheet } from './sheets.js';
 import { openMasterSheet } from './mastery.js';
 import { showVault } from './tabs.js';
 import { app } from './app.js';
+import { arriveAtToday } from './today.js';
 
 const rankWord = (rank) => (rank === STAR ? 'S' : rank);
 
@@ -146,7 +147,12 @@ export function renderChallengeResult(root, { view, talent, recordId }) {
   const t = talent;
   const parts = [];
   const congrats = (view.congrats || []).map((c) => congratsBlock(c.kind, recordId, c.vars)).filter(Boolean);
-  const done = el('button', { type: 'button', class: 'btn btn-primary btn-main', onclick: () => app.home() }, raw('L02'));
+  // Back to Today: after a pass the new letter stamps down on the card (3.3).
+  const home = () => {
+    arriveAtToday(view.passed ? 'rank' : 'done', t.dimension || null, t.id);
+    app.home();
+  };
+  const done = el('button', { type: 'button', class: 'btn btn-primary btn-main', onclick: home }, raw('L02'));
   const share = el('button', { type: 'button', class: 'btn btn-text-wide', onclick: () => shareRankCard(t, view) }, raw('L124'));
   let inverse = false;
   if (view.passed) {
@@ -171,7 +177,7 @@ export function renderChallengeResult(root, { view, talent, recordId }) {
       // Passing S: Keep going for stars, or master it (asked once, masterAsked).
       parts.push(el('hr', { class: 'rule' }), el('p', {}, text('S377')), ...congrats,
         el('div', { class: 'stack full-bottom' },
-          el('button', { type: 'button', class: 'btn btn-primary btn-main', onclick: () => app.home() }, raw('L181')[1]),
+          el('button', { type: 'button', class: 'btn btn-primary btn-main', onclick: home }, raw('L181')[1]),
           el('button', { type: 'button', class: 'btn btn-outline', onclick: () => openMasterSheet(talentById(t.id)) }, raw('L181')[0]),
           share));
     } else {
@@ -182,7 +188,7 @@ export function renderChallengeResult(root, { view, talent, recordId }) {
         nw ? el('p', { class: 'muted small' }, text('S367', { text: nw })) : null,
         ...congrats,
         el('div', { class: 'stack full-bottom' },
-          el('button', { type: 'button', class: 'btn btn-primary btn-main', onclick: () => app.home() }, raw('L180')[0]),
+          el('button', { type: 'button', class: 'btn btn-primary btn-main', onclick: home }, raw('L180')[0]),
           el('button', { type: 'button', class: 'btn btn-outline', onclick: () => newFocus(t) }, raw('L180')[1]),
           share));
     }

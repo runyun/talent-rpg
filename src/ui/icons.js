@@ -100,3 +100,6 @@ export function bigRing(dim, ring) {
     dimRing(dim, ring, { size: 120 }),
     more ? el('span', { class: 'big-ring-next muted num', 'aria-hidden': 'true' }, `→${ring.maxLv}`) : null);
 }
+
+/** The Mana diamond (Me header, finish screen tile). */
+export const MANA_ICON = '<path d="M12 3l7 9-7 9-7-9z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>';

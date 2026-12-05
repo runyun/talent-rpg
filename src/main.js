@@ -38,9 +38,11 @@ import {
 import { needsSleepQuestion } from './model/sleep.js';
 import { paperDay } from './model/paper.js';
 import { periodDay } from './model/periods.js';
-import { todaysPaper, renderPaper } from './ui/paper.js';
+import { todaysPaper, renderPaper, savedPaper } from './ui/paper.js';
 import { renderGuide, renderHowItWorks } from './ui/guide.js';
-import { renderHistory } from './ui/records.js';
+import { renderHistory, showHistoryDay, resetHistory } from './ui/records.js';
+import { startEdgeBack } from './ui/edgeBack.js';
+import { newVisit } from './ui/hints.js';
 import { renderSleepPage } from './ui/sleep.js';
 import { weeklyAdjust } from './model/sleep.js';
 import {
@@ -49,7 +51,10 @@ import {
 import { renderRoom, renderKeepsakes } from './ui/room.js';
 import { renderAddTalent } from './ui/addTalent.js';
 import { renderFinish, stopFinish } from './ui/finish.js';
-import { closeSheet, sheetIsOpen, hideNote } from './ui/widgets.js';
+import {
+  closeSheet, sheetIsOpen, hideNote, startReturnKey,
+} from './ui/widgets.js';
+import { applyMotion, firstMotion } from './motion.js';
 
 const root = document.getElementById('app');
 let screen = null;
@@ -140,7 +145,9 @@ const TABS = ['today', 'talents', 'world', 'me'];
 let currentTab = 'today';
 let route = null; // { name, arg, arg2 } of the screen on show
 let history = []; // pages opened on top of the current tab root
+const tabScroll = new Map(); // where each tab was scrolled when a page was opened from it
 let cleanupFlow = null;
+let bumpTab = null; // the tab just tapped: its label grows once (3.3)
 
 const tabBar = el('nav', { class: 'tabbar', hidden: true });
 document.body.append(tabBar);
@@ -153,11 +160,16 @@ function paintTabBar(active) {
   const labels = raw('L81');
   tabBar.replaceChildren(...TABS.map((name, i) => {
     if (name === 'world' && !worldVisible()) return null;
+    const bump = name === bumpTab && name === active;
     return el('button', {
       type: 'button',
-      class: `tab${name === active ? ' on' : ''}`,
+      class: `tab${name === active ? ' on' : ''}${bump ? ' tab-bump' : ''}`,
       'aria-current': name === active ? 'page' : undefined,
-      onclick: () => app.tab(name),
+      onclick: () => {
+        bumpTab = name;
+        app.tab(name);
+        bumpTab = null;
+      },
     }, labels[i]);
   }).filter(Boolean));
 }
@@ -173,6 +185,8 @@ function show(next, withTabs = null) {
   if (next.name !== 'tab:today') hideNote();
   const same = route && route.name === next.name && route.arg === next.arg && route.arg2 === next.arg2;
   const y = window.scrollY;
+  // A screen opened anew may show its next first-time hint (3.1); a redraw keeps the same one.
+  if (!same) newVisit(next.name);
   screen = next.name;
   route = next;
   tabBar.hidden = !withTabs;
@@ -326,21 +340,32 @@ const PAGES = {
 
 function openPage(r, { push = true } = {}) {
   if (push && route && route.name !== r.name && (PAGES[route.name] || route.name.startsWith('tab:'))) {
-    if (PAGES[route.name]) history.push(route);
+    // Remember where the page was scrolled: back returns to the same place (spec 3.1).
+    if (PAGES[route.name]) history.push({ ...route, scrollY: window.scrollY });
+    else tabScroll.set(route.name, window.scrollY);
   }
   const scroll = show(r, currentTab);
   PAGES[r.name](r);
   // A new page slides in from the right (spec 3.3); a refresh of the same page does not.
   if (push && root.firstElementChild) root.firstElementChild.classList.add('push-in');
-  scroll();
+  if (!push && r.scrollY !== undefined) window.scrollTo(0, r.scrollY);
+  else scroll();
 }
 
-/** Back arrow of a page: the page or tab it was opened from. */
+/** Back arrow of a page: the page or tab it was opened from, at the same scroll position. */
 app.back = () => {
   const prev = history.pop();
-  if (prev) openPage(prev, { push: false });
-  else app.tab(currentTab);
+  if (prev) {
+    openPage(prev, { push: false });
+    return;
+  }
+  const y = tabScroll.get(`tab:${currentTab}`);
+  app.tab(currentTab);
+  if (y !== undefined) window.scrollTo(0, y);
 };
+
+/** Is a page pushed from the right on screen (left-edge swipe goes back)? */
+app.canGoBack = () => Boolean(route && PAGES[route.name]);
 
 app.talent = (id, opts) => openPage({ name: 'talent', arg: id, opts });
 app.targetStep = (id) => openPage({ name: 'targetStep', arg: id });
@@ -355,7 +380,22 @@ app.appearance = () => openPage({ name: 'appearance' });
 app.guide = () => openPage({ name: 'guide' });
 app.howItWorks = () => openPage({ name: 'howItWorks' });
 app.settings = () => openPage({ name: 'settings' });
-app.history = () => openPage({ name: 'history' });
+app.history = () => {
+  resetHistory();
+  openPage({ name: 'history' });
+};
+/** History opened on one day (This week panel, 5.1.10). */
+app.historyDay = (key) => {
+  showHistoryDay(key);
+  openPage({ name: 'history' });
+};
+/** Today's paper again, as it was printed (This week panel, 5.1.10). */
+app.paperAgain = () => {
+  const paper = savedPaper();
+  if (!paper) return;
+  show({ name: 'paper' })();
+  renderPaper(root, paper, () => app.home());
+};
 app.sleep = () => openPage({ name: 'sleep' });
 app.room = () => openPage({ name: 'room' });
 app.keepsakes = () => openPage({ name: 'keepsakes' });
@@ -447,8 +487,22 @@ document.addEventListener('visibilitychange', async () => {
   if (canRefresh()) app.refresh();
 });
 
+/**
+ * The launch screen (spec 2): the theme's background, the app icon and L74 until the first screen
+ * is drawn, at most 1 s; then it fades out (200 ms) over the first screen.
+ */
+const launch = document.getElementById('launch');
+function endLaunch() {
+  if (!launch || launch.dataset.done) return;
+  launch.dataset.done = '1';
+  launch.classList.add('launch-out');
+  setTimeout(() => launch.remove(), 220);
+}
+setTimeout(endLaunch, 1000);
+
 async function boot() {
   if (await applyWaitingUpdate()) return;
+  if (launch) launch.querySelector('p').textContent = raw('L74');
   registerWorker();
   watchForUpdate();
 
@@ -461,6 +515,7 @@ async function boot() {
     console.error(err);
     screen = 'dataError';
     mount(root, el('section', { class: 'full full-center' }, el('p', { class: 'center-note' }, raw('S483'))));
+    endLaunch();
     return;
   }
   requestPersistence();
@@ -471,6 +526,11 @@ async function boot() {
   if (state.settings && !state.settings.autoCloseOffDefault) {
     await saveSettings({ ...state.settings, finishAutoClose: false, autoCloseOffDefault: true });
   }
+  // Animations (spec 3.3): the first open follows the iPhone's Reduce Motion, then only the setting.
+  if (state.settings && !state.settings.animations) {
+    await saveSettings({ ...state.settings, animations: firstMotion() });
+  }
+  applyMotion(state.settings && state.settings.animations);
   applyTheme(state.player.equipped && state.player.equipped.theme);
 
   // Validation metric (spec 4.12): one record per open.
@@ -478,6 +538,8 @@ async function boot() {
   state.openMetricId = await put(db, 'metrics', { type: 'open', openedAt: state.openedAt, practiced: false }).catch(() => null);
 
   await dailyChecks();
+  startEdgeBack(root);
+  startReturnKey();
 
   if (!state.player.onboardingDone) {
     if (!isStandalone()) {
@@ -486,9 +548,11 @@ async function boot() {
     } else {
       app.welcome();
     }
+    endLaunch();
     return;
   }
   startApp();
+  endLaunch();
 }
 
 /** After the update to data v8: the parts of the talents, then the bedtime (spec 4.13). */
@@ -507,5 +571,6 @@ function startApp() {
 }
 
 boot().catch((err) => {
+  endLaunch();
   console.error(err);
 });

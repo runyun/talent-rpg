@@ -24,8 +24,7 @@ import { STAR, anyTimeChallenge, challengeEntry } from '../model/challenge.js';
 import { redistribute, stepLimit, hasRankValues } from '../model/ranks.js';
 import { easesTomorrow } from '../model/today.js';
 import {
-  backButton, group, navRow, confirmDeleteButton, swipeRow,
-  onLongPress, openSheet, closeSheet, textInput, numberInput, field, toggle, showNote,
+  backButton, group, navRow, confirmDeleteButton, swipeRow, onLongPress, openSheet, closeSheet, textInput, numberInput, setWhole, field, toggle, showNote, cancelButton, foldAway,
 } from './widgets.js';
 import { textSheet } from './sheets.js';
 import { anchorSheet } from './anchors.js';
@@ -35,6 +34,8 @@ import {
 } from './journey.js';
 import { openMasterSheet, renderMastered } from './mastery.js';
 import { app } from './app.js';
+import { practiceNow } from './today.js';
+import { pickHint, hintLine } from './hints.js';
 
 const isNum = (v) => v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v));
 const LOG_KINDS = ['practice', 'quick', 'findStart', 'checkIn'];
@@ -105,7 +106,7 @@ function dormantSheet(t, onDone) {
         onDone({});
       },
     }, raw('L168')),
-    el('button', { type: 'button', class: 'btn btn-text-wide', onclick: () => closeSheet() }, raw('L03')),
+    cancelButton(),
   ], { onClose: () => { if (!changed) onDone({ soft: true }); } });
 }
 
@@ -141,7 +142,7 @@ function roleSheet(t, onDone) {
     el('h2', { class: 'sheet-title' }, raw('L128')[5]),
     el('div', { class: 'group-card' }, row('active', raw('L166')), row('dormant', raw('L47')), master),
     note,
-    el('button', { type: 'button', class: 'btn btn-text-wide', onclick: () => closeSheet() }, raw('L03')),
+    cancelButton(),
   ]);
 }
 
@@ -164,7 +165,7 @@ function dimensionSheet(t, onDone) {
     el('h2', { class: 'sheet-title' }, raw('L128')[4]),
     tiles.node,
     save,
-    el('button', { type: 'button', class: 'btn btn-text-wide', onclick: () => closeSheet() }, raw('L03')),
+    cancelButton(),
   ]);
 }
 
@@ -202,7 +203,7 @@ export function talentMenu(t, onDone) {
         deleteSheet(talentById(t.id), onDone);
       },
     }, raw('L16')),
-    el('button', { type: 'button', class: 'btn btn-text-wide', onclick: () => closeSheet() }, raw('L03')),
+    cancelButton(),
   ].filter(Boolean));
 }
 
@@ -235,7 +236,7 @@ export function deleteSheet(t, onDeleted) {
         app.refresh({ force: true });
       },
     }, raw('L47')) : null,
-    el('button', { type: 'button', class: 'btn btn-text-wide', onclick: () => closeSheet() }, raw('L03')),
+    cancelButton(),
   ].filter(Boolean));
 }
 
@@ -445,7 +446,10 @@ export function renderTalent(root, talentId, { openChecks = false } = {}) {
     el('section', { class: 'group' }, el('h2', { class: 'group-title' }, L127[1]), recordsCard(t)),
     group(L127[2], checks),
     el('section', { class: 'group' }, el('h2', { class: 'group-title' }, L127[3]), settings),
-    group(L127[4], talentRows)));
+    group(L127[4], talentRows),
+    // Practice now (5.8 item 11): Active talents only; fixed above the tab bar.
+    t.role === 'active' ? el('div', { class: 'fixed-bottom' },
+      el('button', { type: 'button', class: 'btn btn-primary btn-main', onclick: () => practiceNow(t.id) }, raw('L230'))) : null));
   if (openChecks) checksSheet(t, rerender);
 }
 
@@ -468,8 +472,8 @@ export function renderTargetStep(root, talentId) {
   };
   if (t.step) f.units = Math.round(t.step / (f.wholeNumbers ? 1 : 0.1));
   const unit = textInput(f.unit, { maxlength: 20, autocapitalize: 'none' });
-  const start = numberInput(f.start === null ? '' : f.start);
-  const goal = numberInput(f.goal === null ? '' : f.goal);
+  const start = numberInput(f.start === null ? '' : f.start, { whole: f.wholeNumbers });
+  const goal = numberInput(f.goal === null ? '' : f.goal, { whole: f.wholeNumbers });
   const save = el('button', { type: 'button', class: 'btn-text save-top' }, raw('L21'));
   const input = () => ({
     start: roundValue(f.wholeNumbers, f.start), goal: roundValue(f.wholeNumbers, f.goal), wholeNumbers: f.wholeNumbers,
@@ -503,7 +507,7 @@ export function renderTargetStep(root, talentId) {
   start.addEventListener('input', () => { f.start = parseNumber(start.value); paint(); });
   goal.addEventListener('input', () => { f.goal = parseNumber(goal.value); paint(); });
   block.node.addEventListener('input', () => { save.disabled = !block.ok(); });
-  const whole = toggle(f.wholeNumbers, (on) => { f.wholeNumbers = on; f.units = null; paint(); }, raw('L138'));
+  const whole = toggle(f.wholeNumbers, (on) => { f.wholeNumbers = on; f.units = null; setWhole(start, on); setWhole(goal, on); paint(); }, raw('L138'));
   save.addEventListener('click', async () => {
     if (save.disabled || !block.ok()) return;
     const step = block.step();
@@ -563,7 +567,7 @@ function checksSheet(t, onSaved) {
         onSaved();
       },
     }, raw('L21')),
-    el('button', { type: 'button', class: 'btn btn-text-wide', onclick: () => closeSheet() }, raw('L03')),
+    cancelButton(),
   ]);
 }
 
@@ -614,15 +618,18 @@ export function renderRecords(root, talentId) {
       rerender();
     },
   });
+  // A deleted row folds away and the rows below move up (3.3, 200 ms).
+  const rowOf = new Map();
   const remove = async (item) => {
     await save({ needsWork: talentById(t.id).needsWork.filter((x) => x.id !== item.id) });
+    await foldAway(rowOf.get(item.id));
     rerender();
   };
   const options = (item) => openSheet([
     el('p', { class: 'muted' }, item.text),
     el('button', { type: 'button', class: 'btn', onclick: () => rename(item) }, raw('L18')),
     el('button', { type: 'button', class: 'btn', onclick: () => { closeSheet(); remove(item); } }, raw('L16')),
-    el('button', { type: 'button', class: 'btn btn-text-wide', onclick: () => closeSheet() }, raw('L03')),
+    cancelButton(),
   ]);
 
   const nwRows = list.map((item) => {
@@ -635,15 +642,15 @@ export function renderRecords(root, talentId) {
     fixedBtn.addEventListener('click', async (e) => {
       e.stopPropagation();
       // Slides out to the right; the rows below move up (spec 3.3).
-      sw.node.classList.add('slide-out');
       const cur = talentById(t.id);
-      await save({
+      await Promise.all([save({
         needsWork: cur.needsWork.filter((x) => x.id !== item.id),
         fixed: [...(cur.fixed || []), { text: item.text, createdAt: item.createdAt, fixedAt: dateKey(new Date()), recheck: 'pending' }],
-      });
-      setTimeout(rerender, 200);
+      }), foldAway(sw.node, { right: true })]);
+      rerender();
     });
     onLongPress(content, () => options(item));
+    rowOf.set(item.id, sw.node);
     return sw.node;
   });
   nwRows.push(el('button', {
@@ -684,7 +691,7 @@ export function renderRecords(root, talentId) {
         closeSheet();
         rerender();
       }),
-      el('button', { type: 'button', class: 'btn btn-text-wide', onclick: () => closeSheet() }, raw('L03')),
+      cancelButton(),
     ]));
     return row;
   }).reverse();
@@ -700,6 +707,8 @@ export function renderRecords(root, talentId) {
     el('p', { class: 'muted small' }, t.name),
     el('h1', { class: 'page-title' }, raw('L127')[1]),
     el('p', { class: 'muted small' }, text('S218')),
+    // First time a row that swipes is on screen: S517 above its group (3.1).
+    list.length && pickHint('records', ['S517']) ? hintLine('S517') : null,
     group(text('S141', { count: list.length }), nwRows, { note: text('S219') }),
     group(`${L128[9]} · ${challenges.length}`, challenges),
     group(`${L128[10]} · ${fixed.length}`, fixed),

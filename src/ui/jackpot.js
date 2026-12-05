@@ -6,11 +6,11 @@
 import { el, mount, svg } from '../dom.js';
 import { text, raw } from '../text.js';
 import { CONFIG } from '../config.js';
+import { reduceMotion } from '../motion.js';
 import { state, savePlayer } from '../store.js';
 import { congratsBlock } from './companions.js';
 import { balls } from './vault.js';
 
-const reduceMotion = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** The jackpot waiting to be shown, or null. */
 export function jackpotDue() {

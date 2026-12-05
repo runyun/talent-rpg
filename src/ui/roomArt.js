@@ -74,7 +74,7 @@ const ART = {
 function shelf(labels) {
   const plaques = labels.slice(-6).map((l, i) => {
     const x = 230 + i * 13;
-    return `<rect x="${x}" y="40" width="11" height="16" class="fill"/><text x="${x + 5.5}" y="51.5" text-anchor="middle" class="plaque">${l}</text>`;
+    return `<g class="plaque-${i}"><rect x="${x}" y="40" width="11" height="16" class="fill"/><text x="${x + 5.5}" y="51.5" text-anchor="middle" class="plaque">${l}</text></g>`;
   }).join('');
   return `<path d="M226 58h86"/>${plaques}`;
 }

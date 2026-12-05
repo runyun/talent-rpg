@@ -10,9 +10,7 @@ import { state, saveSettings } from '../store.js';
 import {
   currentPool, drawDate,
 } from '../model/vault.js';
-import {
-  backButton, openSheet, closeSheet,
-} from './widgets.js';
+import { backButton, openSheet, closeSheet, cancelButton } from './widgets.js';
 import { app } from './app.js';
 
 export function vaultVisible() {
@@ -146,6 +144,6 @@ export function luckyNumbersSheet(onSaved) {
       },
     }, raw('L21')),
     el('button', { type: 'button', class: 'btn', onclick: () => save(null) }, raw('L69')[3]),
-    el('button', { type: 'button', class: 'btn btn-text-wide', onclick: () => closeSheet() }, raw('L03')),
+    cancelButton(),
   ]);
 }

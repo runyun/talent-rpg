@@ -20,7 +20,7 @@ import {
 } from '../model/dims.js';
 import { dimension as dimensionText } from '../text.js';
 import {
-  backButton, exampleBox, field, textInput, numberInput, toggle, copyText,
+  backButton, exampleBox, field, textInput, numberInput, setWhole, toggle, copyText,
 } from './widgets.js';
 import { dimIcon } from './icons.js';
 import { anchorChooser, newDraft } from './anchors.js';
@@ -461,7 +461,7 @@ export function renderAddTalent(root, {
   // Page 1: name, goal and I'm becoming.
   function page1() {
     const name = textInput(f.name, { maxlength: 60 });
-    const goal = numberInput(f.goal === null ? '' : f.goal);
+    const goal = numberInput(f.goal === null ? '' : f.goal, { whole: f.wholeNumbers });
     const unit = textInput(f.unit, { maxlength: 20, autocapitalize: 'none' });
     const identity = textInput(f.identity, { maxlength: 60, placeholder: text('S386') });
     const L137 = raw('L137');
@@ -512,8 +512,8 @@ export function renderAddTalent(root, {
   // Page 4: now, goal, unit, whole numbers, step (5.6.2).
   function page4() {
     const L137 = raw('L137');
-    const now = numberInput(f.now === null ? '' : f.now);
-    const goal = numberInput(f.goal === null ? '' : f.goal);
+    const now = numberInput(f.now === null ? '' : f.now, { whole: f.wholeNumbers });
+    const goal = numberInput(f.goal === null ? '' : f.goal, { whole: f.wholeNumbers });
     const unit = textInput(f.unit, { maxlength: 20, autocapitalize: 'none' });
     const go = nextButton(false, next);
     const block = stepBlock({
@@ -534,7 +534,13 @@ export function renderAddTalent(root, {
     goal.addEventListener('input', () => { f.goal = parseNumber(goal.value); f.stepUnits = null; paint(); });
     unit.addEventListener('input', () => { f.unit = unit.value.trim(); paint(); });
     block.node.addEventListener('input', () => { go.disabled = !block.ok(); });
-    const whole = toggle(f.wholeNumbers, (on) => { f.wholeNumbers = on; f.stepUnits = null; paint(); }, raw('L138'));
+    const whole = toggle(f.wholeNumbers, (on) => {
+      f.wholeNumbers = on;
+      f.stepUnits = null;
+      setWhole(now, on);
+      setWhole(goal, on);
+      paint();
+    }, raw('L138'));
     paint();
     return {
       body: [question('S238'),
