@@ -4,7 +4,7 @@ import { openDb, requestPersistence, touchOpen, put } from './db.js';
 import { mount } from './dom.js';
 import { raw } from './text.js';
 import {
-  state, loadState, savePlayer, saveSettings, saveWorld, practicesSince, saveVaultCatchUp, saveRevealedDraws,
+  state, loadState, savePlayer, saveSettings, saveWorld, practicesSince, saveVaultCatchUp, saveRevealedDraws, loadMetrics,
 } from './store.js';
 import {
   renderCompanion, renderGreeting, needsGreeting, companionsOn, needsAllHere, renderAllHere,
@@ -36,6 +36,7 @@ import {
   renderCoach, renderFinding, renderExperiment, renderResult, resultsDue,
 } from './ui/coach.js';
 import { closeOrphans } from './model/experiments.js';
+import { updateStages } from './model/stages.js';
 import {
   periodDue, renderPeriod, renderReviews, renderReview,
 } from './ui/periods.js';
@@ -214,6 +215,9 @@ async function dailyChecks() {
   // Experiments of talents that are no longer Active end without a result (6.22).
   const orphans = closeOrphans(state.player, state.talents);
   if (orphans) await savePlayer(orphans);
+  // Learning stages (7.16): a change goes into the stage log.
+  const stages = updateStages(state, now, await loadMetrics());
+  if (stages) await savePlayer({ ...state.player, stageLog: stages.stageLog });
   await progressChecks(now);
 }
 

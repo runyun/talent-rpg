@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.5.0 (stage-22)
+
+The moment engine, learning stages, the turning-point warning and comparing with past you. No data schema change (the v11 fields are used: insightLog, stageLog, coachDayCard, settings.dayEndCard).
+
+- Moment engine (spec 7.13): one score for everything the coach could say (warning, experiment result, a finding that just turned CLEAR, a stage change, findings, experiment progress, forecast, past you) plus what fits the moment and what is new; nothing again within 14 days or twice a day; quiet on a break and in the first 7 days. What was given is kept in insightLog.
+- Finish screen (5.3.2 item 5): the coach card, when none of the cards above it is there and this practice added evidence: S590 and the experiment's Finish line with 14 dots, or CLEAR / HINT and the finding's Finish line. Tap opens the finding or experiment.
+- Today (5.1): the day-end card above Tonight once everything is done (L265, S604 / S605), the same all day; Settings → Practice → Day-end card (L269, S609).
+- The Ascendant (5.22): ANALYSIS (N48-N53) and HEADS-UP (N54) stories from the engine; HEADS-UP leads after QUEST, then an ended experiment or a finding that just turned CLEAR.
+- Learning stages (7.16): Start, Climb, Plateau, Recover, worked out at each open and kept in the stage log. Talent page: the Stage card (S591-S596), the check file (last 10 times, squares, Most improved / Steady / Weakest / Solid; S612 opens the finding). K09 (plateau: focus on the weakest check, half step, target held) and K12 (a solid check goes to Retired checks, shown on Records) are findings with experiments.
+- Turning-point warning (7.17, K11): the last 2 weeks against the 4 before; first in Findings and on the paper; the likely reason when one is found.
+- Compared with past you (7.18, K13 / K14): on the talent page (L258, S598) and on the paper (N53).
+- Week start page 2 now picks through the engine's Sunday.
+
 ## 1.4.0 (stage-21)
 
 Coach report, findings and experiments. Data v11 (backup first; on failure the data stays at v10 and S483 shows).

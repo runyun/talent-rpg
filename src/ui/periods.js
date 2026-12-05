@@ -20,7 +20,8 @@ import { DIMENSIONS, dimLabel, allRings } from '../model/dims.js';
 import { dimIcon, dimRing, ringLabel } from './icons.js';
 import { backButton } from './widgets.js';
 import { app } from './app.js';
-import { coachData, startExperiment } from './coach.js';
+import { coachData, startExperiment, momentList } from './coach.js';
+import { pick, logMoments } from '../model/moments.js';
 import { canStart, newExperiment, runningOf, dayOf } from '../model/experiments.js';
 
 /**
@@ -29,10 +30,16 @@ import { canStart, newExperiment, runningOf, dayOf } from '../model/experiments.
  * not listed (S588). Without any suggestion: S572 only. Returns { node, start() -> id | null }.
  */
 function weekExperiments(now) {
-  const data = coachData(now);
+  // The moment engine's Sunday (7.13): suggestions of talents without a running experiment, by effect.
   const free = runningOf(state.player).length < 3;
-  const list = free ? data.findings.filter((f) => f.suggestion && !f.suggestion.dismissed && f.talentId
-    && canStart(state.player, f.talentId).ok).slice(0, 3) : [];
+  const chosen = free ? pick(state, now, 'sunday', momentList(now), {
+    count: 3,
+    only: (c) => c.finding && c.finding.suggestion && !c.finding.suggestion.dismissed && c.talentId && canStart(state.player, c.talentId).ok,
+    relevant: (c) => Math.round((c.finding.gap || 0) * 10),
+  }) : [];
+  const list = chosen.map((c) => c.finding);
+  if (chosen.length) savePlayer(logMoments(state.player, chosen, 'sunday', now));
+  const data = coachData(now);
   const running = runningOf(state.player)[0];
   const runLine = running ? el('p', { class: 'muted small' }, text('S588', { talent: (talentById(running.talentId) || {}).name, n: dayOf(state.player, running, now) })) : null;
   const head = [el('p', { class: 'period-q-head' }, el('b', {}, text('S586'))), el('p', { class: 'muted small' }, text('S587'))];

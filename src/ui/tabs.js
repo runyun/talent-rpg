@@ -254,7 +254,7 @@ export async function renderSettings(root) {
   mount(root, el('section', { class: 'page fade-in' },
     el('div', { class: 'page-top' }, backButton(() => app.back())),
     el('h1', { class: 'page-title' }, raw('L82')[5]),
-    // Practice (5.10): Auto-close finish screen, off by default (4.2).
+    // Practice (5.10): Auto-close finish screen (off by default) and Day-end card (on by default).
     group(raw('L170')[0], [
       el('label', { class: 'row' },
         el('span', { class: 'row-label' }, raw('L170')[1]),
@@ -262,7 +262,16 @@ export async function renderSettings(root) {
           await saveSettings({ ...state.settings, finishAutoClose: v });
           app.refresh();
         }, raw('L170')[1])),
-    ], { note: text('S331') }),
+      el('p', { class: 'row-note muted small' }, text('S331')),
+      // Day-end card (5.10, 7.13): on by default.
+      el('label', { class: 'row' },
+        el('span', { class: 'row-label' }, raw('L269')),
+        toggle(!(state.settings && state.settings.dayEndCard === false), async (v) => {
+          await saveSettings({ ...state.settings, dayEndCard: v });
+          app.refresh();
+        }, raw('L269'))),
+      el('p', { class: 'row-note muted small' }, text('S609')),
+    ]),
     // Display: Animations Full | Reduced (3.3).
     group(L229[0], [
       el('div', { class: 'row' }, el('span', { class: 'row-label' }, L229[1]), motion.node),

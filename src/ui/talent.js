@@ -2,6 +2,7 @@
 // Records (5.8.1, with the practice log), Checks, Settings, Talent; Target & step (5.8.2, the
 // ranks already reached keep their numbers); the delete and role sheets.
 
+import { stageCard, pastCard, checkRows } from './talentCoach.js';
 import { el, mount, svg } from '../dom.js';
 import { text, raw } from '../text.js';
 import { dateKey, fmtDateKey, monthDay } from '../time.js';
@@ -385,7 +386,8 @@ export function renderTalent(root, talentId, { openChecks = false } = {}) {
       weeklyBars(t)),
     shown && shown.estimated ? el('p', { class: 'group-note muted small' }, text('S337')) : null);
 
-  const checks = (t.checks || []).filter(Boolean).map((c) => navRow(c, null, () => checksSheet(t, rerender)));
+  // The check file (5.8 item 8, 7.16): last 10 times, squares and a label.
+  const checks = checkRows(t, () => checksSheet(t, rerender));
   if (checks.length < 3) {
     checks.push(el('button', { type: 'button', class: 'row row-tap', onclick: () => checksSheet(t, rerender) },
       el('span', { class: 'row-label' }, raw('L130'))));
@@ -445,9 +447,11 @@ export function renderTalent(root, talentId, { openChecks = false } = {}) {
     el('div', { class: 'page-head' }, el('h1', { class: 'page-title' }, t.name), el('p', { class: 'muted small' }, sub)),
     t.needsSetup ? null : targetCard(t, editFocus),
     ...top,
+    t.role === 'active' ? stageCard(t) : null,
     journey,
+    pastCard(t),
     el('section', { class: 'group' }, el('h2', { class: 'group-title' }, L127[1]), recordsCard(t)),
-    group(L127[2], checks),
+    group(el('span', {}, L127[2], el('span', { class: 'muted' }, ` ${raw('L256')}`)), checks),
     el('section', { class: 'group' }, el('h2', { class: 'group-title' }, L127[3]), settings),
     group(L127[4], talentRows),
     // Practice now (5.8 item 11): Active talents only; fixed above the tab bar.
@@ -718,6 +722,8 @@ export function renderRecords(root, talentId) {
     group(`${L128[9]} · ${challenges.length}`, challenges),
     group(`${L128[10]} · ${fixed.length}`, fixed),
     group(`${L185[0]} · ${log.length}`, logRows),
+    // Checks moved out by a kept K12 experiment (7.16): Retired checks.
+    (t.retiredChecks || []).length ? group(raw('L259'), t.retiredChecks.map((c) => el('div', { class: 'row' }, el('span', { class: 'row-label' }, c)))) : null,
     media.length ? group(null, [navRow(L128[12], String(media.length), () => app.talentPage(t.id, 'recordings'))]) : null));
 }
 

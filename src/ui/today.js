@@ -16,6 +16,7 @@ import {
   state, savePlayer, saveTalent, newId, talentById,
 } from '../store.js';
 import { runningFor, dayOf } from '../model/experiments.js';
+import { dayEndCard } from './coach.js';
 import {
   todayPlan, cardKind, easeMissed, showsWelcomeBack, comingBack, stillFixedItem, answerStillFixed,
   withRest, doneToday, easesTomorrow,
@@ -954,6 +955,8 @@ function build(plan, now, rings, { fresh = true } = {}) {
       const planned = plan.groups.some((g) => g.items.some((i) => i.talent.id === nextId));
       if (nextId && !planned) add(el('div', { class: 'tl-group tl-now' }, stop('now'), bigCard(plan.next, now)));
       for (const g of plan.groups) add(groupNode(g, nextId, now));
+      // The day-end card (5.1, 7.13 "the day is done"): above Tonight, once all is done.
+      if (plan.mode === 'allDone' && !cur.preview) add(dayEndCard(true, now));
       if (!['empty', 'allResting'].includes(plan.mode)) {
         add(tonight(now, { big: plan.mode === 'allDone' && !ask }));
         add(tomorrowRow(now));

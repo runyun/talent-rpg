@@ -26,6 +26,10 @@ import { settingName } from '../model/anchors.js';
 import { checkup, lastFullWeek } from '../model/checkup.js';
 import { dimLabel } from '../model/dims.js';
 import {
+  candidates, pick, logMoments, addsEvidence, practicedToday,
+} from '../model/moments.js';
+import { pastSelf } from '../model/turning.js';
+import {
   backButton, group, navRow, openSheet, closeSheet, cancelButton, showNote, hideNote, explain,
 } from './widgets.js';
 import { reviewCount } from './periods.js';
@@ -70,6 +74,9 @@ function varsOf(f) {
 }
 
 const titleOf = (f) => coach(f.key, f.variant === 'B' && f.key === 'K11' ? 'titleB' : 'title', varsOf(f));
+export const findingTitle = titleOf;
+export const findingDetail = (f) => coach(f.key, f.variant === 'B' ? 'detailB' : 'detail', varsOf(f));
+export const findingKey = (f) => `${f.key}|${f.talentId || ''}`;
 const detailOf = (f) => coach(f.key, f.variant === 'B' ? 'detailB' : 'detail', varsOf(f));
 const findingId = (f) => `${f.key}|${f.talentId || ''}`;
 
@@ -141,7 +148,7 @@ function trendArt(values, { passed = null, forecast = null, small = false, split
 
 // ---- Rows ----
 
-const strengthTag = (f) => el('span', { class: 'tag tag-frame' }, L('L245', f.strength === 'clear' ? 0 : 1));
+const strengthTag = (f) => el('span', { class: 'tag tag-frame' }, L('L245', f.strength === 'hint' ? 1 : 0));
 
 function findingRow(f) {
   return el('button', { type: 'button', class: 'row row-tap finding-row', onclick: () => app.finding(findingId(f)) },
@@ -184,7 +191,7 @@ function pastRow(e) {
   });
 }
 
-const fmtMeasure = (key, v) => (v === null || v === undefined ? '–' : (key === 'K08' ? String(Math.round(v * 10) / 10) : pct(v)));
+const fmtMeasure = (key, v) => (v === null || v === undefined ? '–' : (key === 'K08' || key === 'K11' ? String(Math.round(v * 10) / 10) : pct(v)));
 
 /** "n more ›" (S613) that opens the rest in place. */
 function moreRow(rows, max, into) {
@@ -328,7 +335,7 @@ export function renderFinding(root, id) {
   const s = f.suggestion && !isDismissed(state.player, f.key, f.talentId, now) ? f.suggestion : null;
   const mine = f.talentId ? runningFor(state.player, f.talentId) : null;
   const resultDate = plus(startDay(state, f.talentId, now), CONFIG.coach.days);
-  const tries = s ? coachLines(f.key, 'try', { ...vars, ...s.vars }) : [];
+  const tries = s ? (f.key === 'K11' ? [coachLines(f.key, 'tryOneOf', { ...vars, ...s.vars })[s.option || 0]] : coachLines(f.key, 'try', { ...vars, ...s.vars })) : [];
   // K's Also line needs every excluded factor checked (copy sheet part 16); not shown for now.
   const also = null;
   const bottom = [];
@@ -364,7 +371,7 @@ export function renderFinding(root, id) {
     !mine && s ? group(L('L247', 1), [el('div', { class: 'try-card' },
       tries.map((line) => el('p', { class: 'try-line' }, `✓ ${line}`)),
       el('p', { class: 'muted small' }, text('S575', { date: dateText(resultDate) })))]) : null,
-    el('p', { class: 'muted small' }, f.strength === 'clear' ? text('S570') : text('S615', { n: Math.max(1, f.need || CONFIG.coach.minPractices) })),
+    el('p', { class: 'muted small' }, f.strength !== 'hint' ? text('S570') : text('S615', { n: Math.max(1, f.need || CONFIG.coach.minPractices) })),
     bottom.length ? el('div', { class: 'fixed-bottom stack' }, bottom) : null));
 }
 
@@ -557,4 +564,173 @@ export function coachRowValue(now = new Date()) {
   if (running.length) return text('S610', { n: dayOf(state.player, running[0], now) });
   const n = coachData(now).findings.length;
   return n ? text('S611', { n }) : null;
+}
+
+// ---- The moment engine's places (7.13) ----
+
+/** Stage changes of yesterday and today (from the stage log) for the engine and N52. */
+function recentChanges(now) {
+  const from = dateKey(addDays(startOfDay(now), -1));
+  const out = [];
+  for (const [talentId, list] of Object.entries(state.player.stageLog || {})) {
+    list.forEach((e, i) => {
+      if (i > 0 && e.start >= from) out.push({ talentId, stage: e.stage, date: e.start });
+    });
+  }
+  return out;
+}
+
+/** K13 / K14 of each Active talent (7.18). */
+function pastList(now) {
+  return state.talents.filter((t) => t.role === 'active')
+    .map((t) => {
+      const x = pastSelf(state, t, now);
+      return x ? { ...x, talentId: t.id } : null;
+    })
+    .filter(Boolean);
+}
+
+/** Everything the coach could say now. */
+export function momentList(now = new Date()) {
+  return candidates(state, now, { data: coachData(now), changes: recentChanges(now), past: pastList(now) });
+}
+
+/** The words of a past-you line (K13 / K14 Title, Detail). */
+export function pastWords(x) {
+  const vars = { ...x.vars, change: x.vars.change === undefined ? null : raw('L270')[x.vars.change] };
+  return {
+    title: coach(x.key, 'title', vars),
+    detail: coach(x.key, x.variant === 'B' ? 'detailB' : 'detail', vars),
+  };
+}
+
+/** Open what a moment is about: the finding, or the experiment. */
+const openMoment = (c) => () => {
+  if (c.experiment) app.experiment(c.experiment.id);
+  else if (c.finding) app.finding(findingKey(c.finding));
+  else if (c.talentId) app.talent(c.talentId);
+};
+
+/**
+ * The coach card after a practice (5.3.2 item 5): only what this practice added evidence to.
+ * Logged when it is shown. Returns a node or null.
+ */
+export function finishCoachCard(recordId) {
+  const now = new Date();
+  const record = state.sessions.find((r) => r.id === recordId);
+  const t = record ? talentById(record.talentId) : null;
+  if (!record || !t || record.kind !== 'practice') return null;
+  const night = state.nights && state.nights.get(dateKey(addDays(fromDateKey(record.date), -1)));
+  const rec = { ...record, afterOnTime: Boolean(night && night.onTime) };
+  const [c] = pick(state, now, 'finish', momentList(now), {
+    only: (x) => addsEvidence(x, rec, t),
+    relevant: (x) => (x.talentId === t.id ? 3 : 0),
+  });
+  if (!c) return null;
+  savePlayer(logMoments(state.player, [c], 'finish', now));
+  let label;
+  let line;
+  let dots = null;
+  if (c.experiment) {
+    const e = c.experiment;
+    const r = resultOf(state, e, now);
+    label = text('S590', { n: dayOf(state.player, e, now) });
+    const v = r.after.vars;
+    line = coach(e.measure, 'finish', {
+      ...e.vars, ...v, a: e.measure === 'K01' ? r.after.held : v.a, b: v.b, talent: t.name,
+    }) || progressLine(e, now);
+    dots = dots14(dotsPast(state.player, e, now) + 1);
+  } else {
+    // The numbers with this practice counted (the day's findings were worked out this morning).
+    const fresh = analyze(state, now, names()).findings.find((x) => x.key === c.finding.key && x.talentId === c.finding.talentId) || c.finding;
+    label = [strengthTag(fresh), ' ', t.name];
+    line = coach(fresh.key, 'findFinish', { ...varsOf(fresh), ...(fresh.ab || {}) }) || findingTitle(fresh);
+  }
+  return el('button', { type: 'button', class: 'finish-card coach-card seq', onclick: openMoment(c) },
+    el('span', { class: 'coach-card-head muted small' }, el('span', {}, label), el('span', { class: 'chev', 'aria-hidden': 'true' }, '›')),
+    el('span', { class: 'coach-card-line' }, line),
+    dots);
+}
+
+/** Is everything of today done (all planned talents)? Passed in by Today. */
+export function dayEndCard(allDone, now = new Date()) {
+  if (!allDone || !state.settings || state.settings.dayEndCard === false) return null;
+  const today = dateKey(now);
+  const list = momentList(now);
+  let c = null;
+  const saved = state.player.coachDayCard;
+  if (saved && saved.date === today) c = list.find((x) => x.key === saved.key) || null;
+  else {
+    const practiced = practicedToday(state, now);
+    [c] = pick(state, now, 'dayEnd', list, {
+      only: (x) => (x.kind === 'progress' || ((x.kind === 'newClear' || x.kind === 'clear') && x.finding.ab)) && practiced.has(x.talentId),
+      relevant: (x) => (practiced.has(x.talentId) ? 2 : 0),
+    });
+    if (!c) return null;
+    savePlayer({ ...logMoments(state.player, [c], 'dayEnd', now), coachDayCard: { date: today, key: c.key } });
+  }
+  if (!c) return null;
+  let line;
+  let dots = null;
+  if (c.experiment) {
+    const e = c.experiment;
+    line = text('S604', { n: dayOf(state.player, e, now), progress: progressLine(e, now) });
+    dots = dots14(dotsPast(state.player, e, now) + 1);
+  } else {
+    const f = c.finding;
+    line = text('S605', { finding: findingTitle(f), ...(f.ab || {}) });
+  }
+  return el('button', { type: 'button', class: 'card day-end-card', onclick: openMoment(c) },
+    el('span', { class: 'coach-card-head muted small' }, el('span', {}, raw('L265')), el('span', { class: 'chev', 'aria-hidden': 'true' }, '›')),
+    el('span', { class: 'coach-card-line' }, line),
+    dots);
+}
+
+/**
+ * The ANALYSIS and HEADS-UP stories of the morning (5.22): up to 3, picked by the engine.
+ * [{ id, key, title, lead, talentId, open, newClear }] for the paper.
+ */
+export function paperAnalysis(now = new Date()) {
+  const list = momentList(now);
+  const picked = pick(state, now, 'morning', list, { count: 3 });
+  return picked.map((c) => {
+    const t = talentOf(c.talentId);
+    const base = { key: c.key, talentId: c.talentId, moment: c };
+    if (c.kind === 'warn') {
+      return {
+        ...base, id: 'N54', title: findingTitle(c.finding), lead: `${findingDetail(c.finding)} ${coach('K11', 'meaning', {})}`, open: { page: 'finding', arg: findingKey(c.finding) },
+      };
+    }
+    if (c.kind === 'result') return { ...base, id: 'N50', vars: { talent: t ? t.name : null }, open: null };
+    if (c.kind === 'progress') {
+      const e = c.experiment;
+      return {
+        ...base, id: 'N49', vars: { n: dayOf(state.player, e, now), talent: t ? t.name : null }, lead: progressLine(e, now), open: { page: 'experiment', arg: e.id },
+      };
+    }
+    if (c.kind === 'stage') {
+      const stage = raw('L255')[1 + ['Start', 'Climb', 'Plateau', 'Recover'].indexOf(c.change.stage)];
+      const lead = text(['S592', 'S593', 'S594', 'S595'][['Start', 'Climb', 'Plateau', 'Recover'].indexOf(c.change.stage)], { value: t ? fmtValue(t, t.target) : null, n: 1 });
+      return {
+        ...base, id: 'N52', vars: { talent: t ? t.name : null, stage }, lead, open: { page: 'talent', arg: c.talentId },
+      };
+    }
+    if (c.kind === 'past') {
+      const w = pastWords(c.past);
+      return {
+        ...base, id: 'N53', title: w.title, lead: w.detail, open: { page: 'talent', arg: c.talentId },
+      };
+    }
+    const f = c.finding;
+    return {
+      ...base, id: f.key === 'K07' ? 'N51' : 'N48', title: findingTitle(f), lead: findingDetail(f), newClear: c.kind === 'newClear', open: { page: f.key === 'K07' ? 'talent' : 'finding', arg: f.key === 'K07' ? f.talentId : findingKey(f) },
+    };
+  });
+}
+
+/** Log the morning moments that made the paper. */
+export function logPaperMoments(stories, now = new Date()) {
+  const used = stories.filter((s) => s && s.moment).map((s) => s.moment);
+  if (!used.length) return null;
+  return logMoments(state.player, used, 'morning', now);
 }

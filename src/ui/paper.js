@@ -3,6 +3,7 @@
 // Closes only with Start today (paperShown, paperLog). Today's edition is kept as player.paperToday
 // so This week can open it again (5.1.10); it is cleared by the next day's paper.
 
+import { paperAnalysis, logPaperMoments } from './coach.js';
 import { el, mount, svg } from '../dom.js';
 import { text, raw, fill, story } from '../text.js';
 import { CONFIG } from '../config.js';
@@ -28,7 +29,7 @@ const WEEKDAY_SUNDAY = new Date(2024, 0, 7); // a Sunday
 
 /** Today's paper, or null when no story can lead (then the paper does not come out). */
 export function todaysPaper(now = new Date()) {
-  return buildPaper(state, now, { companions: companionsOn(), vault: vaultVisible() });
+  return buildPaper(state, now, { companions: companionsOn(), vault: vaultVisible(), analysis: paperAnalysis(now) });
 }
 
 /** The variables of a story, ready for the copy (numbers with units, part names, dates). */
@@ -52,11 +53,13 @@ function varsOf(s, now) {
 
 /** A story's title; N46 has one for 1, 2 or 3 new faces, and S536 on the day all 30 are here. */
 function titleOf(s, now) {
+  // ANALYSIS / HEADS-UP stories whose title is a K line come with it filled in.
+  if (s.title) return s.title;
   const t = story(s.id).title;
   if (s.id === 'N46') return s.vars.all ? text('S536') : t[Math.min(t.length, s.vars.count) - 1];
   return fill(t, varsOf(s, now));
 }
-const leadOf = (s, now) => (story(s.id).lead ? fill(story(s.id).lead, varsOf(s, now)) : null);
+const leadOf = (s, now) => (s.lead || (story(s.id).lead ? fill(story(s.id).lead, varsOf(s, now)) : null));
 const CATS = ['quest', 'growth', 'world', 'rest', 'analysis', 'headsup'];
 const kicker = (cat) => raw('L224')[Math.max(0, CATS.indexOf(cat))];
 
@@ -70,6 +73,8 @@ function openStory(o, close) {
     case 'appearance': app.appearance(); break;
     case 'room': app.room(); break;
     case 'checkup': app.coach(); break;
+    case 'finding': app.finding(o.arg); break;
+    case 'experiment': app.experiment(o.arg); break;
     case 'history': app.history(); break;
     case 'companion': app.companion(o.arg); break;
     case 'world': app.tab('world'); break;
@@ -199,7 +204,8 @@ export function renderPaper(root, paper, onDone) {
   const L224 = raw('L224');
   const close = async () => {
     if (fresh) {
-      const p = state.player;
+      // The coach's stories that made the paper are logged (7.13).
+      const p = logPaperMoments([paper.headline, ...paper.columns, ...paper.briefs], now) || state.player;
       const today = dateKey(now);
       await savePlayer({
         ...p,

@@ -632,6 +632,12 @@ export const L = {
   L253: ["Keep it", "Go back to {old}"],
   L254: "No change this week",
   L255: ["Stage", "Start", "Climb", "Plateau", "Recover"],
+  L256: "\u00b7 last 10 times",
+  L257: ["\u2191 Most improved", "Steady", "Weakest", "Solid"],
+  L258: "Compared with past you",
+  L259: "Retired checks",
+  L265: "What today added",
+  L269: "Day-end card",
   L270: ["changed its focus", "made the step smaller", "moved its anchor", "took a rest"],
   L271: ["practices", "nights", "planned days", "weeks", "Not yet tries"],
   L266: "Today's paper",
@@ -796,6 +802,13 @@ export const N = {
   N45: {"type": "growth", "title": "A year ago today", "lead": "You practiced {talent} at {old}. Today's target is {value}."},
   N46: {"type": "world", "title": ["A new face", "Two new faces", "Three new faces"], "lead": "They joined after your {dimension} ring reached Lv {lv}."},
   N47: {"type": "quest", "title": "{talent} keeps its target until tomorrow.", "lead": "After that, your first practice checks where you are again. Awaken it to pick up where you left off."},
+  N48: {"type": "analysis", "title": null, "lead": null},
+  N49: {"type": "analysis", "title": "Experiment, day {n}: {talent}", "lead": null},
+  N50: {"type": "analysis", "title": "{talent}: the experiment is done", "lead": "Two weeks of data. The result is on the next page."},
+  N51: {"type": "analysis", "title": null, "lead": null},
+  N52: {"type": "analysis", "title": "{talent} enters {stage}", "lead": null},
+  N53: {"type": "analysis", "title": null, "lead": null},
+  N54: {"type": "headsup", "title": null, "lead": null},
 };
 
 // Companion tips for N37, by part.

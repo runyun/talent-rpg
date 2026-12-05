@@ -18,6 +18,7 @@ import { dimLabel, ringOf } from '../model/dims.js';
 import { stepToward } from '../model/practice.js';
 import { practicedTogether } from '../model/companionSim.js';
 import { congratsBlock, companionsOn, newCompanionLines } from './companions.js';
+import { finishCoachCard } from './coach.js';
 import { effectSvg, effectFor } from './effects.js';
 import { dimIcon, dimRing, MANA_ICON } from './icons.js';
 import { showNote, hideNote } from './widgets.js';
@@ -259,7 +260,8 @@ export function finishCard(view, recordId, { withVault = true } = {}) {
     return el('div', { class: 'finish-card seq' },
       el('p', { class: 'card-line' }, el('strong', {}, text('S508', { value: fmtValue(view.talentAfter, view.backTo) }))));
   }
-  return null;
+  // The coach card (item 5, 7.13 "just practiced"): only when none of the above.
+  return view.kind === 'practice' ? finishCoachCard(recordId) : null;
 }
 
 /**

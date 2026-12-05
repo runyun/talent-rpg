@@ -207,6 +207,18 @@ export function measureSpan(state, e, from, to) {
       const passed = list.filter((r) => r.result === 'passed').length;
       return { value: distance(passRate(list)), rate: passRate(list), n, vars: { a: passed, b: n } };
     }
+    case 'K09': {
+      const done = list.filter((r) => !(r.checksMissed || []).includes(check)).length;
+      return { value: n ? done / n : null, n, vars: { check, a: done, b: n } };
+    }
+    case 'K11': {
+      const x = wantedIn(state, from, to);
+      const quick = state.sessions.filter((r) => r.kind === 'quick' && recordDate(r) >= from && recordDate(r) <= to).length;
+      const days = Math.max(1, Math.round((fromDateKey(to) - fromDateKey(from)) / 86400000) + 1);
+      return { value: x, n: practicesIn(state, from, to).length, vars: { a: String(Math.round((quick * 70) / days) / 10) } };
+    }
+    case 'K12':
+      return { value: null, n, vars: { check } };
     case 'K08': {
       const x = wantedIn(state, from, to);
       return { value: x, n: practicesIn(state, from, to).length, vars: { x: x === null ? '–' : String(Math.round(x * 10) / 10) } };
@@ -236,11 +248,13 @@ export function resultOf(state, e, now) {
   const sp = spans(state.player, e, now);
   const b = measureSpan(state, e, sp.before.from, sp.before.to);
   const a = measureSpan(state, e, sp.after.from, sp.after.to);
-  const few = e.measure !== 'K08' && a.n < CONFIG.coach.minPractices;
-  let verdict = 'noClear';
+  const wantedOnly = e.measure === 'K08' || e.measure === 'K11';
+  const few = !wantedOnly && e.measure !== 'K12' && a.n < CONFIG.coach.minPractices;
+  // K12 has nothing to measure: the check moved to Retired checks (its Result line).
+  let verdict = e.measure === 'K12' ? 'helped' : 'noClear';
   if (!few && a.value !== null && b.value !== null) {
     const diff = LOWER_BETTER.includes(e.measure) ? b.value - a.value : a.value - b.value;
-    const need = e.measure === 'K08' ? CONFIG.coach.helpedWanted : CONFIG.coach.helped;
+    const need = wantedOnly ? CONFIG.coach.helpedWanted : CONFIG.coach.helped;
     if (diff >= need - 1e-9) verdict = 'helped';
   }
   return {

@@ -37,7 +37,7 @@ const REST_HEADLINES = ['N40', 'N41', 'N42'];
 const ALWAYS_AGAIN = ['N01', 'N02', 'N03', 'N04'];
 const MILESTONES = [50, 100, 200, 500, 1000];
 
-const catOf = (id) => N[id].type; // quest | growth | world | rest
+const catOf = (id) => N[id].type; // quest | growth | world | rest | analysis | headsup
 const practices = (state, talentId = null) => state.sessions.filter((r) => r.kind === 'practice' && (!talentId || r.talentId === talentId));
 const counted = (state, talentId = null) => state.sessions.filter((r) => DAY_KINDS.includes(r.kind) && (!talentId || r.talentId === talentId));
 const passRate = (list) => (list.length ? list.filter((r) => r.result === 'passed').length / list.length : null);
@@ -107,7 +107,7 @@ const companionOf = (id) => COMPANIONS[id - 1];
  * goes: { page, arg } (page: dimension, challenge, talent, titles, appearance, room, checkup,
  * today, history, companion, world, vault, rest). with: { companions, vault } (what is on).
  */
-export function storiesToday(state, now, { companions = true, vault = false } = {}) {
+export function storiesToday(state, now, { companions = true, vault = false, analysis = [] } = {}) {
   const out = [];
   const add = (id, key, vars, open, extra = {}) => out.push({
     id, cat: catOf(id), key: `${id}|${key}`, vars, open, ...extra,
@@ -449,6 +449,13 @@ export function storiesToday(state, now, { companions = true, vault = false } = 
     const usual = passRate(all);
     if (after !== null && usual !== null && unique.length >= 3 && after > usual) add('N43', `${used.length}`, { p: pct(after) }, { page: 'checkup' });
   }
+  // ANALYSIS and HEADS-UP (N48-N54): picked by the moment engine (7.13), handed in by the UI.
+  for (const a of analysis) {
+    out.push({
+      id: a.id, cat: catOf(a.id), key: `${a.id}|${a.key}`, vars: a.vars || {}, title: a.title || null, lead: a.lead || null,
+      open: a.open, talentId: a.talentId || null, newClear: Boolean(a.newClear), moment: a.moment,
+    });
+  }
   // On a break the paper has no QUEST stories (6.25).
   return breakToday(p, now) ? out.filter((x) => x.cat !== 'quest') : out;
 }
@@ -487,11 +494,13 @@ export function buildPaper(state, now, opts = {}) {
       break;
     }
   }
+  // Then HEADS-UP (N54); then an ended experiment (N50) or a finding that just turned CLEAR (N48).
+  if (!headline) headline = all.find((s) => s.id === 'N54') || all.find((s) => s.id === 'N50') || all.find((s) => s.id === 'N48' && s.newClear) || null;
   if (!headline) {
     const yesterday = dateKey(addDays(startOfDay(now), -1));
     const lastHead = log.find((e) => e.date === yesterday && e.slot === 'headline');
-    const canLead = (s) => (s.cat === 'growth' || (s.cat === 'world' && s.canLead !== false) || (s.cat === 'rest' && REST_HEADLINES.includes(s.id)));
-    let cats = ['growth', 'world', 'rest'].filter((c) => all.some((s) => s.cat === c && canLead(s)));
+    const canLead = (s) => (s.cat === 'growth' || s.cat === 'analysis' || (s.cat === 'world' && s.canLead !== false) || (s.cat === 'rest' && REST_HEADLINES.includes(s.id)));
+    let cats = ['growth', 'world', 'rest', 'analysis'].filter((c) => all.some((s) => s.cat === c && canLead(s)));
     const others = cats.filter((c) => !lastHead || c !== lastHead.cat);
     if (others.length) cats = others;
     if (cats.length) {

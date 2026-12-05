@@ -15,6 +15,8 @@ import { DAY_KINDS, recordDate } from './records.js';
 import { settingFor, isOff, baseAnchor } from './anchors.js';
 import { normalizeStep, dirOf } from './practice.js';
 import { onBreakDay } from './breaks.js';
+import { stageFindings } from './stages.js';
+import { turningPoint } from './turning.js';
 
 const DAY = 86400000;
 export const WEEKS = 8;
@@ -99,6 +101,7 @@ function k01(state, t, list) {
       vars: {
         check: best.check, a: best.a, b: best.b, c: best.c, d: best.d, value: fmtValue(t, t.target),
       },
+      ab: { a: best.a, b: best.b },
       chart: { kind: 'squares', rows: [ny.map((r) => (r.checksMissed || []).includes(best.check)), ps.map((r) => (r.checksMissed || []).includes(best.check))] },
       main: `${best.a}/${best.b}`,
       compare: `${best.c}/${best.d}`,
@@ -142,6 +145,8 @@ function k02(state, t, list) {
       vars: {
         p: pctOf(p), q: pctOf(q), a: ns[0], b: ns[1], talent: t.name,
       },
+      // "Passed after an on-time night. That's {a} of {b}." / S605: passes after on-time nights.
+      ab: { a: sides.on.filter((r) => r.result === 'passed').length, b: ns[0] },
       chart: { kind: 'bars', bars: [p, q] },
       main: `${pctOf(p)}%`,
       compare: `${pctOf(q)}%`,
@@ -271,6 +276,7 @@ function k04(state, t, from, to, now, names, rates) {
         c: pd[high].done,
         d: pd[high].planned,
       },
+      ab: { a: pd[low].done, b: pd[low].planned },
       chart: { kind: 'table', rows: [[names.daytype(low), anchorName, pd[low].done, pd[low].planned], [names.daytype(high), names.setting(settingFor(t, high)) || names.anytime, pd[high].done, pd[high].planned]] },
       main: `${pd[low].done}/${pd[low].planned}`,
       compare: `${pd[high].done}/${pd[high].planned}`,
@@ -347,6 +353,8 @@ function k0506(state, t, list) {
       n: 8,
       need: 0,
       vars: variant ? { a: hard, b: passes.length, talent: t.name } : { a: passed, b: 8, talent: t.name },
+      // K05 counts passes, K06 the Not yet tries ("Not yet again: {a} of the last {b}").
+      ab: key === 'K05' ? { a: passed, b: 8 } : { a: 8 - passed, b: 8 },
       chart: { kind: 'trend', values: last.map((r) => r.value), passed: last.map((r) => r.result === 'passed') },
       main: variant ? `${hard}/${passes.length}` : `${passed}/8`,
       compare: null,
@@ -534,10 +542,17 @@ export function analyze(state, now, names, { fmtDate = monthDay } = {}) {
   }
   add(k08(state, now), null);
   add(k10(state, now), null);
+  // From the stages (7.16): K09 plateau, K12 a solid check; and the turning-point warning (7.17).
+  for (const t of state.talents.filter((x) => x.role === 'active')) {
+    for (const f of stageFindings(state, t, now)) findings.push(f);
+  }
+  const warn = turningPoint(state, now, names);
+  if (warn && !isDismissed(state.player, warn.key, warn.talentId, now)) findings.push(warn);
   for (const f of findings) {
     if (f.suggestion) f.suggestion.dismissed = isDismissed(state.player, f.key, f.talentId, now);
   }
-  findings.sort((a, b) => (a.strength === b.strength ? 0 : a.strength === 'clear' ? -1 : 1)
+  const rankOf = (f) => ['warn', 'clear', 'hint'].indexOf(f.strength);
+  findings.sort((a, b) => rankOf(a) - rankOf(b)
     || (hasTry(b) - hasTry(a))
     || b.gap - a.gap);
   // Still learning: the 4 closest, one row per question (the same question for two talents: the closer one).
