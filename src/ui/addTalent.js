@@ -2,7 +2,7 @@
 // and Set up for talents from before data v5 (6.19: pages 3-5, prefilled, Save on page 5).
 
 import { countFields } from '../model/count.js';
-import { goalPicker } from './countParts.js';
+import { goalPicker, kindCards } from './countParts.js';
 import { el, mount, svg } from '../dom.js';
 import { text, raw, fill } from '../text.js';
 import { CONFIG } from '../config.js';
@@ -153,6 +153,7 @@ export function stepBlock({
 
 const LABELS = [
   ['part', 'part|dimension'],
+  ['kind', 'grows by|grows|kind'],
   ['wholeNumbers', 'whole numbers?'],
   ['focus', 'focus'],
   ['unit', 'units?'],
@@ -209,6 +210,11 @@ export function parseAiAnswer(answer) {
   if (found.part) {
     const dim = PRACTICE_DIMENSIONS.find((d) => new RegExp(`^${d}\\b`, 'i').test(found.part));
     if (dim) out.part = dim;
+  }
+  // Grows by (5.6.1): Measured or Count.
+  if (found.kind) {
+    if (/count/i.test(found.kind)) out.kind = 'count';
+    else if (/measured/i.test(found.kind)) out.kind = 'measured';
   }
   if (found.focus) out.focus = found.focus;
   // Unit: the first word only ("BPM (beats per minute)" -> "BPM"; spec 5.6.1 item 3).
@@ -291,9 +297,15 @@ export function mergeAiAnswer(f, got, userNow) {
   if (got.checks) out.checks = got.checks;
   // I'm becoming typed on page 1 wins; a blank one takes the AI's Becoming (spec 5.6.1 item 6).
   if (got.becoming && !(f.identity || '').trim()) out.identity = got.becoming;
-  const read = Object.keys(got).filter((k) => k !== 'wholeNumbersGiven').length
+  const read = Object.keys(got).filter((k) => k !== 'wholeNumbersGiven' && k !== 'kind').length
     + (userGoal ? 1 : 0) + (userNow !== null && userNow !== undefined ? 1 : 0);
   return { f: out, step, read };
+}
+
+/** A Count goal from a number (page 1, Ask AI): whole, 12 at least; none: 60 (5.6.3). */
+export function firstCountGoal(goal) {
+  return goal !== null && goal !== undefined && goal > 0
+    ? Math.max(CONFIG.count.minGoal, Math.round(goal)) : CONFIG.count.defaultGoal;
 }
 
 function newTalentRecord(f, step, now) {
@@ -384,12 +396,14 @@ export function dimensionTiles(value, onPick, { exceptId = null, compact = false
  * setupId: Set up an existing talent (pages 3-5 only).
  */
 export function renderAddTalent(root, {
-  onboarding = false, setupId = null, dimension = null, onDone, onCancel,
+  onboarding = false, setupId = null, dimension = null, onDone, onCancel, toMeasuredId = null, onBack = null,
 }) {
   const setupTalent = setupId ? talentById(setupId) : null;
+  // Grows by, Count -> Measured (5.8.6): only page 5, full screen; Save switches the kind.
+  const switchTalent = toMeasuredId ? talentById(toMeasuredId) : null;
   const openedAt = Date.now();
   const f = {
-    name: setupTalent ? setupTalent.name : '',
+    name: setupTalent ? setupTalent.name : (switchTalent ? switchTalent.name : ''),
     identity: '',
     dimension: setupTalent ? setupTalent.dimension : dimension, // a part page preselects its part (5.18)
     goal: setupTalent ? setupTalent.goal : null,
@@ -401,13 +415,14 @@ export function renderAddTalent(root, {
     stepUnits: null, // chosen step in slider units; null = default
     checks: setupTalent ? (setupTalent.checks || []).slice() : [],
     kind: null, // 'measured' | 'count' (page 3); null = the default of the part
-    countGoal: null, // the Count goal (5.6.3); null = page 1's goal, or 30
+    countGoal: null, // the Count goal (5.6.3); null = page 1's goal, or 60
+    kindPicked: false, // page 3 was answered (Ask AI then keeps the user's kind, 5.6.1)
   };
   const anchors = anchorChooser(newDraft(null)); // page 6 keeps its choices when going back
   let aiNow = null; // Now typed on the Ask AI page
   // Pages 1-7 of 5.6: name, part, how it grows ('kind'), focus, numbers (or the Count goal),
   // checks, anchors. Set up (6.19) is Measured only.
-  const pages = setupTalent ? [3, 4, 5] : [1, 2, 'kind', 3, 4, 5, 6];
+  const pages = setupTalent ? [3, 4, 5] : (switchTalent ? [4] : [1, 2, 'kind', 3, 4, 5, 6]);
   // Social and Spiritual start on Count, the others on Measured (5.6 page 3).
   const kindOf = () => f.kind || (['social', 'spiritual'].includes(f.dimension) ? 'count' : 'measured');
   let at = 0;
@@ -440,7 +455,8 @@ export function renderAddTalent(root, {
     const page = added ? 'added' : pages[at];
     const built = PAGE[page]();
     const top = el('div', { class: 'flow-top' },
-      at > 0 && !added ? backButton(() => { at -= 1; show(); }) : el('span'),
+      at > 0 && !added ? backButton(() => { at -= 1; show(); })
+        : (switchTalent ? backButton(() => { cleanup(); onBack(); }) : el('span')),
       !onboarding && !added ? el('button', {
         type: 'button', class: 'btn-text', onclick: () => { cleanup(); onCancel(); },
       }, raw('L03')) : el('span'));
@@ -510,30 +526,16 @@ export function renderAddTalent(root, {
 
   // Page 3 of 5.6: how it grows, Measured or Count (two cards, one picked: thick frame and ✓).
   function pageKind() {
-    const L292 = raw('L292');
-    const box = el('div', { class: 'kind-cards', role: 'radiogroup' });
-    const paint = () => {
-      const on = kindOf();
-      box.replaceChildren(...[['measured', 'S643', 'S644'], ['count', 'S645', 'S646']].map(([k, line, ex], i) => el('button', {
-        type: 'button',
-        class: `kind-card${on === k ? ' on' : ''}`,
-        role: 'radio',
-        'aria-checked': on === k ? 'true' : 'false',
-        onclick: () => {
-          f.kind = k;
-          paint();
-        },
-      },
-      on === k ? el('span', { class: 'kind-tick', 'aria-hidden': 'true' }, '✓') : null,
-      el('b', {}, L292[i]),
-      el('p', {}, text(line)),
-      el('p', { class: 'muted small' }, text(ex)))));
-    };
-    paint();
+    const cards = kindCards(kindOf(), (k) => {
+      f.kind = k;
+      f.kindPicked = true;
+    });
+    const box = cards.node;
     return {
       body: [question('S642'), box, el('p', { class: 'muted small' }, text('S647'))],
       bottom: nextButton(true, () => {
         f.kind = kindOf();
+        f.kindPicked = true;
         next();
       }),
     };
@@ -542,7 +544,7 @@ export function renderAddTalent(root, {
   // Page 5 of 5.6 for a Count talent (5.6.3): the goal in times, the six ranks, S650.
   function pageCountGoal() {
     const picker = goalPicker({
-      goal: f.countGoal ?? (f.goal !== null && f.goal > 0 ? f.goal : CONFIG.count.defaultGoal),
+      goal: f.countGoal ?? firstCountGoal(f.goal),
       onChange: (v) => { f.countGoal = v; },
     });
     f.countGoal = picker.value();
@@ -571,12 +573,12 @@ export function renderAddTalent(root, {
 
   // Page 4: now, goal, unit, whole numbers, step (5.6.2); a Count talent's goal instead (5.6.3).
   function page4() {
-    if (!setupTalent && kindOf() === 'count') return pageCountGoal();
+    if (!setupTalent && !switchTalent && kindOf() === 'count') return pageCountGoal();
     const L137 = raw('L137');
     const now = numberInput(f.now === null ? '' : f.now, { whole: f.wholeNumbers });
     const goal = numberInput(f.goal === null ? '' : f.goal, { whole: f.wholeNumbers });
     const unit = textInput(f.unit, { maxlength: 20, autocapitalize: 'none' });
-    const go = nextButton(false, next);
+    const go = switchTalent ? nextButton(false, saveMeasured, raw('L21')) : nextButton(false, next);
     const block = stepBlock({
       get: () => ({
         now: f.now, goal: f.goal, wholeNumbers: f.wholeNumbers, unit: f.unit, units: f.stepUnits,
@@ -675,9 +677,11 @@ export function renderAddTalent(root, {
       el('div', { class: 'added-head' }, el('span', { class: 'check-icon small-check' }, svg(CHECK_ICON)),
         el('p', { class: 'talent-name' }, text('S289', { talent: t.name }))),
       t.focus ? el('p', {}, t.focus) : null,
-      el('p', { class: 'muted small num' }, text('S290', {
-        value: fmtValue(t, t.estimate), goal: fmtValue(t, t.goal), step: fmtStep(t, t.step, dir), n: checks || null,
-      })));
+      t.kind === 'count'
+        ? el('p', { class: 'muted small num' }, text(checks === 1 ? 'S661_ONE' : 'S661', { goal: fmtNumber(t.goal, true), n: checks || null }))
+        : el('p', { class: 'muted small num' }, text('S290', {
+          value: fmtValue(t, t.estimate), goal: fmtValue(t, t.goal), step: fmtStep(t, t.step, dir), n: checks || null,
+        })));
     const saveBtn = nextButton(Boolean(f.dimension), saveAdded, raw('L21'));
     const tiles = dimensionTiles(f.dimension, (dim) => {
       f.dimension = dim;
@@ -732,6 +736,34 @@ export function renderAddTalent(root, {
     onDone(t);
   }
 
+  /** Grows by, Count -> Measured (5.8.6): the numbers of page 5; the first practice finds the start. */
+  async function saveMeasured() {
+    if (saving) return;
+    saving = true;
+    const t = talentById(switchTalent.id);
+    const whole = f.wholeNumbers;
+    await saveTalent({
+      ...t,
+      kind: 'measured',
+      count: null,
+      unit: f.unit.trim(),
+      wholeNumbers: whole,
+      estimate: roundValue(whole, f.now),
+      goal: roundValue(whole, f.goal),
+      step: currentStep(),
+      start: null,
+      target: null,
+      rankValues: null,
+      bestValue: null,
+      findStart: null,
+      passStreak: 0,
+      missStreak: 0,
+    });
+    addMetric({ type: 'stepEdit', at: Date.now(), talentId: t.id });
+    cleanup();
+    onDone();
+  }
+
   async function saveSetup() {
     if (saving) return;
     saving = true;
@@ -782,12 +814,50 @@ export function renderAddTalent(root, {
       onclick: async () => {
         const got = parseAiAnswer(answer.value);
         const merged = mergeAiAnswer(f, got, aiNow);
-        if (!merged.read) {
+        if (!merged.read && !got.kind) {
           message.textContent = text('S232');
           message.hidden = false;
           return;
         }
+        // The kind (5.6.1): the user's page 3, else Grows by, else the part.
+        const part = f.dimension || merged.f.dimension || null;
+        const kind = f.kindPicked ? kindOf() : (got.kind || (['social', 'spiritual'].includes(part) ? 'count' : 'measured'));
+        if (kind === 'count') {
+          // Count: Now, Unit, Step and Whole numbers are not used; the goal is whole, 12 at least.
+          const userGoal = f.goal !== null && f.goal !== undefined;
+          const goal = userGoal ? f.goal : (got.goal !== undefined ? got.goal : null);
+          if (got.part && !f.dimension) f.dimension = got.part;
+          if (got.part) f.aiPart = got.part;
+          if (got.focus) f.focus = got.focus;
+          if (got.checks) f.checks = got.checks;
+          if (got.becoming && !(f.identity || '').trim()) f.identity = got.becoming;
+          f.kind = 'count';
+          if (goal !== null) {
+            f.countGoal = firstCountGoal(goal);
+            if (saving) return;
+            saving = true;
+            const now = Date.now();
+            const talent = newTalentRecord({ ...f, dimension: null, role: 'dormant' }, null, now);
+            await addTalent(talent, []);
+            saving = false;
+            added = talent;
+            show();
+            return;
+          }
+          const L162 = raw('L162');
+          const missing = [];
+          if (!f.dimension) missing.push(L162[0]);
+          missing.push(L162[3]);
+          message.textContent = text('S293', { fields: missing.join(', ') });
+          message.hidden = false;
+          setTimeout(() => {
+            at = pages.indexOf(f.dimension ? 4 : 2);
+            show();
+          }, 1500);
+          return;
+        }
         Object.assign(f, merged.f);
+        f.kind = 'measured';
         if (got.part) f.aiPart = got.part;
         f.stepUnits = null;
         const r = range();

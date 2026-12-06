@@ -339,7 +339,7 @@ export function finishRecord({
   }
 
   if (gained && gained.length) {
-    // A Count talent has no challenge value: S659 tells the times (new copy; asked the researcher).
+    // A Count talent has no challenge value: S659 tells the times (6.26).
     feedItems.push(isCount(t) ? {
       date: today, time: hm(now), type: 'you', companionId: null, key: 'S659', vars: { talent: t.name, rank: rankLabel(t), n: t.count },
     } : {

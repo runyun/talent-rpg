@@ -26,7 +26,7 @@ import { renderWelcome } from './ui/welcome.js';
 import { renderToday } from './ui/today.js';
 import { renderTalentsTab } from './ui/talents.js';
 import {
-  renderTalent, renderRecords, renderTalentPage, renderTargetStep,
+  renderTalent, renderRecords, renderTalentPage, renderTargetStep, openGrowsBy,
 } from './ui/talent.js';
 import { renderMastered } from './ui/mastery.js';
 import { renderDimension } from './ui/dimension.js';
@@ -525,6 +525,22 @@ app.setup = (talentId) => {
     setupId: talentId,
     onCancel: () => app.tab(from),
     onDone: () => app.home(),
+  });
+};
+
+// Grows by, Count -> Measured (5.8.6): page 5 of Add talent, full screen. Back reopens the panel.
+app.growsBy = (talentId) => openGrowsBy(talentId);
+app.toMeasured = (talentId) => {
+  const back = () => {
+    app.talent(talentId);
+    setTimeout(() => openGrowsBy(talentId), 0);
+  };
+  show({ name: 'toMeasured', arg: talentId })();
+  cleanupFlow = renderAddTalent(root, {
+    toMeasuredId: talentId,
+    onBack: back,
+    onCancel: () => app.talent(talentId),
+    onDone: () => app.talent(talentId),
   });
 };
 

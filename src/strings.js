@@ -80,7 +80,7 @@ export const S = {
   S225: "Plateau: the step was halved to {step}.",
   S227: "Where do you want to get to?",
   S229: "1 · Copy this and send it to any AI",
-  S230: "I want to get good at {talent}. {goalLine} {nowLine} {becomingLine} Help me set up one practice I can repeat. {unitLine} Reply with only these {lines} lines, in plain text, with no bullets, bold or extra words. · Part: (Physical, Mental, Social or Spiritual) · Focus: (one thing I do each time, with how I know I passed, under 8 words){unitAsk} · Now: (my number now) · Goal: (my goal as a number) · Step: (how much to raise the number after I pass twice) · Whole numbers: (yes or no) · Checks: (up to 3 short checks for doing it right, separated by ;){becomingAsk}",
+  S230: "I want to get good at {talent}. {goalLine} {nowLine} {becomingLine} Help me set up one practice I can repeat. First pick how it grows: Measured if a number gets better (faster, longer, more), or Count if each time I do it is what counts (like helping someone or meditating). {unitLine} Reply with only these {lines} lines, in plain text, with no bullets, bold or extra words. \u00b7 Part: (Physical, Mental, Social or Spiritual) \u00b7 Grows by: (Measured or Count) \u00b7 Focus: (one thing I do each time, with how I know I did it well, under 8 words){unitAsk} \u00b7 Now: (my number now; for Count write 0) \u00b7 Goal: (Measured: my goal as a number. Count: how many times until it runs on its own, about 60 if I can do it most days, 24 to 36 if it's weekly) \u00b7 Step: (Measured: how much to raise the number after I pass twice; for Count write 0) \u00b7 Whole numbers: (yes or no) \u00b7 Checks: (up to 3 short checks for doing it right, separated by ;){becomingAsk}",
   S231: "2 · Paste the answer",
   S232: "Couldn't read that answer. You can fill the pages yourself.",
   S234: "What is the one thing you do each time?",
@@ -425,6 +425,14 @@ export const S = {
   S651: "/ {goal} times",
   S652: "Rank {rank} at {value} · {n} more",
   S652_STAR: "★ at {value} · {n} more",
+  S660: "Most new habits start to run on their own after about 60 times.",
+  S661: "Goal {goal} times · {n} checks",
+  S661_ONE: "Goal {goal} times · 1 check",
+  S662: "Early days. Keep it easy to begin while the checks settle.",
+  S663: "Showing up steadily. The times are adding up.",
+  S664: "Back after a pause. Three times and you're rolling again.",
+  S665: "Its rank and times are kept, and it leaves Today. Awaken it anytime and you pick up where you left off.",
+  S666: "At week {n}: {talent} {a} times, {talent2} {b} times.",
   S653: "{talent} · time {n}",
   S654: "How hard was it to start? (optional)",
   S655: "When starting gets easy, it's becoming a habit.",
@@ -438,9 +446,9 @@ export const S = {
   S230_NOW_LINE: ["Right now I can do about {now}.", "I don't know my number now, so suggest a likely start for a beginner."],
   S230_UNIT_LINE: ["Count everything in {unit}, the same unit as my goal. Don't change my numbers.", "Don't change my numbers."],
   S230_BECOMING_LINE: "I'm becoming {identity}.",
-  S230_UNIT_ASK: " · Unit: (what the number counts, one word)",
+  S230_UNIT_ASK: " · Unit: (what the number counts, one word; for Count write times)",
   S230_BECOMING_ASK: " · Becoming: (who I become by doing this, 1 to 4 words, like a guitarist)",
-  S230_LINES: ["six", "seven", "eight"],
+  S230_LINES: ["eight", "nine", "ten"],
 };
 
 // Companion events: [Text A, Text B].
@@ -678,6 +686,7 @@ export const L = {
   L294: "Ranks on the way",
   L295: "Counted",
   L296: ["Goal", "Grows by"],
+  L297: ["Earlier 10", "Last 10"],
   L266: "Today's paper",
   L267: ["Today", "Not today"],
   L268: ["Off on weekends", "Off on weekdays", "Rest day"],
@@ -703,7 +712,7 @@ export const G = {
   G27: {"group": "Records", "title": "Week start", "text": "Each Sunday, a short look at last week and one change to try this week. Not saved.", "unlock": null},
   G28: {"group": "Records", "title": "Coach report", "text": "Your own data, put together: what it shows, what to try, and how your experiments went.", "unlock": "After your first practice."},
   G29: {"group": "Records", "title": "Monthly review", "text": "On the 1st, a look back at last month, saved in Me. Each quarter and year too.", "unlock": "After your first month."},
-  G30: {"group": "Records", "title": "Titles", "text": "35 titles for things you did. Pick one you earned to show it on Today.", "unlock": null},
+  G30: {"group": "Records", "title": "Titles", "text": "35 titles for things you did. Pick one you earned to show it in Me.", "unlock": null},
   G31: {"group": "Gestures", "title": "Tap a ring", "text": "In Today, shows only that part's talents. Tap it again to see everything.", "unlock": null},
   G32: {"group": "Gestures", "title": "Press and hold", "text": "Hold a talent in Talents to rename it, rest it or delete it. Hold an anchor name in Today to rename it or change the order.", "unlock": null},
   G33: {"group": "Gestures", "title": "Swipe left", "text": "Swipe a row left in History or Needs work to delete it.", "unlock": null},
@@ -1058,6 +1067,10 @@ export const K = {
   "K14": {
    "title": "{talent} and past you",
    "detail": "At week {n}, {talent} has moved {a} steps. {talent2} had moved {b}."
+  },
+  "K14b": {
+   "title": "{talent} and past you",
+   "detail": "At week {n}, {talent} has {a} times. {talent2} had {b}."
   }
 };
 

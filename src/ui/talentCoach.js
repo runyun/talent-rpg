@@ -14,6 +14,8 @@ import { coachData, pastWords, findingKey } from './coach.js';
 import { app } from './app.js';
 
 const STAGE_LINE = { Start: 'S592', Climb: 'S593', Plateau: 'S594', Recover: 'S595' };
+// A Count talent (7.16): its own lines, and no Next row.
+export const COUNT_LINE = { Start: 'S662', Climb: 'S663', Recover: 'S664' };
 
 /** The finding of a talent with this key, or null. */
 const findingOf = (key, talentId) => coachData().findings.find((f) => f.key === key && f.talentId === talentId) || null;
@@ -50,8 +52,8 @@ export function stageCard(t, now = new Date()) {
       el('div', { class: 'stage-bar', 'aria-hidden': 'true' }, shown.map((x) => el('span', { class: `stage-seg${x === s.stage ? ' on' : ''}` }))),
       el('div', { class: 'stage-names small' }, shown.map((x) => el('span', { class: x === s.stage ? 'on' : 'muted' }, L255[1 + STAGES.indexOf(x)]))),
       el('p', {}, el('b', {}, text('S591', { stage: name, n }))),
-      el('p', { class: 'muted small' }, text(STAGE_LINE[s.stage], { value: fmtValue(t, t.target), n: plateauDays })),
-      action ? el('button', { type: 'button', class: 'row row-tap stage-next', onclick: open },
+      el('p', { class: 'muted small' }, text((t.kind === 'count' ? COUNT_LINE : STAGE_LINE)[s.stage], { value: fmtValue(t, t.target), n: plateauDays })),
+      action && t.kind !== 'count' ? el('button', { type: 'button', class: 'row row-tap stage-next', onclick: open },
         el('span', { class: 'row-label' }, text('S596', { action })), el('span', { class: 'chev muted', 'aria-hidden': 'true' }, '›')) : null));
 }
 
@@ -76,7 +78,7 @@ export function pastCard(t, now = new Date()) {
     el('div', { class: 'card past-card' },
       el('p', {}, w.detail || w.title),
       el('div', { 'aria-hidden': 'true' }, art),
-      el('p', { class: 'muted small' }, text('S598', {
+      el('p', { class: 'muted small' }, text(x.key === 'K14b' ? 'S666' : 'S598', {
         n: mine.length, talent: t.name, a: mine[mine.length - 1], talent2: x.vars.talent2, b: theirs[Math.min(theirs.length, mine.length) - 1],
       }))));
 }

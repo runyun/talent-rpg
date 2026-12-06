@@ -38,8 +38,13 @@ import { openMasterSheet, renderMastered } from './mastery.js';
 import { app } from './app.js';
 import { breakToday } from '../model/breaks.js';
 import { practiceNow } from './today.js';
-import { isCount, regoal, minGoal } from '../model/count.js';
-import { countTarget, nextLine, goalPicker } from './countParts.js';
+import {
+  isCount, regoal, minGoal, countFields,
+} from '../model/count.js';
+import {
+  countTarget, nextLine, goalPicker, kindCards,
+} from './countParts.js';
+import { CONFIG } from '../config.js';
 import { pickHint, hintLine } from './hints.js';
 
 const isNum = (v) => v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v));
@@ -99,7 +104,7 @@ function dormantSheet(t, onDone) {
   let changed = false;
   openSheet([
     el('h2', { class: 'sheet-title' }, text('S322', { talent: t.name })),
-    el('p', {}, text('S323')),
+    el('p', {}, text(isCount(t) ? 'S665' : 'S323')),
     el('button', {
       type: 'button',
       class: 'btn btn-primary btn-main',
@@ -309,7 +314,9 @@ function countCard(t, onFocus, action = null) {
  * Ranks already reached keep their numbers; the goal is at least the count + 1 (6.26).
  */
 function goalSheet(t, onDone) {
-  const picker = goalPicker({ goal: t.goal, min: minGoal(t), talent: t });
+  const picker = goalPicker({
+    goal: t.goal, min: minGoal(t), talent: t, months: false,
+  });
   openSheet([
     el('h2', { class: 'sheet-title' }, raw('L296')[0]),
     picker.node,
@@ -345,8 +352,8 @@ function recordsCard(t) {
 }
 
 /** A Settings cell (5.8 item 7): a small title, the value under it; tap to change. */
-function settingCell(label, value, onClick, { wide = false } = {}) {
-  return el('button', { type: 'button', class: `set-cell${wide ? ' set-wide' : ''}`, onclick: onClick },
+function settingCell(label, value, onClick, { wide = false, third = false } = {}) {
+  return el('button', { type: 'button', class: `set-cell${wide ? ' set-wide' : ''}${third ? ' set-third' : ''}`, onclick: onClick },
     el('span', { class: 'set-label muted small' }, label),
     el('span', { class: 'set-value' }, value || '—'));
 }
@@ -377,25 +384,85 @@ function targetStepCell(t) {
 }
 
 /**
- * The second row of Settings for a Count talent (5.8 item 9): Goal › ("{goal} times") and Grows by
- * (Count). Once practiced, Grows by is gray and says S657. Switching the kind before the first
- * practice waits for the researcher (see the open questions); until then the cell only shows it.
+ * Goal across the row of a Count talent (5.8 item 9): › at the top right; the goal big, "times"
+ * in gray. Opens the Goal sheet.
  */
-function countCells(t, rerender) {
-  const L296 = raw('L296');
-  const goal = el('button', { type: 'button', class: 'set-cell', onclick: () => goalSheet(t, rerender) },
-    el('span', { class: 'set-label muted small' }, `${L296[0]} ›`),
-    el('span', { class: 'set-value num' }, `${fmtNumber(t.goal, true)} ${raw('L293')}`));
+function countGoalCell(t, rerender) {
+  return el('button', { type: 'button', class: 'set-cell set-wide ts-cell', onclick: () => goalSheet(t, rerender) },
+    el('span', { class: 'ts-head' },
+      el('span', { class: 'set-label muted small' }, raw('L296')[0]),
+      el('span', { class: 'chev muted', 'aria-hidden': 'true' }, '›')),
+    el('span', { class: 'ts-value' },
+      el('span', { class: 'ts-big num' }, fmtNumber(t.goal, true)),
+      el('span', { class: 'muted small' }, ` ${raw('L293')}`)));
+}
+
+/**
+ * Grows by (5.8 item 9): Measured or Count. Before the first practice it opens the Grows by panel
+ * (5.8.6); once practiced it is gray and says S657.
+ */
+function growsByCell(t, rerender) {
   const practiced = hasPracticed(t);
-  const grows = el('button', {
+  return el('button', {
     type: 'button',
-    class: `set-cell${practiced ? ' set-off' : ''}`,
+    class: `set-cell set-third${practiced ? ' set-off' : ''}`,
     'aria-disabled': practiced ? 'true' : undefined,
-    onclick: practiced ? () => explain(text('S657')) : null,
+    onclick: practiced ? () => explain(text('S657')) : () => growsBySheet(t, rerender),
   },
-  el('span', { class: 'set-label muted small' }, L296[1]),
-  el('span', { class: 'set-value' }, raw('L292')[1]));
-  return [goal, grows];
+  el('span', { class: 'set-label muted small' }, raw('L296')[1]),
+  el('span', { class: 'set-value' }, raw('L292')[isCount(t) ? 1 : 0]));
+}
+
+/**
+ * The Grows by panel (5.8.6). Page 1: the two kinds, the current one picked; Next (Done when it is
+ * the same kind). Measured -> Count: page 2 is the goal of 5.6.3 (60 by default), Save switches.
+ * Count -> Measured: page 5 of Add talent, full screen. Cancel changes nothing.
+ */
+export function openGrowsBy(talentId) {
+  const t = talentById(talentId);
+  if (t) growsBySheet(t, () => app.refresh());
+}
+
+function growsBySheet(t, rerender) {
+  const box = el('div', { class: 'stack' });
+  const pageOne = () => {
+    const now = isCount(t) ? 'count' : 'measured';
+    const go = el('button', { type: 'button', class: 'btn btn-primary btn-main' }, raw('L02'));
+    const cards = kindCards(now, (k) => { go.textContent = k === now ? raw('L02') : raw('L87'); });
+    go.addEventListener('click', () => {
+      const k = cards.value();
+      if (k === now) closeSheet();
+      else if (k === 'count') pageGoal();
+      else {
+        closeSheet({ instant: true });
+        app.toMeasured(t.id);
+      }
+    });
+    box.replaceChildren(el('h2', { class: 'sheet-title' }, text('S642')), cards.node, go, cancelButton());
+  };
+  const pageGoal = () => {
+    const picker = goalPicker({ goal: CONFIG.count.defaultGoal });
+    box.replaceChildren(
+      el('div', { class: 'sheet-top' }, backButton(pageOne)),
+      el('h2', { class: 'sheet-title' }, text('S648')),
+      picker.node,
+      el('button', {
+        type: 'button',
+        class: 'btn btn-primary btn-main',
+        onclick: async () => {
+          const latest = talentById(t.id);
+          await saveTalent({
+            ...latest, ...countFields(picker.value()), findStart: null, needsSetup: false,
+          });
+          addMetric({ type: 'stepEdit', at: Date.now(), talentId: t.id });
+          closeSheet();
+          rerender();
+        },
+      }, raw('L21')),
+      cancelButton());
+  };
+  pageOne();
+  openSheet([box]);
 }
 
 function roleValue(t) {
@@ -461,17 +528,19 @@ export function renderTalent(root, talentId, { openChecks = false } = {}) {
       el('span', { class: 'row-label' }, raw('L130'))));
   }
 
-  // Settings (5.8 item 7): Mon–Fri and Sat–Sun; Target & step across the whole row; Part and Role.
+  // Settings (5.8 item 9): Mon–Fri and Sat–Sun; Target & step (Count: Goal) across the whole row;
+  // Part, Role and Grows by in thirds.
   const settings = el('div', { class: 'set-grid' },
     settingCell(L128[2], anchorText(t, 'weekday'), () => anchorSheet(t, rerender, { type: 'weekday' })),
     settingCell(L128[3], anchorText(t, 'weekend'), () => anchorSheet(t, rerender, { type: 'weekend' })),
-    ...(isCount(t) ? countCells(t, rerender)
-      : [t.needsSetup ? settingCell(raw('L105'), null, () => app.setup(t.id), { wide: true }) : targetStepCell(t)]),
-    settingCell(L128[4], t.dimension ? dimLabel(t.dimension) : null, () => dimensionSheet(t, rerender)),
+    isCount(t) ? countGoalCell(t, rerender)
+      : (t.needsSetup ? settingCell(raw('L105'), null, () => app.setup(t.id), { wide: true }) : targetStepCell(t)),
+    settingCell(L128[4], t.dimension ? dimLabel(t.dimension) : null, () => dimensionSheet(t, rerender), { third: true }),
     settingCell(L128[5], roleValue(t), () => roleSheet(t, (o) => {
       if (o && o.soft) app.refresh();
       else rerender();
-    })));
+    }), { third: true }),
+    growsByCell(t, rerender));
 
   // Talent (5.8 item 8).
   const talentRows = [

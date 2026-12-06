@@ -103,8 +103,8 @@ export function chartOf(f) {
       el('span', { class: 'sq-cells' }, cells.map((on) => el('span', { class: `sq${on ? ' on' : ''}` }))));
     // One row (K12, K16) has no labels.
     if (c.rows.length === 1) return el('div', { class: 'coach-chart sq-chart', 'aria-hidden': 'true' }, row(null, c.rows[0]));
-    // K17 (6.26): the 10 before, then the last 10; the copy has no labels for them.
-    if (f.key === 'K17') return el('div', { class: 'coach-chart sq-chart', 'aria-hidden': 'true' }, c.rows.map((r) => row(null, r)));
+    // K17 (6.26): the 10 before, then the last 10 (L297).
+    if (f.key === 'K17') return el('div', { class: 'coach-chart sq-chart', 'aria-hidden': 'true' }, c.rows.map((r, i) => row(raw('L297')[i], r)));
     return el('div', { class: 'coach-chart sq-chart', 'aria-hidden': 'true' }, row(raw('L112'), c.rows[0]), row(raw('L111'), c.rows[1]));
   }
   if (c.kind === 'bars') {
@@ -780,7 +780,8 @@ export function paperAnalysis(now = new Date()) {
     }
     if (c.kind === 'stage') {
       const stage = raw('L255')[1 + ['Start', 'Climb', 'Plateau', 'Recover'].indexOf(c.change.stage)];
-      const lead = text(['S592', 'S593', 'S594', 'S595'][['Start', 'Climb', 'Plateau', 'Recover'].indexOf(c.change.stage)], { value: t ? fmtValue(t, t.target) : null, n: 1 });
+      const lines = t && t.kind === 'count' ? ['S662', 'S663', 'S662', 'S664'] : ['S592', 'S593', 'S594', 'S595'];
+      const lead = text(lines[['Start', 'Climb', 'Plateau', 'Recover'].indexOf(c.change.stage)], { value: t ? fmtValue(t, t.target) : null, n: 1 });
       return {
         ...base, id: 'N52', vars: { talent: t ? t.name : null, stage }, lead, open: { page: 'talent', arg: c.talentId },
       };

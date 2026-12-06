@@ -170,6 +170,20 @@ export function stepsByWeek(state, t, now) {
   return out;
 }
 
+/** A Count talent's times by the end of each week since it was added (K14b, 7.18). */
+export function timesByWeek(state, t, now) {
+  if (!t.createdAt) return [];
+  const start = dateKey(new Date(t.createdAt));
+  const dates = state.sessions.filter((r) => r.talentId === t.id && r.kind === 'practice' && r.counted === true).map(recordDate);
+  const weeks = Math.floor((fromDateKey(dateKey(now)) - fromDateKey(start)) / (7 * 86400000));
+  const out = [];
+  for (let w = 1; w <= weeks; w += 1) {
+    const end = plus(start, 7 * w - 1);
+    out.push(dates.filter((d) => d <= end).length);
+  }
+  return out;
+}
+
 /**
  * K13 (a past plateau) when the talent is in Plateau, else K14 (progress against another talent at the
  * same week). Returns { key, variant, vars, lines: [mine, theirs] } or null.
@@ -197,10 +211,13 @@ export function pastSelf(state, t, now) {
       };
     }
   }
-  const mine = stepsByWeek(state, t, now);
+  // Count talents compare times, and only with Count talents (K14b); Measured with Measured.
+  const count = t.kind === 'count';
+  const byWeek = count ? timesByWeek : stepsByWeek;
+  const mine = byWeek(state, t, now);
   if (mine.length < 3) return null;
-  const others = state.talents.filter((x) => x.id !== t.id && x.createdAt && x.createdAt < t.createdAt)
-    .map((x) => ({ t: x, steps: stepsByWeek(state, x, now) }))
+  const others = state.talents.filter((x) => x.id !== t.id && x.createdAt && x.createdAt < t.createdAt && (x.kind === 'count') === count)
+    .map((x) => ({ t: x, steps: byWeek(state, x, now) }))
     .filter((x) => x.steps.length >= mine.length);
   if (!others.length) return null;
   const same = others.filter((x) => x.t.dimension === t.dimension);
@@ -208,7 +225,7 @@ export function pastSelf(state, t, now) {
   const other = pickFrom.sort((a, b) => b.t.createdAt - a.t.createdAt)[0];
   const n = mine.length;
   return {
-    key: 'K14',
+    key: count ? 'K14b' : 'K14',
     variant: null,
     vars: {
       talent: t.name, talent2: other.t.name, n, a: mine[n - 1], b: other.steps[n - 1],

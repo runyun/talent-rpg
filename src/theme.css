@@ -3502,9 +3502,12 @@ html[data-motion="reduced"] .hint-new {
 
 .set-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(6, 1fr);
   gap: 8px;
 }
+.set-grid > * { grid-column: span 3; }
+/* Part, Role and Grows by: three equal cells (5.8 item 9). */
+.set-grid > .set-third { grid-column: span 2; }
 
 .set-cell {
   display: flex;
@@ -3528,9 +3531,11 @@ html[data-motion="reduced"] .hint-new {
 }
 
 /* Target & step takes the whole row (5.8 item 7). */
-.set-wide {
+.set-grid > .set-wide {
   grid-column: 1 / -1;
 }
+.sheet-top { display: flex; margin: -4px 0 0 -8px; }
+.goal-why { text-align: center; margin: -4px 0 0; }
 
 .ts-cell {
   align-items: stretch;

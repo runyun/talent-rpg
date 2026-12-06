@@ -55,13 +55,42 @@ export function countBar(t) {
 }
 
 /**
+ * The two kinds (5.6 page 3, 5.8.6): Measured and Count as cards, one picked (thick frame, ✓).
+ * onPick(kind) after a tap. Returns { node, value() }.
+ */
+export function kindCards(kind, onPick = () => {}) {
+  let on = kind;
+  const L292 = raw('L292');
+  const node = el('div', { class: 'kind-cards', role: 'radiogroup' });
+  const paint = () => {
+    node.replaceChildren(...[['measured', 'S643', 'S644'], ['count', 'S645', 'S646']].map(([k, line, ex], i) => el('button', {
+      type: 'button',
+      class: `kind-card${on === k ? ' on' : ''}`,
+      role: 'radio',
+      'aria-checked': on === k ? 'true' : 'false',
+      onclick: () => {
+        on = k;
+        paint();
+        onPick(k);
+      },
+    },
+    on === k ? el('span', { class: 'kind-tick', 'aria-hidden': 'true' }, '✓') : null,
+    el('b', {}, L292[i]),
+    el('p', {}, text(line)),
+    el('p', { class: 'muted small' }, text(ex)))));
+  };
+  paint();
+  return { node, value: () => on };
+}
+
+/**
  * The goal picker of 5.6.3: the goal big (light, about 72pt) with "times" under it, − and + (one
  * each; held, it keeps going; tap the number to type), the six ranks on the way (L294) and S650.
  * talent: the talent whose reached ranks stay (the Goal sheet), or null (a new talent).
  * Returns { node, value() }; onChange(goal) after each change.
  */
 export function goalPicker({
-  goal, min = CONFIG.count.minGoal, talent = null, onChange = () => {},
+  goal, min = CONFIG.count.minGoal, talent = null, onChange = () => {}, months: showMonths = true,
 }) {
   let value = Math.max(min, Math.round(goal || CONFIG.count.defaultGoal));
   const input = el('input', {
@@ -123,7 +152,8 @@ export function goalPicker({
       holdButton('−', -1),
       el('span', { class: 'goal-value' }, input, el('span', { class: 'muted small' }, raw('L293'))),
       holdButton('+', 1)),
+    el('p', { class: 'muted small goal-why' }, text('S660')),
     el('div', { class: 'card goal-card' }, el('p', { class: 'muted small' }, raw('L294')), cells),
-    months);
+    showMonths ? months : null);
   return { node, value: () => value };
 }

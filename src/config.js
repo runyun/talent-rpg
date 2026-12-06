@@ -36,7 +36,7 @@ export const CONFIG = Object.freeze({
   // K17: Easy on the last 10 starts against the 10 before (3 more = HINT, 5 = CLEAR). The feel
   // tile of the finish screen: 3 Easy or more in the last 5.
   count: {
-    minGoal: 12, defaultGoal: 30, starEvery: 4, perWeek: 3,
+    minGoal: 12, defaultGoal: 60, starEvery: 4, perWeek: 3,
     k17: { window: 10, hint: 3, clear: 5 }, easyTile: { last: 5, min: 3 },
   },
 

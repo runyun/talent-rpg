@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.8.1 (stage-29, with the answers of 2026-12-06)
+
+Stage 28 and 29 finished with the updated spec and copy sheet. No data change (still v13).
+
+- Guide G30: titles show in Me.
+- Count goal (5.6.3): 60 by default (a goal typed on page 1 is used, whole, 12 at least); S660 under the number; the talent page's Goal sheet has the number, S660 and the six ranks.
+- Ask AI (5.6.1): the prompt asks Grows by (S230, ten lines at most). Grows by in the answer sets the kind; without it Social and Spiritual are Count; a kind picked on page 3 wins. A Count answer with a Goal saves the talent right away (S661 on the result card); Now, Unit, Step and Whole numbers are not used for Count.
+- Talent page Settings (5.8 item 9): Goal across the row for Count ("60 times", ›); Part, Role and Grows by in three equal cells for both kinds.
+- Grows by panel (5.8.6), before the first practice: Measured -> Count asks the goal (60 by default) and Save switches; Count -> Measured opens page 5 full screen (back returns to the panel), and the first practice is Find your start. Cancel changes nothing. Once practiced: gray, S657.
+- Count wording: rank-up feed and share sentence S659; Stage lines S662-S664 without a Next row; Make dormant says S665; K17's two rows are labeled (L297); Compared with past you compares times with Count talents only (K14b, S666).
+
 ## 1.8.0 (stage-29)
 
 Count talents. Data v13.

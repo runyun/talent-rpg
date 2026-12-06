@@ -165,7 +165,7 @@ export function renderChallengeResult(root, {
   let inverse = false;
   if (view.passed) {
     inverse = true;
-    // Count (6.26): no challenge value; the line names the time instead (S653; asked the researcher).
+    // Count (6.26): no challenge value; the line names the time instead (S653, 6.26).
     parts.push(el('p', { class: 'muted small' }, view.countRank
       ? text('S653', { talent: t.name, n: view.count.new })
       : text('S202', { talent: t.name, value: fmtValue(t, view.challengeValue) })));
@@ -272,7 +272,10 @@ export function drawRankCard(t, view) {
 async function shareRankCard(t, view) {
   const canvas = drawRankCard(t, view);
   const blob = await new Promise((res) => canvas.toBlob(res, 'image/png'));
-  const words = plain(text('S25', { talent: t.name, rank: t.rank, value: fmtValue(t, view.challengeValue) }));
+  // A Count talent's sentence tells the times (S659, 6.26).
+  const words = plain(t.kind === 'count'
+    ? text('S659', { talent: t.name, rank: t.rank, n: t.count })
+    : text('S25', { talent: t.name, rank: t.rank, value: fmtValue(t, view.challengeValue) }));
   const file = new File([blob], `${raw('L74')}-rank-${t.rank}.png`, { type: 'image/png' });
   if (navigator.canShare && navigator.canShare({ files: [file] })) {
     try {
