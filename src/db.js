@@ -22,6 +22,7 @@ import {
 import { migrateV7toV8, defaultAnchors } from './migrateV8.js';
 import { migrateV10toV11 } from './migrateV11.js';
 import { migrateV11toV12 } from './migrateV12.js';
+import { migrateV12toV13 } from './migrateV13.js';
 import { migrateV9toV10 } from './migrateV10.js';
 import { CONFIG } from './config.js';
 
@@ -158,6 +159,8 @@ export const MIGRATIONS = [
   (db, tx) => migrateV10toV11(db, tx),
   // 11 -> 12: Dares (migrateV12.js). On its own.
   (db, tx) => migrateV11toV12(db, tx),
+  // 12 -> 13: Count talents: kind and count on each talent (migrateV13.js). On its own.
+  (db, tx) => migrateV12toV13(db, tx),
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;
@@ -165,6 +168,7 @@ const V7 = 7; // upgrades from older data stop here first, then v7 -> v8 runs on
 const V9 = 9; // and here, so v9 -> v10 always reads committed v9 records
 const V10 = 10; // and here, so v10 -> v11 reads committed v10 records
 const V11 = 11; // and here, so v11 -> v12 reads committed v11 records
+const V12 = 12; // and here, so v12 -> v13 reads committed v12 records
 
 /** The version of an existing database, or 0 when there is none (nothing is created). */
 export function existingVersion(name) {
@@ -255,7 +259,7 @@ export async function openDb({ name = DB_NAME, migrations = MIGRATIONS, backup =
   const target = migrations.length;
   const current = await existingVersion(name);
   if (backup && current > 0 && current < target) await backupDb(name, current);
-  for (const stop of [V7, V9, V10, V11]) {
+  for (const stop of [V7, V9, V10, V11, V12]) {
     if (current > 0 && current < stop && target > stop) {
       const step = await openAt(name, migrations.slice(0, stop));
       step.close();

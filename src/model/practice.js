@@ -94,7 +94,8 @@ export function needsSetup(t) {
 
 /** The first practice after adding (no start yet) or after awakening (spec 6.17). */
 export function needsFindStart(t) {
-  if (t.needsSetup) return false;
+  // Count talents never measure a start (spec 6.26).
+  if (t.needsSetup || t.kind === 'count') return false;
   return t.start === null || t.start === undefined || t.findStart === 'awaken';
 }
 

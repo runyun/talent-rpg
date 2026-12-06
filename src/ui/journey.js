@@ -43,13 +43,23 @@ function targetPoints(t, until) {
   const pts = [];
   if (first !== null && first !== undefined) pts.push({ at: t.createdAt || (recs[0] && recordAt(recs[0])) || until, v: first });
   for (const r of recs) pts.push({ at: recordAt(r), v: r.value });
-  const now = t.target ?? t.estimate;
+  // A Count talent's line is its count (6.26): each Done's value is the count after it.
+  const now = t.kind === 'count' ? (t.count || 0) : (t.target ?? t.estimate);
   if (now !== null && now !== undefined) pts.push({ at: until, v: now });
   return pts;
 }
 
 /** Where each rank was reached: the passed challenges (5.8.4). */
 function rankMarks(t) {
+  if (t.kind === 'count') {
+    // Count (6.26): the first Done that reached each rank.
+    const recs = state.sessions.filter((r) => r.talentId === t.id && r.kind === 'practice' && r.counted !== false && typeof r.value === 'number')
+      .sort((a, b) => recordAt(a) - recordAt(b));
+    return RANKS.slice(1, rankIndex(t.rank) + 1).map((rank) => {
+      const r = recs.find((x) => x.value >= t.rankValues[rank]);
+      return r ? { at: recordAt(r), v: r.value, rank } : null;
+    }).filter(Boolean);
+  }
   return state.sessions
     .filter((r) => r.talentId === t.id && r.kind === 'challenge' && r.result === 'passed' && (r.ranksGained || []).length)
     .map((r) => ({ at: recordAt(r), v: r.value, rank: r.ranksGained[r.ranksGained.length - 1] }));

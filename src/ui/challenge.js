@@ -17,6 +17,7 @@ import { openMasterSheet } from './mastery.js';
 import { showVault } from './tabs.js';
 import { app } from './app.js';
 import { arriveAtToday } from './today.js';
+import { leave } from './finish.js';
 
 const rankWord = (rank) => (rank === STAR ? 'S' : rank);
 
@@ -143,12 +144,19 @@ function newFocus(t) {
  * S368, S203, S204, then a new focus (Keep focus / New focus), or after S: Keep going ★ / Master it.
  * A star: S28 with Done and Share card. Not yet: S205-S209 and Done.
  */
-export function renderChallengeResult(root, { view, talent, recordId }) {
+export function renderChallengeResult(root, {
+  view, talent, recordId, snapshot = null,
+}) {
   const t = talent;
   const parts = [];
   const congrats = (view.congrats || []).map((c) => congratsBlock(c.kind, recordId, c.vars)).filter(Boolean);
-  // Back to Today: after a pass the new letter stamps down on the card (3.3).
+  // Back to Today: after a pass the new letter stamps down on the card (3.3). A Count talent's new
+  // rank came from a Done (6.26): Saved · Undo follows, as after any practice.
   const home = () => {
+    if (view.countRank && snapshot) {
+      leave(snapshot, t.dimension || null, 'rank', t.id);
+      return;
+    }
     arriveAtToday(view.passed ? 'rank' : 'done', t.dimension || null, t.id);
     app.home();
   };
@@ -157,7 +165,10 @@ export function renderChallengeResult(root, { view, talent, recordId }) {
   let inverse = false;
   if (view.passed) {
     inverse = true;
-    parts.push(el('p', { class: 'muted small' }, text('S202', { talent: t.name, value: fmtValue(t, view.challengeValue) })));
+    // Count (6.26): no challenge value; the line names the time instead (S653; asked the researcher).
+    parts.push(el('p', { class: 'muted small' }, view.countRank
+      ? text('S653', { talent: t.name, n: view.count.new })
+      : text('S202', { talent: t.name, value: fmtValue(t, view.challengeValue) })));
     if (view.star) {
       parts.push(el('p', { class: 'rankup-star' }, text('S28', { count: view.star })));
     } else {
@@ -247,7 +258,8 @@ export function drawRankCard(t, view) {
   ctx.fillText(`${text('L48', { rank: view.rankOld })} → ${text('L48', { rank: t.rank })}`, 110, y);
   ctx.font = `400 52px ${font}`;
   y += 140;
-  for (const line of wrapLines(ctx, `${t.focus} · ${fmtValue(t, view.challengeValue)}`, 860)) {
+  const value = view.countRank ? fmtValue(t, view.count.new) : fmtValue(t, view.challengeValue);
+  for (const line of wrapLines(ctx, `${t.focus} · ${value}`, 860)) {
     ctx.fillText(line, 110, y);
     y += 68;
   }

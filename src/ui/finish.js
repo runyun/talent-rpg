@@ -25,6 +25,8 @@ import { showNote, hideNote } from './widgets.js';
 import { clearExtra, arriveAtToday } from './today.js';
 import { showVault } from './tabs.js';
 import { app } from './app.js';
+import { nextLineParts } from './countParts.js';
+import { nextMark } from '../model/count.js';
 
 const CHECK_ICON = '<path class="check-path" d="M5 12.5l4.5 4.5L19 7.5"/>';
 
@@ -59,11 +61,11 @@ let goTimer = null;
  * Back to Today; "Saved · Undo" rises 1 s later (spec 3.3) and stays 3 s. Undo is possible only
  * while the note is shown.
  */
-function leave(snapshot, dim = null) {
+export function leave(snapshot, dim = null, how = 'done', talentId = null) {
   clearTimeout(leaveTimer);
   clearTimeout(goTimer);
   leaveTimer = null;
-  arriveAtToday('done', dim);
+  arriveAtToday(how, dim, talentId);
   app.home();
   const undo = el('button', {
     type: 'button',
@@ -307,6 +309,100 @@ function heroValue(t, value, { from = null } = {}) {
   return node;
 }
 
+/**
+ * Then·Now of a Count talent (5.3.2 Count): the count after each Done from 0, a dotted line at each
+ * rank with its letter on the right.
+ */
+function countThenNow(t) {
+  const values = [0];
+  for (const r of state.sessions) {
+    if (r.talentId === t.id && r.kind === 'practice' && r.counted !== false && typeof r.value === 'number') values.push(r.value);
+  }
+  if (values[values.length - 1] !== (t.count || 0)) values.push(t.count || 0);
+  const w = 300;
+  const h = 56;
+  const pad = 6;
+  const hi = Math.max(nextMark(t).value, ...values, 1);
+  const y = (v) => pad + (h - 2 * pad) * (1 - v / hi);
+  const x = (i) => pad + ((w - 2 * pad - 14) * i) / Math.max(1, values.length - 1);
+  const pts = values.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
+  let lines = '';
+  for (const r of CONFIG.ranks.slice(1)) {
+    const v = t.rankValues[r];
+    if (v > hi) continue;
+    lines += `<line x1="${pad}" x2="${w - 14}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" stroke="currentColor" stroke-width="1" stroke-dasharray="1 3" opacity="0.6"/>`
+      + `<text x="${w - 2}" y="${(y(v) + 3).toFixed(1)}" text-anchor="end" font-size="9" fill="currentColor" opacity="0.7">${r}</text>`;
+  }
+  const lastI = values.length - 1;
+  const art = svg(`${lines}<polyline class="then-now-path" pathLength="1" points="${pts}" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>`
+    + `<circle cx="${x(0).toFixed(1)}" cy="${y(0).toFixed(1)}" r="4" class="dot-open" stroke="currentColor" stroke-width="1.5"/>`
+    + `<circle class="then-now-end" cx="${x(lastI).toFixed(1)}" cy="${y(values[lastI]).toFixed(1)}" r="4" fill="currentColor"/>`, `0 0 ${w} ${h}`);
+  art.classList.add('then-now-art');
+  art.setAttribute('aria-hidden', 'true');
+  art.setAttribute('preserveAspectRatio', 'none');
+  return el('div', { class: 'then-now', role: 'img', 'aria-label': `0 → ${t.count || 0}` },
+    el('span', { class: 'muted small num' }, '0'),
+    art);
+}
+
+/** The feel tile of a Count talent (5.3.2): Easy on 3 or more of the last 5 starts (S656). */
+function easyTile(t) {
+  const last = state.sessions.filter((r) => r.talentId === t.id && r.kind === 'practice')
+    .sort((a, b) => (a.at || 0) - (b.at || 0)).slice(-CONFIG.count.easyTile.last);
+  const a = last.filter((r) => r.feel === 'easy').length;
+  if (last.length < CONFIG.count.easyTile.last || a < CONFIG.count.easyTile.min) return null;
+  return tile('✓', raw('L173')[0], text('S656', { a }));
+}
+
+/**
+ * The finish screen of a Count talent (5.3.2 Count): inverted; the effect and Counted (L295);
+ * "part · name"; the times big with "/ {goal} times"; S658 when it did not count; Then·Now; tiles
+ * (part, feel, Mana); one card; S652 as the preview. A new rank: Done opens the rank-up screen.
+ */
+function countFinish(view, snapshot, t) {
+  const parts = [];
+  const go = [];
+  const after = view.talentAfter || t;
+  const effect = effectSvg(effectFor(state.player, snapshot ? snapshot.recordId : Date.now()));
+  parts.push(el('div', { class: 'finish-title' }, el('span', { class: 'check-icon' }, effect), el('p', { class: 'finish-big' }, raw('L295'))));
+  parts.push(el('p', { class: 'muted small finish-who' }, [t.dimension ? dimLabel(t.dimension) : null, t.name].filter(Boolean).join(' · ')));
+  const changed = view.count.new !== view.count.old;
+  const num = el('span', { class: 'hero-num num' }, fmtNumber(changed ? view.count.old : view.count.new, true));
+  parts.push(el('div', { class: 'finish-hero' }, num, el('span', { class: 'hero-unit muted' }, text('S651', { goal: fmtNumber(after.goal, true) }))));
+  if (changed) {
+    go.push(() => {
+      num.textContent = fmtNumber(view.count.new, true);
+      num.classList.add('bump');
+    });
+  }
+  if (!view.count.counted) parts.push(el('p', { class: 'muted small hero-label' }, text('S658')));
+  parts.push(countThenNow(after));
+  const row = [];
+  const base = tiles(view, t, { best: false, mana: false });
+  if (base) row.push(...base.children);
+  const feel = easyTile(t);
+  if (feel) row.push(feel);
+  const mana = tiles(view, t, { part: false, best: false });
+  if (mana) row.push(...mana.children);
+  const tileRow = row.length ? el('div', { class: 'finish-tiles' }, row) : null;
+  // A new rank is told on the rank-up screen after Done: the card keeps the rest.
+  const cardView = view.countRank ? {
+    ...view, slots: null, vaultUnlocked: false, congrats: (view.congrats || []).filter((c) => c.kind !== 'C2'),
+  } : view;
+  const card = finishCard(cardView, snapshot.recordId);
+  return {
+    parts, go, tileRow, card, inverse: true,
+    preview: (() => {
+      const [left, right] = nextLineParts(after);
+      return el('div', { class: 'finish-next seq' }, el('div', { class: 'next-row' },
+        el('span', { class: 'num' }, left), right ? el('span', { class: 'muted small num' }, right) : null));
+    })(),
+    onDone: view.countRank ? () => app.challengeResult({
+      view, talent: after, recordId: snapshot.recordId, snapshot,
+    }) : null,
+  };
+}
+
 export function renderFinish(root, { view, snapshot, talent }) {
   clearTimeout(leaveTimer);
   clearTimeout(goTimer);
@@ -318,8 +414,15 @@ export function renderFinish(root, { view, snapshot, talent }) {
   let tileRow = null;
   let card = null;
   let extraCard = null;
+  let countView = null;
 
-  if (passedLook) {
+  if (view.kind === 'practice' && view.count) {
+    countView = countFinish(view, snapshot, t);
+    parts.push(...countView.parts);
+    go.push(...countView.go);
+    tileRow = countView.tileRow;
+    card = countView.card;
+  } else if (passedLook) {
     // The finish effect in use (spec 3.3; default Check) on the Passed screen only.
     const effect = view.kind === 'practice'
       ? effectSvg(effectFor(state.player, snapshot ? snapshot.recordId : Date.now()))
@@ -383,17 +486,25 @@ export function renderFinish(root, { view, snapshot, talent }) {
   parts.push(el('div', { class: 'finish-space' }));
   const foot = view.kind === 'quick' ? null : bottomLine(view, t, snapshot.recordId);
   if (foot) parts.push(foot);
-  if (view.kind !== 'quick') {
+  if (countView) parts.push(countView.preview);
+  else if (view.kind !== 'quick') {
     const preview = previewBlock(view, t);
     if (preview) parts.push(preview);
   }
 
   // Done by default; with Auto-close on there is no button and it closes by itself (3.3, 5.10).
+  // A Count talent's new rank: Done (or the auto-close) opens the rank-up screen (5.3.2, 6.26).
+  const finishDone = () => {
+    if (countView && countView.onDone) {
+      stopFinish();
+      countView.onDone();
+    } else leave(snapshot, partOf(t));
+  };
   const autoClose = Boolean(state.settings && state.settings.finishAutoClose === true);
   const done = autoClose ? null : el('div', { class: 'full-bottom' },
-    el('button', { type: 'button', class: 'btn btn-primary btn-main', onclick: () => leave(snapshot, partOf(t)) }, raw('L02')));
-  const screen = el('section', { class: `finish anim-wait fade-in${passedLook ? ' inverse' : ''}` }, el('div', { class: 'finish-body' }, parts), done);
-  if (autoClose) screen.addEventListener('click', () => leave(snapshot, partOf(t)));
+    el('button', { type: 'button', class: 'btn btn-primary btn-main', onclick: finishDone }, raw('L02')));
+  const screen = el('section', { class: `finish anim-wait fade-in${passedLook || countView ? ' inverse' : ''}` }, el('div', { class: 'finish-body' }, parts), done);
+  if (autoClose) screen.addEventListener('click', finishDone);
   mount(root, screen);
   // Tiles fade in one after another once the animation starts.
   screen.querySelectorAll('.seq').forEach((node, i) => { node.style.animationDelay = `${300 + i * 120}ms`; });
@@ -408,7 +519,7 @@ export function renderFinish(root, { view, snapshot, talent }) {
         leaveTimer = setTimeout(tick, 500);
         return;
       }
-      leave(snapshot, partOf(t));
+      finishDone();
     }, CONFIG.finishStayMs + CONFIG.finishAnimMs);
   }, CONFIG.animDelayMs);
 }

@@ -36,7 +36,8 @@ function secondLine(t, type) {
   const parts = [];
   const anchor = anchorText(t, type);
   if (anchor) parts.push(anchor);
-  const value = fmtNumber(shownTarget(t), t.wholeNumbers);
+  // A Count talent: the times so far of its goal (6.26).
+  const value = fmtNumber(t.kind === 'count' ? (t.count || 0) : shownTarget(t), t.wholeNumbers);
   if (value && t.goal !== null && t.goal !== undefined) parts.push(text('S215', { value: MARK, goal: fmtValue(t, t.goal) }));
   let line = parts.join(' · ');
   if (t.plateau && t.plateau.active) line += ` · ${text('S147', { step: null })}`; // "Plateau"
@@ -156,6 +157,7 @@ export function renderTalentsTab(root) {
   }
   const dormantSub = (t) => {
     const d = info.get(t.id);
+    if (d.keeps) return null; // Count (6.26): nothing to lose while dormant
     if (d.days >= CONFIG.awakenFindStartDays) return el('span', { class: 'row-sub muted small' }, text('S547'));
     const line = text('S546', { date: fmtDateKey(d.until) });
     return el('span', { class: 'row-sub small' }, d.lastDay ? el('span', { class: 'warn-box' }, line) : el('span', { class: 'muted' }, line));

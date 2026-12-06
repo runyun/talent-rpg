@@ -40,6 +40,8 @@ export function dormantDays(t, now = new Date(), player = null) {
  */
 export function dormantInfo(t, now = new Date(), player = null) {
   const days = dormantDays(t, now, player);
+  // A Count talent keeps everything however long it sleeps (6.26): no deadline.
+  if (t.kind === 'count') return { days, until: null, lastDay: false, keeps: true };
   const limit = CONFIG.awakenFindStartDays;
   const until = dateKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() + Math.max(0, limit - days)));
   return { days, until, lastDay: days === limit - 1 };
@@ -63,7 +65,8 @@ export function roleChange(t, role, now = new Date(), player = null) {
   }
   const days = dormantDays(t, now, player);
   const out = { ...t, role: 'active', roleSince: today };
-  const measured = t.start !== null && t.start !== undefined && !t.needsSetup;
+  // Count talents come back as they were, however long they slept (spec 6.26).
+  const measured = t.start !== null && t.start !== undefined && !t.needsSetup && t.kind !== 'count';
   if (t.role === 'dormant' && measured && days >= CONFIG.awakenFindStartDays) {
     out.findStart = 'awaken';
     return { talent: out, awaken: 'findStart', days };

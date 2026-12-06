@@ -413,6 +413,25 @@ export const S = {
   S639: "Next: {date}",
   S640: "{n} already on this talent",
   S641: "Fill in both When and I will to save.",
+  S642: "How does it grow?",
+  S643: "The number gets bigger: faster, longer, more.",
+  S644: "Guitar BPM · Running km · Words a day",
+  S645: "Each time you do it counts. Ranks come as the times add up.",
+  S646: "Helping someone · Meditation · A thank-you note",
+  S647: "Social and Spiritual start on Count. You can switch until your first practice.",
+  S648: "How many times makes it yours?",
+  S649: "Your goal. Reach it and {talent} is Rank S.",
+  S650: "About 3 times a week, that's S in about {n} months. You can change the goal later; ranks you already have stay.",
+  S651: "/ {goal} times",
+  S652: "Rank {rank} at {value} · {n} more",
+  S652_STAR: "★ at {value} · {n} more",
+  S653: "{talent} · time {n}",
+  S654: "How hard was it to start? (optional)",
+  S655: "When starting gets easy, it's becoming a habit.",
+  S656: "{a} of the last 5 starts",
+  S657: "It's set once you've practiced. Add a new talent to switch.",
+  S658: "Logged. Only 2 a day count toward ranks.",
+  S659: "{talent} reached Rank {rank}. Times: {n}.",
   S607: "Showing only this part.",
   S608: "Tap one to practice it anyway.",
   S230_GOAL_LINE: ["My goal: {goal}.", "I haven't picked a goal yet, so suggest one."],
@@ -654,6 +673,11 @@ export const L = {
   L289: ["After 1 day off", "After 3+ days off"],
   L290: ["After rest", "Other days"],
   L291: ["With a why", "Without"],
+  L292: ["Measured", "Count"],
+  L293: "times",
+  L294: "Ranks on the way",
+  L295: "Counted",
+  L296: ["Goal", "Grows by"],
   L266: "Today's paper",
   L267: ["Today", "Not today"],
   L268: ["Off on weekends", "Off on weekdays", "Rest day"],
@@ -689,6 +713,7 @@ export const G = {
   G38: {"group": "Records", "title": "Experiments", "text": "Try one change for 14 days. At the end you see what it did, then keep it or go back. One per talent at a time.", "unlock": "After your first practice."},
   G39: {"group": "Records", "title": "Growth map and questions", "text": "See all your talents, sleep and rest on one timeline, or tap a question and get an answer from your own data.", "unlock": "After your first practice."},
   G40: {"group": "Practice", "title": "Dares", "text": "Decide now what you'll do if a hard moment comes up this week. If it comes, open it from More and go. If it doesn't, nothing happens.", "unlock": null},
+  G41: {"group": "Growth", "title": "Measured and Count", "text": "Measured talents grow in number: faster, longer, more. Count talents grow by doing: each time counts, and ranks come as the times add up. No challenges.", "unlock": null},
 };
 
 // How it works, in display order: title, text, example.
@@ -1024,6 +1049,11 @@ export const K = {
    "title": "{when} is the hard one",
    "detail": "You faced it {a} of the {b} times you logged it.",
    "meaning": "It may be too big a step. A smaller \"I will\" is easier to start."
+  },
+  "K17": {
+   "title": "Getting easier to start",
+   "detail": "Easy on {a} of your last 10 starts. Before that, {b} of 10.",
+   "meaning": "That's what a habit feels like."
   },
   "K14": {
    "title": "{talent} and past you",

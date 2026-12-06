@@ -1,6 +1,8 @@
 // Add talent: 6 pages, one question each (spec 5.6), the optional Ask AI page (5.6.1),
 // and Set up for talents from before data v5 (6.19: pages 3-5, prefilled, Save on page 5).
 
+import { countFields } from '../model/count.js';
+import { goalPicker } from './countParts.js';
 import { el, mount, svg } from '../dom.js';
 import { text, raw, fill } from '../text.js';
 import { CONFIG } from '../config.js';
@@ -338,6 +340,10 @@ function newTalentRecord(f, step, now) {
     masteredAt: null,
     lastCheckIn: null,
     awayEasedAt: null,
+    kind: 'measured', // data v13 (4.3)
+    count: null,
+    // A Count talent (6.26): start 0, no step, today's target 1, the goal in times.
+    ...(f.kind === 'count' ? countFields(f.countGoal) : {}),
   };
 }
 
@@ -394,10 +400,16 @@ export function renderAddTalent(root, {
     wholeNumbers: setupTalent ? setupTalent.wholeNumbers !== false : true,
     stepUnits: null, // chosen step in slider units; null = default
     checks: setupTalent ? (setupTalent.checks || []).slice() : [],
+    kind: null, // 'measured' | 'count' (page 3); null = the default of the part
+    countGoal: null, // the Count goal (5.6.3); null = page 1's goal, or 30
   };
   const anchors = anchorChooser(newDraft(null)); // page 6 keeps its choices when going back
   let aiNow = null; // Now typed on the Ask AI page
-  const pages = setupTalent ? [3, 4, 5] : [1, 2, 3, 4, 5, 6];
+  // Pages 1-7 of 5.6: name, part, how it grows ('kind'), focus, numbers (or the Count goal),
+  // checks, anchors. Set up (6.19) is Measured only.
+  const pages = setupTalent ? [3, 4, 5] : [1, 2, 'kind', 3, 4, 5, 6];
+  // Social and Spiritual start on Count, the others on Measured (5.6 page 3).
+  const kindOf = () => f.kind || (['social', 'spiritual'].includes(f.dimension) ? 'count' : 'measured');
   let at = 0;
   let saving = false;
   let added = null; // the talent saved straight from Ask AI (the last page only)
@@ -496,6 +508,53 @@ export function renderAddTalent(root, {
     return { body: [question('S387'), help('S388'), tiles.node], bottom: go };
   }
 
+  // Page 3 of 5.6: how it grows, Measured or Count (two cards, one picked: thick frame and ✓).
+  function pageKind() {
+    const L292 = raw('L292');
+    const box = el('div', { class: 'kind-cards', role: 'radiogroup' });
+    const paint = () => {
+      const on = kindOf();
+      box.replaceChildren(...[['measured', 'S643', 'S644'], ['count', 'S645', 'S646']].map(([k, line, ex], i) => el('button', {
+        type: 'button',
+        class: `kind-card${on === k ? ' on' : ''}`,
+        role: 'radio',
+        'aria-checked': on === k ? 'true' : 'false',
+        onclick: () => {
+          f.kind = k;
+          paint();
+        },
+      },
+      on === k ? el('span', { class: 'kind-tick', 'aria-hidden': 'true' }, '✓') : null,
+      el('b', {}, L292[i]),
+      el('p', {}, text(line)),
+      el('p', { class: 'muted small' }, text(ex)))));
+    };
+    paint();
+    return {
+      body: [question('S642'), box, el('p', { class: 'muted small' }, text('S647'))],
+      bottom: nextButton(true, () => {
+        f.kind = kindOf();
+        next();
+      }),
+    };
+  }
+
+  // Page 5 of 5.6 for a Count talent (5.6.3): the goal in times, the six ranks, S650.
+  function pageCountGoal() {
+    const picker = goalPicker({
+      goal: f.countGoal ?? (f.goal !== null && f.goal > 0 ? f.goal : CONFIG.count.defaultGoal),
+      onChange: (v) => { f.countGoal = v; },
+    });
+    f.countGoal = picker.value();
+    return {
+      body: [question('S648'), el('p', { class: 'muted' }, text('S649', { talent: f.name.trim() })), picker.node],
+      bottom: nextButton(true, () => {
+        f.countGoal = picker.value();
+        next();
+      }),
+    };
+  }
+
   // Page 3: focus and the 2-minute version (both optional).
   function page3() {
     const input = textInput(f.focus, { maxlength: 80 });
@@ -510,8 +569,9 @@ export function renderAddTalent(root, {
     };
   }
 
-  // Page 4: now, goal, unit, whole numbers, step (5.6.2).
+  // Page 4: now, goal, unit, whole numbers, step (5.6.2); a Count talent's goal instead (5.6.3).
   function page4() {
+    if (!setupTalent && kindOf() === 'count') return pageCountGoal();
     const L137 = raw('L137');
     const now = numberInput(f.now === null ? '' : f.now, { whole: f.wholeNumbers });
     const goal = numberInput(f.goal === null ? '' : f.goal, { whole: f.wholeNumbers });
@@ -593,7 +653,9 @@ export function renderAddTalent(root, {
     // Under the anchors: the big card as it will look on Today (L242), not tappable.
     let preview = null;
     try {
-      const t = newTalentRecord({ ...f, role: 'active', anchors: { weekday: null, weekend: 'same' } }, currentStep(), Date.now());
+      const t = newTalentRecord({
+        ...f, kind: kindOf(), role: 'active', anchors: { weekday: null, weekend: 'same' },
+      }, kindOf() === 'count' ? null : currentStep(), Date.now());
       preview = el('section', { class: 'group' }, el('h2', { class: 'group-title' }, raw('L242')), bigCardPreview(t));
     } catch (err) {
       console.error(err);
@@ -632,7 +694,7 @@ export function renderAddTalent(root, {
   }
 
   const PAGE = {
-    1: page1, 2: page2, 3: page3, 4: page4, 5: page5, 6: page6, added: pageAdded,
+    1: page1, 2: page2, kind: pageKind, 3: page3, 4: page4, 5: page5, 6: page6, added: pageAdded,
   };
 
   async function save(withAnchors) {
@@ -642,6 +704,7 @@ export function renderAddTalent(root, {
     const draft = anchors.draft;
     const talent = newTalentRecord({
       ...f,
+      kind: kindOf(),
       role: newTalentRole(state, f.dimension),
       anchors: withAnchors ? draft.result() : { weekday: null, weekend: 'same' },
     }, currentStep(), now);

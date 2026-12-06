@@ -38,6 +38,8 @@ import { openMasterSheet, renderMastered } from './mastery.js';
 import { app } from './app.js';
 import { breakToday } from '../model/breaks.js';
 import { practiceNow } from './today.js';
+import { isCount, regoal, minGoal } from '../model/count.js';
+import { countTarget, nextLine, goalPicker } from './countParts.js';
 import { pickHint, hintLine } from './hints.js';
 
 const isNum = (v) => v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v));
@@ -288,13 +290,56 @@ function targetCard(t, onFocus, action = null) {
     action);
 }
 
+/**
+ * The target card of a Count talent (5.8 item 2, 6.26): the times so far / goal (S651), S652 under
+ * it, the focus with ✎, and Practice now.
+ */
+function countCard(t, onFocus, action = null) {
+  return el('div', { class: 'card target-card count-card' },
+    countTarget(t),
+    el('p', { class: 'muted small num' }, nextLine(t)),
+    el('button', { type: 'button', class: 'tc-focus', onclick: onFocus },
+      el('span', { class: t.focus ? '' : 'muted' }, t.focus || '—'),
+      el('span', { class: 'muted', 'aria-hidden': 'true' }, '✎')),
+    action);
+}
+
+/**
+ * The Goal sheet of a Count talent (5.8 item 9): the number and the six ranks of 5.6.3, Save.
+ * Ranks already reached keep their numbers; the goal is at least the count + 1 (6.26).
+ */
+function goalSheet(t, onDone) {
+  const picker = goalPicker({ goal: t.goal, min: minGoal(t), talent: t });
+  openSheet([
+    el('h2', { class: 'sheet-title' }, raw('L296')[0]),
+    picker.node,
+    el('button', {
+      type: 'button',
+      class: 'btn btn-primary btn-main',
+      onclick: async () => {
+        const latest = talentById(t.id);
+        const v = Math.max(minGoal(latest), picker.value());
+        await saveTalent(regoal(latest, v));
+        addMetric({ type: 'stepEdit', at: Date.now(), talentId: t.id });
+        closeSheet();
+        onDone();
+      },
+    }, raw('L21')),
+    cancelButton(),
+  ]);
+}
+
+/** Has the talent any record yet (its kind is set from then on, 6.26)? */
+const hasPracticed = (t) => state.sessions.some((r) => r.talentId === t.id);
+
 /** The Records card (5.8 item 5): Needs work, Challenges, Fixed, Log - one tap opens Records. */
 function recordsCard(t) {
   const L128 = raw('L128');
   const cell = (n, label) => el('span', { class: 'rc-cell' }, el('span', { class: 'rc-num num' }, String(n)), el('span', { class: 'rc-label muted small' }, label));
-  return el('button', { type: 'button', class: 'card records-card', onclick: () => app.records(t.id) },
+  return el('button', { type: 'button', class: `card records-card${isCount(t) ? ' rc-three' : ''}`, onclick: () => app.records(t.id) },
     cell((t.needsWork || []).length, L128[8]),
-    cell(oldTrials(t.id).length + challengeRecords(t.id).length, L128[9]),
+    // A Count talent has no challenges (6.26).
+    isCount(t) ? null : cell(oldTrials(t.id).length + challengeRecords(t.id).length, L128[9]),
     cell((t.fixed || []).length, L128[10]),
     cell(logRecords(t.id).length, L128[11]));
 }
@@ -329,6 +374,28 @@ function targetStepCell(t) {
       col(L132[2], big(t.goal), unit && unit.cloneNode(true)),
       el('span', { class: 'ts-rule', 'aria-hidden': 'true' }),
       col(raw('L227'), el('span', { class: 'ts-big num' }, step), unit && unit.cloneNode(true))));
+}
+
+/**
+ * The second row of Settings for a Count talent (5.8 item 9): Goal › ("{goal} times") and Grows by
+ * (Count). Once practiced, Grows by is gray and says S657. Switching the kind before the first
+ * practice waits for the researcher (see the open questions); until then the cell only shows it.
+ */
+function countCells(t, rerender) {
+  const L296 = raw('L296');
+  const goal = el('button', { type: 'button', class: 'set-cell', onclick: () => goalSheet(t, rerender) },
+    el('span', { class: 'set-label muted small' }, `${L296[0]} ›`),
+    el('span', { class: 'set-value num' }, `${fmtNumber(t.goal, true)} ${raw('L293')}`));
+  const practiced = hasPracticed(t);
+  const grows = el('button', {
+    type: 'button',
+    class: `set-cell${practiced ? ' set-off' : ''}`,
+    'aria-disabled': practiced ? 'true' : undefined,
+    onclick: practiced ? () => explain(text('S657')) : null,
+  },
+  el('span', { class: 'set-label muted small' }, L296[1]),
+  el('span', { class: 'set-value' }, raw('L292')[1]));
+  return [goal, grows];
 }
 
 function roleValue(t) {
@@ -398,7 +465,8 @@ export function renderTalent(root, talentId, { openChecks = false } = {}) {
   const settings = el('div', { class: 'set-grid' },
     settingCell(L128[2], anchorText(t, 'weekday'), () => anchorSheet(t, rerender, { type: 'weekday' })),
     settingCell(L128[3], anchorText(t, 'weekend'), () => anchorSheet(t, rerender, { type: 'weekend' })),
-    t.needsSetup ? settingCell(raw('L105'), null, () => app.setup(t.id), { wide: true }) : targetStepCell(t),
+    ...(isCount(t) ? countCells(t, rerender)
+      : [t.needsSetup ? settingCell(raw('L105'), null, () => app.setup(t.id), { wide: true }) : targetStepCell(t)]),
     settingCell(L128[4], t.dimension ? dimLabel(t.dimension) : null, () => dimensionSheet(t, rerender)),
     settingCell(L128[5], roleValue(t), () => roleSheet(t, (o) => {
       if (o && o.soft) app.refresh();
@@ -454,7 +522,7 @@ export function renderTalent(root, talentId, { openChecks = false } = {}) {
     pageTop(raw('L81')[1]),
     el('div', { class: 'page-head' }, el('h1', { class: 'page-title' }, t.name), el('p', { class: 'muted small' }, sub)),
     // Practice now (5.8 items 2, 11): the full-width button at the bottom of the target card.
-    t.needsSetup ? null : targetCard(t, editFocus, practiceButton),
+    t.needsSetup ? null : (isCount(t) ? countCard(t, editFocus, practiceButton) : targetCard(t, editFocus, practiceButton)),
     ...top,
     t.role === 'active' ? stageCard(t) : null,
     journey,
@@ -596,6 +664,7 @@ function logValue(t, r) {
   let result;
   if (r.kind === 'quick') result = raw('L101');
   else if (r.kind === 'findStart') result = raw('L172');
+  else if (isCount(t)) result = raw('L02'); // a Count talent's Done (6.26)
   else result = resultWord(r);
   const L173 = raw('L173');
   if (r.feel === 'easy') result += ` · ${L173[0]}`;
@@ -724,7 +793,8 @@ export function renderRecords(root, talentId) {
     // First time a row that swipes is on screen: S517 above its group (3.1).
     list.length && pickHint('records', ['S517']) ? hintLine('S517') : null,
     group(text('S141', { count: list.length }), nwRows, { note: text('S219') }),
-    group(`${L128[9]} · ${challenges.length}`, challenges),
+    // A Count talent has no challenges (6.26).
+    isCount(t) ? null : group(`${L128[9]} · ${challenges.length}`, challenges),
     group(`${L128[10]} · ${fixed.length}`, fixed),
     group(`${L185[0]} · ${log.length}`, logRows),
     // Checks moved out by a kept K12 experiment (7.16): Retired checks.

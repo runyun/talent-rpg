@@ -24,6 +24,7 @@ import {
   dimLabel, practiceLv, ringOf, safeUntil, slotsOf,
 } from './dims.js';
 import { bumpStats, checkTitles, titleFeedItems } from './titles.js';
+import { isCount, applyDone } from './count.js';
 
 export function vaultActive(state) {
   return Boolean(state.player.vaultUnlocked) && !(state.settings && state.settings.vaultOn === false);
@@ -61,8 +62,57 @@ export function finishRecord({
   let gained = null;
   let plateauEnded = false;
   let plateauWithCheck = false;
+  // What a new rank or star gives (spec 7.3; Count talents too, 6.26): Mana, a keepsake each, a
+  // slot the first time at C, the vault the first time at D, Keep going / Master it at S, C2.
+  const rankRewards = (ranks, reachedS) => {
+    view.gained = ranks.filter((x) => x !== STAR);
+    player.mana = (player.mana || 0) + CONFIG.mana.perRank * ranks.length;
+    view.rankMana = CONFIG.mana.perRank * ranks.length;
+    // A keepsake for each rank or star (spec 7.3, 5.14).
+    player.keepsakes = [...(p.keepsakes || []), ...ranks.map((rk) => ({
+      id: `${id}-${rk}`, talentId: t.id, rank: rk === STAR ? 'S' : rk, stars: rk === STAR ? t.stars : 0, date: today, placed: false,
+    }))];
+    // The first time a talent reaches C: one more slot in its part, up to 3 (spec 6.13).
+    if (rankIndex(t.rank) >= rankIndex('C') && !t.reachedCAt) {
+      t.reachedCAt = today;
+      const dim = t.dimension;
+      const old = slotsOf(p, dim);
+      if (dim && old < CONFIG.talentSlots.max) {
+        player.slots = { ...(p.slots || {}), [dim]: old + 1 };
+        view.slots = { dimension: dim, old, new: old + 1 };
+      }
+    }
+    if (!p.vaultUnlocked && rankIndex(t.rank) >= rankIndex('D')) {
+      player.vaultUnlocked = true;
+      view.vaultUnlocked = true;
+    }
+    view.rankNew = rankLabel(t);
+    // Reaching S asks Keep going or Master it, once for each talent (spec 5.7, 6.26).
+    if (reachedS && !t.masterAsked) {
+      t.masterAsked = true;
+      view.askMaster = true;
+    }
+    view.congrats.push({ kind: 'C2', vars: { talent: t.name, rank: rankLabel(t) } });
+  };
 
-  if (kind === 'practice') {
+  if (kind === 'practice' && isCount(talent)) {
+    // Count (spec 6.26): Done adds one time (at most 2 a day); the rank goes up when the count
+    // reaches it. No target, Easy, challenge, plateau or New best.
+    const r = applyDone(state, t, at);
+    t = r.talent;
+    recordValue = t.count || 0;
+    view.count = {
+      old: talent.count || 0, new: t.count || 0, counted: r.counted,
+    };
+    if (r.gained.length || r.star) {
+      gained = r.star ? [STAR] : r.gained;
+      if (r.star) view.star = t.stars;
+      view.rankOld = rankLabel(talent);
+      view.passed = true;
+      view.countRank = true;
+      rankRewards(gained, r.gained.includes('S'));
+    }
+  } else if (kind === 'practice') {
     const passed = result === 'passed';
     const r = applyPractice(t, passed, at, { easy: passed && feel === 'easy', hold: holdsTarget(state.player, t.id) });
     t = r.talent;
@@ -105,7 +155,8 @@ export function finishRecord({
     recordValue = t.goal;
     t.lastCheckIn = today;
   } else if (kind === 'quick') {
-    recordValue = t.target !== null && t.target !== undefined ? t.target : t.estimate;
+    // Count (6.26): a Quick adds nothing; it keeps the count as the record's value.
+    recordValue = isCount(t) ? (t.count || 0) : (t.target !== null && t.target !== undefined ? t.target : t.estimate);
     if (t.challenge.failedAt) t.challenge = { ...t.challenge, practicedSinceFail: true };
   } else if (kind === 'findStart') {
     const r = applyFindStart(t, value);
@@ -132,36 +183,9 @@ export function finishRecord({
       } else {
         t.rank = challengeRank;
       }
-      view.gained = gained.filter((x) => x !== STAR);
       t.challenge = emptyChallenge();
       t.starPassesAtGoal = 0;
-      player.mana = (player.mana || 0) + CONFIG.mana.perRank * gained.length;
-      view.rankMana = CONFIG.mana.perRank * gained.length;
-      // A keepsake for each rank or star (spec 7.3, 5.14).
-      player.keepsakes = [...(p.keepsakes || []), ...gained.map((rk) => ({
-        id: `${id}-${rk}`, talentId: t.id, rank: rk === STAR ? 'S' : rk, stars: rk === STAR ? t.stars : 0, date: today, placed: false,
-      }))];
-      // The first time a talent reaches C: one more slot in its part, up to 3 (spec 6.13).
-      if (rankIndex(t.rank) >= rankIndex('C') && !t.reachedCAt) {
-        t.reachedCAt = today;
-        const dim = t.dimension;
-        const old = slotsOf(p, dim);
-        if (dim && old < CONFIG.talentSlots.max) {
-          player.slots = { ...(p.slots || {}), [dim]: old + 1 };
-          view.slots = { dimension: dim, old, new: old + 1 };
-        }
-      }
-      if (!p.vaultUnlocked && rankIndex(t.rank) >= rankIndex('D')) {
-        player.vaultUnlocked = true;
-        view.vaultUnlocked = true;
-      }
-      view.rankNew = rankLabel(t);
-      // Passing S asks Keep going or Master it, once for each talent (spec 5.7).
-      if (challengeRank === 'S' && !t.masterAsked) {
-        t.masterAsked = true;
-        view.askMaster = true;
-      }
-      view.congrats.push({ kind: 'C2', vars: { talent: t.name, rank: rankLabel(t) } });
+      rankRewards(gained, challengeRank === 'S');
     } else {
       t.challenge = {
         ...t.challenge, failedAt: today, practicedSinceFail: false, lastAttemptDate: today,
@@ -172,8 +196,8 @@ export function finishRecord({
   // A counted practice ends a run of missed scheduled days (spec 6.16).
   if (['practice', 'challenge', 'findStart'].includes(kind)) t.missedScheduled = 0;
   view.talentAfter = t;
-  view.next = kind === 'checkIn' ? null : t.target;
-  view.preview = kind === 'quick' || kind === 'checkIn' ? null : rankPreview(t);
+  view.next = kind === 'checkIn' || isCount(t) ? null : t.target;
+  view.preview = kind === 'quick' || kind === 'checkIn' || isCount(t) ? null : rankPreview(t);
   if (t.challenge && t.challenge.openRank && kind !== 'challenge') {
     view.preview = { key: t.challenge.openRank === STAR ? 'S211' : 'S180', vars: { rank: t.challenge.openRank } };
   }
@@ -198,6 +222,11 @@ export function finishRecord({
     eased: Boolean(talent.awayEasedAt) && !state.sessions.some((r) => r.talentId === talent.id
       && DAY_KINDS.includes(r.kind) && recordAt(r) >= new Date(`${talent.awayEasedAt}T00:00`).getTime()),
   };
+  // Count (6.26): whether this Done added to the count (the third of a day does not).
+  if (isCount(talent) && kind === 'practice') {
+    record.counted = view.count.counted;
+    if (gained && gained.length) record.ranksGained = gained.map((rk) => (rk === STAR ? 'S' : rk));
+  }
   if (kind === 'challenge') {
     record.challengeRank = challengeRank === STAR ? 'S' : challengeRank;
     record.star = challengeRank === STAR;
@@ -310,7 +339,10 @@ export function finishRecord({
   }
 
   if (gained && gained.length) {
-    feedItems.push({
+    // A Count talent has no challenge value: S659 tells the times (new copy; asked the researcher).
+    feedItems.push(isCount(t) ? {
+      date: today, time: hm(now), type: 'you', companionId: null, key: 'S659', vars: { talent: t.name, rank: rankLabel(t), n: t.count },
+    } : {
       date: today, time: hm(now), type: 'you', companionId: null, key: 'S25', vars: { talent: t.name, rank: rankLabel(t), value: fmtValue(t, recordValue) },
     });
   }

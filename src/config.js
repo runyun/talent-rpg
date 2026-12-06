@@ -30,6 +30,16 @@ export const CONFIG = Object.freeze({
   ranks: ['E', 'D', 'C', 'B', 'A', 'S'],
   rankShares: [0, 1 / 12, 3 / 12, 6 / 12, 9 / 12, 1],
 
+  // Count talents (spec 6.26): the goal is how many times (12 at least, 30 by default); ranks at
+  // the same shares of the goal; after S one more star every ceil(goal / 4) times; at most 2 a day
+  // count (the second 3 hours later, as ringCount). The estimate on the goal page is 3 a week.
+  // K17: Easy on the last 10 starts against the 10 before (3 more = HINT, 5 = CLEAR). The feel
+  // tile of the finish screen: 3 Easy or more in the last 5.
+  count: {
+    minGoal: 12, defaultGoal: 30, starEvery: 4, perWeek: 3,
+    k17: { window: 10, hint: 3, clear: 5 }, easyTile: { last: 5, min: 3 },
+  },
+
   awakenFindStartDays: 7, // dormant this long or longer: Find your start again (spec 6.18)
 
   checkInDays: 28, // a Mastered talent's Check-in every 28 days (spec 6.24)

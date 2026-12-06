@@ -156,7 +156,8 @@ function scheduledOn(state, t, d) {
  * by now (one at the start of each scheduled day that follows 2, 4, 6 ... missed ones).
  */
 export function missedRun(state, t, now) {
-  if (t.role !== 'active' || needsSetup(t) || needsFindStart(t)) return null;
+  // Count talents never step back (spec 6.26).
+  if (t.role !== 'active' || needsSetup(t) || needsFindStart(t) || t.kind === 'count') return null;
   const last = lastCountedDay(state, t.id);
   if (!last) return null;
   const today = startOfDay(now);

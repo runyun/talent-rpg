@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.8.0 (stage-29)
+
+Count talents. Data v13.
+
+- Data v13 (4.3, 4.18): each talent gets kind (every existing talent stays Measured, Social and Spiritual too) and count. The upgrade runs on its own after a backup; if it fails, the data stays at v12, S483 shows and the next open tries again.
+- New talent (5.6): 7 pages. New page 3, "How does it grow?" (S642-S647, L292): Measured or Count; Social and Spiritual start on Count. For Count, page 5 is the goal in times (5.6.3: S648-S650, L293, L294): - and + (hold to keep going, or tap the number to type), 30 by default, 12 at least, and the six ranks live. Page 7's preview shows the Count card. Ask AI is unchanged for now (open question).
+- Rules (6.26, 7.1): Done = one time, at most 2 a day for each talent (the second 3 hours later); a third is logged and S658 says so. Ranks come at 1/12, 3/12, 6/12, 9/12 and all of the goal; after S, a star every goal / 4 times. A new rank gives what a passed challenge gives (Mana 15, keepsake, C2, a slot at C, the vault at D, Keep going / Master it at S). No target changes, Easy effect, Find your start, step back, challenge or plateau; a Quick keeps the ring but adds no time. Undo takes the time and the rank back.
+- Today (5.1.1 item 11): the times so far big with "/ {goal} times" (S651), a bar with one segment per time to the next rank, and S652.
+- After practice (5.3.1): "{talent} · time {n}" (S653) and one Done; page 2 asks how hard it was to start (S654, S655).
+- Finish (5.3.2): Counted (L295), the times, Then·Now of the count with the ranks, the feel tile (S656), S652 as the preview; a new rank opens the rank-up screen after Done, then Saved · Undo.
+- Talent page (5.8): the count card, Stage without Plateau, the journey of the count, Records without Challenges, and Settings with Goal (a sheet like 5.6.3; ranks reached stay) and Grows by (gray once practiced, S657; L296).
+- Coach (6.26): Count talents get K04, K07 (the next rank by the times) and the new K17 (Easy more often on the last 10 starts); not K01-K03, K05, K06, K09, K10. The paper skips N02 and N04 for them.
+- Guide: G41 Measured and Count. Feed: S659 for a Count rank (new copy, open question).
+
 ## 1.7.4 (stage-28)
 
 The title moves from Today to Me. No data change.

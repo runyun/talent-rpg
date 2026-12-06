@@ -42,11 +42,13 @@ export function stageCard(t, now = new Date()) {
     const f = findingOf('K09', t.id);
     if (f && f.vars.check) [action, open] = [fill(L275[2], { check: f.vars.check }), () => app.finding(findingKey(f))];
   }
+  // A Count talent has no Plateau (6.26): Start, Climb, Recover.
+  const shown = t.kind === 'count' ? STAGES.filter((x) => x !== 'Plateau') : STAGES;
   return el('section', { class: 'group' },
     el('h2', { class: 'group-title' }, L255[0]),
     el('div', { class: 'card stage-card' },
-      el('div', { class: 'stage-bar', 'aria-hidden': 'true' }, STAGES.map((x) => el('span', { class: `stage-seg${x === s.stage ? ' on' : ''}` }))),
-      el('div', { class: 'stage-names small' }, STAGES.map((x, i) => el('span', { class: x === s.stage ? 'on' : 'muted' }, L255[1 + i]))),
+      el('div', { class: 'stage-bar', 'aria-hidden': 'true' }, shown.map((x) => el('span', { class: `stage-seg${x === s.stage ? ' on' : ''}` }))),
+      el('div', { class: 'stage-names small' }, shown.map((x) => el('span', { class: x === s.stage ? 'on' : 'muted' }, L255[1 + STAGES.indexOf(x)]))),
       el('p', {}, el('b', {}, text('S591', { stage: name, n }))),
       el('p', { class: 'muted small' }, text(STAGE_LINE[s.stage], { value: fmtValue(t, t.target), n: plateauDays })),
       action ? el('button', { type: 'button', class: 'row row-tap stage-next', onclick: open },

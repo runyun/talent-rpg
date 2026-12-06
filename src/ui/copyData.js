@@ -88,7 +88,9 @@ function sections(metrics, now) {
     {
       title: L70[2],
       rows: per((wk) => {
-        const p = recs(wk).filter((r) => r.kind === 'practice' && r.result);
+        // A Count talent's Done is not a pass (6.26): left out of the pass rate.
+        const counts = new Set(state.talents.filter((t) => t.kind === 'count').map((t) => t.id));
+        const p = recs(wk).filter((r) => r.kind === 'practice' && r.result && !counts.has(r.talentId));
         return pct(p.filter((r) => r.result === 'passed').length, p.length);
       }),
     },

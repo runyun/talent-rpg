@@ -38,11 +38,18 @@ const ALWAYS_AGAIN = ['N01', 'N02', 'N03', 'N04'];
 const MILESTONES = [50, 100, 200, 500, 1000];
 
 const catOf = (id) => N[id].type; // quest | growth | world | rest | analysis | headsup
-const practices = (state, talentId = null) => state.sessions.filter((r) => r.kind === 'practice' && (!talentId || r.talentId === talentId));
+// Practices with a Passed / Not yet and a value that moves: Count talents (6.26) are left out.
+const countIds = (state) => new Set(state.talents.filter((t) => t.kind === 'count').map((t) => t.id));
+const practices = (state, talentId = null) => {
+  const counts = countIds(state);
+  return state.sessions.filter((r) => r.kind === 'practice' && !counts.has(r.talentId) && (!talentId || r.talentId === talentId));
+};
 const counted = (state, talentId = null) => state.sessions.filter((r) => DAY_KINDS.includes(r.kind) && (!talentId || r.talentId === talentId));
 const passRate = (list) => (list.length ? list.filter((r) => r.result === 'passed').length / list.length : null);
 const pct = (x) => Math.round(x * 100);
-const activeTalents = (state) => state.talents.filter((t) => t.role === 'active' && !t.needsSetup && t.step && t.target !== null && t.target !== undefined);
+// Count talents (6.26) are in for the stories that do not need a target (N06); the others skip them.
+const activeTalents = (state) => state.talents.filter((t) => t.role === 'active' && !t.needsSetup
+  && (t.kind === 'count' || (t.step && t.target !== null && t.target !== undefined)));
 const stepsBetween = (t, from, to) => (t.step ? (dirOf(t) * (to - from)) / t.step : 0);
 
 /** The value a talent was trying on or before a day (its last practice then), or null. */
@@ -211,7 +218,7 @@ export function storiesToday(state, now, { companions = true, vault = false, ana
       }
     }
     const created = t.createdAt ? startOfDay(new Date(t.createdAt)) : null;
-    if (created && t.start !== null && t.start !== undefined) {
+    if (created && t.kind !== 'count' && t.start !== null && t.start !== undefined) {
       const month = new Date(created);
       month.setMonth(month.getMonth() + 1);
       const year = new Date(created);

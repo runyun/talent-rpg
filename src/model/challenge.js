@@ -78,7 +78,7 @@ export function anyTimeChallenge(t) {
  */
 export function challengeEntry(state, t, now) {
   const c = ch(t);
-  if (!c.openRank || t.role !== 'active' || !t.rankValues) return null;
+  if (!c.openRank || t.role !== 'active' || !t.rankValues || t.kind === 'count') return null;
   let ready = anyTimeChallenge(t) || !practicedTodayTalent(state, t.id, now);
   if (c.failedAt && (c.failedAt >= dateKey(now) || !c.practicedSinceFail)) ready = false;
   return { rank: c.openRank, value: challengeValue(t, c.openRank), ready };

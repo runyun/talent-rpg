@@ -103,6 +103,8 @@ export function chartOf(f) {
       el('span', { class: 'sq-cells' }, cells.map((on) => el('span', { class: `sq${on ? ' on' : ''}` }))));
     // One row (K12, K16) has no labels.
     if (c.rows.length === 1) return el('div', { class: 'coach-chart sq-chart', 'aria-hidden': 'true' }, row(null, c.rows[0]));
+    // K17 (6.26): the 10 before, then the last 10; the copy has no labels for them.
+    if (f.key === 'K17') return el('div', { class: 'coach-chart sq-chart', 'aria-hidden': 'true' }, c.rows.map((r) => row(null, r)));
     return el('div', { class: 'coach-chart sq-chart', 'aria-hidden': 'true' }, row(raw('L112'), c.rows[0]), row(raw('L111'), c.rows[1]));
   }
   if (c.kind === 'bars') {

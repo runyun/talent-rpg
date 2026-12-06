@@ -6,6 +6,8 @@
 // The same parts draw the theme previews of Appearance (todayPreview(), X01-X12).
 
 import { el, mount, svg } from '../dom.js';
+import { isCount } from '../model/count.js';
+import { countTarget, countBar } from './countParts.js';
 import { text, raw } from '../text.js';
 import {
   addDays, dateKey, dayType, hhmmFromMinutes, weekdayDate, weekdayLabel, isoWeekday, startOfDay,
@@ -493,6 +495,17 @@ function bigCard(t, now) {
     parts.push(checksPart(t));
     parts.push(el('p', { class: 'muted small' }, text('S341')));
     return el('div', { class: 'card card-big' }, parts.filter(Boolean));
+  }
+  if (isCount(t)) {
+    // Count (5.1.1 item 11): the times so far / goal, the bar to the next rank with S652; no start
+    // line, preview dots, challenge or plateau hints.
+    parts.push(countTarget(t), deco('tear'), countBar(t));
+    if (t.focus) parts.push(el('p', { class: 'card-focus muted' }, deco('col', raw('L151')[2]), t.focus));
+    parts.push(checksPart(t));
+    const nwc = needsWorkLink(t);
+    if (nwc) parts.push(el('div', { class: 'card-line' }, nwc));
+    parts.push(stillFixedPart(t, now));
+    return el('div', { class: 'card card-big card-count' }, parts.filter(Boolean));
   }
   parts.push(targetRow(t, t.target));
   parts.push(gaugeArt(t), deco('tear'));

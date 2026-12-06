@@ -23,7 +23,8 @@ export const TITLE_IDS = TITLE_KEYS;
 export const TITLE_GROUPS = ['Practice quality', 'Ranks and milestones', 'Coming back', 'Balance', 'Sleep'];
 
 const statsOf = (player) => (player && player.titleStats) || {};
-const measured = (t) => t.start !== null && t.start !== undefined && t.target !== null && t.target !== undefined && !t.needsSetup;
+// Count talents (6.26) have no target to measure: titles about steps and targets leave them out.
+const measured = (t) => t.kind !== 'count' && t.start !== null && t.start !== undefined && t.target !== null && t.target !== undefined && !t.needsSetup;
 const fmtCount = (n) => Number(n).toLocaleString('en-US');
 
 /** Practices with a result (not Quick, challenges, Find your start or Check-in). */

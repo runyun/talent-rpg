@@ -51,6 +51,8 @@ export function historyLine(r) {
     case 'challenge': return text('S261', { talent: t.name, rank: r.star ? 'S' : r.challengeRank, result });
     case 'checkpoint': return text('S287', { talent: t.name, value, result });
     default:
+      // A Count talent's Done (6.26): "{talent} · time {n}" (S653).
+      if (t.kind === 'count' && r.kind === 'practice') return text('S653', { talent: t.name, n: r.value });
       if (r.result === 'passed') return text('S258', { talent: t.name, value });
       if (r.result === 'notYet') return text('S259', { talent: t.name, value });
       return t.name; // records from before version 0.8 have no result

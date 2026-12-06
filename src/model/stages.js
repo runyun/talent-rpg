@@ -48,9 +48,11 @@ export function stageOf(state, t, now) {
     const passes = list.filter((r) => r.date >= back && r.result === 'passed').length;
     if (passes < 3) return { stage: 'Recover', since: back };
   }
-  if (t.plateau && t.plateau.active) return { stage: 'Plateau', since: t.plateau.since || null };
+  // Count talents have no Plateau (spec 6.26): Start, Climb or Recover.
+  const count = t.kind === 'count';
+  if (!count && t.plateau && t.plateau.active) return { stage: 'Plateau', since: t.plateau.since || null };
   const rise = lastRise(t, list) || (list[0] && list[0].date);
-  if (rise && daysFrom(rise, today) >= 10 && list.filter((r) => r.date > rise).length >= 4) return { stage: 'Plateau', since: rise };
+  if (!count && rise && daysFrom(rise, today) >= 10 && list.filter((r) => r.date > rise).length >= 4) return { stage: 'Plateau', since: rise };
   const last10 = list.slice(-10);
   const checks = last10.reduce((s, r) => s + (typeof r.checks === 'number' ? r.checks : 0), 0);
   const missed = last10.reduce((s, r) => s + (r.checksMissed || []).length, 0);

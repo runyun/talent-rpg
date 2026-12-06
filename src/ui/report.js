@@ -1,6 +1,7 @@
 // Sheets opened from Today: report after practice (5.3.1), Challenge first? (5.3.3), first practice
 // (5.3.4), Quick (6.5), More with Rest today and Other talent (5.1.4, 6.23).
 
+import { isCount, countsNow } from '../model/count.js';
 import { runningFor } from '../model/experiments.js';
 import { confirmEnd } from './coach.js';
 import { el } from '../dom.js';
@@ -92,6 +93,8 @@ export function openReport(card, now, opts = {}) {
   const checks = (talent.checks || []).filter(Boolean);
   const missed = new Set();
   const once = firstTime('S186');
+  // Count (5.3.1, 6.26): "{talent} · time {n}", one Done, and the feel is how hard it was to start.
+  const count = isCount(talent);
 
   // Two pages in one sheet (5.3.1); the page changes in place, without sliding.
   const holder = el('div', { class: 'report-pages' });
@@ -139,9 +142,9 @@ export function openReport(card, now, opts = {}) {
       el('button', { type: 'button', class: 'back-btn report-back', onclick: () => show(page1()) }, '‹ ', talent.name),
       el('b', { class: 'report-top-title' }, L286[0]),
       el('span')),
-    el('p', { class: 'small muted' }, text('S348')),
+    el('p', { class: 'small muted' }, text(count ? 'S654' : 'S348')),
     el('div', { class: 'pill-row' }, pills),
-    el('p', { class: 'small muted' }, text('S349')),
+    el('p', { class: 'small muted' }, text(count ? 'S655' : 'S349')),
     el('p', { class: 'small muted' }, text('S347')),
     clicked,
     el('p', { class: 'small muted' }, raw('L113').replace(/^\+\s*/, '')),
@@ -176,8 +179,9 @@ export function openReport(card, now, opts = {}) {
       clicked.value.trim() ? raw('L287') : null,
       added ? `+${added}` : null,
     ].filter(Boolean).join(' · ');
+    const time = (talent.count || 0) + (countsNow(state, talent, Date.now()) ? 1 : 0);
     return el('div', { class: 'report-page' },
-      sheetHead(`${talent.name} · ${fmtValue(talent, talent.target)}`, talent),
+      sheetHead(count ? text('S653', { talent: talent.name, n: time }) : `${talent.name} · ${fmtValue(talent, talent.target)}`, talent),
       once,
       checks.length ? el('p', { class: 'small muted' }, text('S169')) : null,
       checks.length ? el('div', { class: 'group-card' }, checkRows) : null,
@@ -185,8 +189,9 @@ export function openReport(card, now, opts = {}) {
         el('span', { class: 'row-label' }, raw('L285')),
         summary ? el('span', { class: 'row-value muted' }, summary) : null,
         el('span', { class: 'chev muted', 'aria-hidden': 'true' }, '›')),
-      el('button', { type: 'button', class: 'btn btn-primary btn-main', onclick: report('passed') }, raw('L111')),
-      el('button', { type: 'button', class: 'btn btn-outline btn-main', onclick: report('notYet') }, raw('L112')));
+      count ? el('button', { type: 'button', class: 'btn btn-primary btn-main', onclick: report('passed') }, raw('L02'))
+        : el('button', { type: 'button', class: 'btn btn-primary btn-main', onclick: report('passed') }, raw('L111')),
+      count ? null : el('button', { type: 'button', class: 'btn btn-outline btn-main', onclick: report('notYet') }, raw('L112')));
   }
   function show(page) {
     holder.replaceChildren(page);
@@ -206,12 +211,14 @@ export function openCheckIn(card, now) {
     closeSheet({ instant: true });
     await completePractice({ kind: 'checkIn', talentId: talent.id, result });
   };
+  // A Count talent's Check-in is one Done (6.26).
+  const count = isCount(talent);
   openSheet([
-    sheetHead(`${talent.name} · ${fmtValue(talent, talent.goal)}`, talent),
-    el('button', { type: 'button', class: 'btn btn-primary btn-main', onclick: report('passed') }, raw('L111')),
-    el('button', { type: 'button', class: 'btn btn-outline', onclick: report('notYet') }, raw('L112')),
+    sheetHead(`${talent.name} · ${count ? text('S651', { goal: fmtNumber(talent.goal, true) }).replace(/^\/\s*/, '') : fmtValue(talent, talent.goal)}`, talent),
+    el('button', { type: 'button', class: 'btn btn-primary btn-main', onclick: report('passed') }, raw(count ? 'L02' : 'L111')),
+    count ? null : el('button', { type: 'button', class: 'btn btn-outline', onclick: report('notYet') }, raw('L112')),
     cancelButton(),
-  ]);
+  ].filter(Boolean));
 }
 
 // ---- First practice (5.3.4, 6.17) ----
@@ -350,7 +357,7 @@ export function otherTalentSheet(exceptId, now) {
     },
     el('span', { class: 'row-label' }, t.name),
     t.dimension ? el('span', { class: 'muted' }, dimIcon(t.dimension, { label: true })) : null,
-    el('span', { class: 'row-value muted num' }, fmtValue(t, shownTarget(t)) || ''),
+    el('span', { class: 'row-value muted num' }, (isCount(t) ? fmtNumber(t.count || 0, true) : fmtValue(t, shownTarget(t))) || ''),
     el('span', { class: 'chev muted', 'aria-hidden': 'true' }, '›')))),
     cancelButton(),
   ]);

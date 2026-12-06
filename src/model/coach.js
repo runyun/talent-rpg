@@ -18,6 +18,7 @@ import { normalizeStep, dirOf } from './practice.js';
 import { onBreakDay } from './breaks.js';
 import { stageFindings } from './stages.js';
 import { turningPoint } from './turning.js';
+import { isCount, nextMark, easyStarts } from './count.js';
 
 const DAY = 86400000;
 export const WEEKS = 8;
@@ -418,6 +419,73 @@ function k07(state, t, now, fmtDate) {
   };
 }
 
+/**
+ * K07 for a Count talent (6.26): the day the count reaches the next rank (or star) at the pace of
+ * the last 4 weeks, n a week and n - 1 a week. Always a HINT.
+ */
+function k07count(state, t, now, fmtDate) {
+  if (!t.rankValues) return {};
+  const { from } = windowOf(now, SHORT_WEEKS);
+  const created = t.createdAt ? dateKey(new Date(t.createdAt)) : from;
+  if (created > from) return {};
+  const list = practicesIn(state, from, dateKey(now), t.id);
+  const next = nextMark(t);
+  const rank = next.star ? 'S' : next.rank;
+  if (list.length < 8) return { learn: { key: 'K07', have: list.length, need: 8, rank } };
+  const added = list.filter((r) => r.counted !== false).length;
+  if (!added || next.more <= 0) return {};
+  const n = Math.max(1, Math.round(added / SHORT_WEEKS));
+  const when = (k) => (k > 0 ? addDays(startOfDay(now), Math.ceil((next.more / k) * 7)) : null);
+  const d1 = when(n);
+  const d2 = when(n - 1);
+  return {
+    finding: {
+      key: 'K07',
+      strength: 'hint',
+      gap: 0,
+      n: list.length,
+      need: 0,
+      vars: {
+        rank, date: fmtDate(d1), n, m: n - 1, date2: d2 ? fmtDate(d2) : null,
+      },
+      chart: { kind: 'trend', values: list.map((r) => r.value), forecast: { value: next.value, at: d1 } },
+      main: fmtDate(d1),
+      compare: null,
+      suggestion: null,
+    },
+  };
+}
+
+/**
+ * K17 getting easier to start (6.26): Easy on the last 10 Dones against the 10 before. 3 more =
+ * HINT, 5 more = CLEAR; no suggestion (not an experiment).
+ */
+function k17(state, t) {
+  const { window, hint, clear } = CONFIG.count.k17;
+  const easy = easyStarts(state, t);
+  if (easy.length < window * 2) return {};
+  const recent = easy.slice(-window);
+  const before = easy.slice(-window * 2, -window);
+  const a = recent.filter(Boolean).length;
+  const b = before.filter(Boolean).length;
+  const diff = a - b;
+  if (diff < hint) return {};
+  return {
+    finding: {
+      key: 'K17',
+      strength: diff >= clear ? 'clear' : 'hint',
+      gap: diff / window,
+      n: window * 2,
+      need: 0,
+      vars: { a, b },
+      chart: { kind: 'squares', rows: [before, recent] },
+      main: `${a}/${window}`,
+      compare: `${b}/${window}`,
+      suggestion: null,
+    },
+  };
+}
+
 // ---- Analyses of everything ----
 
 /** Weekly practices and Wanted to for the 4 weeks before this one. */
@@ -487,7 +555,9 @@ function k08(state, now) {
 /** K10 rest: the first practice after a rest day (Rest today, Take a break) vs other practices. */
 function k10(state, now) {
   const { from, to } = windowOf(now);
-  const list = practicesIn(state, from, to);
+  // Count talents have no Passed / Not yet (6.26).
+  const counts = new Set(state.talents.filter(isCount).map((t) => t.id));
+  const list = practicesIn(state, from, to).filter((r) => !counts.has(r.talentId));
   const rest = new Set((state.player && state.player.restDays) || []);
   const after = [];
   const other = [];
@@ -543,6 +613,13 @@ export function analyze(state, now, names, { fmtDate = monthDay } = {}) {
     if (out.learn && LEARNING[out.learn.key]) learning.push({ talentId: t ? t.id : null, ...out.learn, ...LEARNING[out.learn.key] });
   };
   for (const t of state.talents.filter((x) => x.role === 'active')) {
+    if (isCount(t)) {
+      // Count (6.26): K04, K07 (the next rank by the times), K17; nothing that needs Passed / Not yet.
+      add(k04(state, t, from, to, now, names, rates), t);
+      add(k07count(state, t, now, fmtDate), t);
+      add(k17(state, t), t);
+      continue;
+    }
     const list = practicesIn(state, from, to, t.id);
     const o1 = k01(state, t, list);
     const o2 = k02(state, t, list);

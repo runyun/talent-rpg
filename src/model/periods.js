@@ -152,7 +152,8 @@ export function weekNumber(player, now) {
 /** A new best last week: the passed value beat every earlier pass of the talent. */
 function newBests(state, from, to) {
   const out = [];
-  for (const t of state.talents) {
+  // A Count talent's count is not a best (6.26).
+  for (const t of state.talents.filter((x) => x.kind !== 'count')) {
     const passes = state.sessions.filter((r) => r.talentId === t.id && r.result === 'passed'
       && ['practice', 'challenge'].includes(r.kind) && typeof r.value === 'number');
     const before = passes.filter((r) => recordDate(r) < from).map((r) => r.value);
@@ -276,7 +277,8 @@ function mostProgress(state, from, to, n) {
 export function buildReview(state, kind, now) {
   const p = endedPeriod(kind, now);
   const recs = state.sessions.filter((r) => recordDate(r) >= p.from && recordDate(r) <= p.to);
-  const ranks = recs.filter((r) => r.kind === 'challenge' && r.result === 'passed')
+  // Ranks of the period: passed challenges, and Count talents' Dones that reached a rank (6.26).
+  const ranks = recs.filter((r) => (r.kind === 'challenge' && r.result === 'passed') || (r.kind === 'practice' && (r.ranksGained || []).length))
     .reduce((n, r) => n + ((r.ranksGained && r.ranksGained.length) || 1), 0);
   const notes = recs.filter((r) => r.note && String(r.note).trim());
   const note = notes.length ? pick(makeRng(`clicked|${p.key}`), notes) : null;
