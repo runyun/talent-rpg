@@ -110,6 +110,7 @@ export const CONFIG = Object.freeze({
     newDays: 7, // S530: joined within 7 days
     highRankWeeksFactor: 2,
     rankLogMax: 10,
+    masterDays: 56, // days at the highest rank before mastering a talent (spec 7.9 item 6)
     storyWeeks: [0, 4, 10],
     storyPrice: 10,
     recentDays: 14,

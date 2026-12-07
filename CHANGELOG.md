@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.9.0 (stage-30)
+
+Companions master a talent and take up the next one. Data v14.
+
+- Data v14 (4.10, 4.19): each companion gets talentIndex 0, no past talents, and capSince (the date he reached his highest rank, or the day he joined when there is no record of it; none when he is not at it). Rank-up records get talentIndex 0. The upgrade runs on its own after a backup; if it fails, the data stays at v13, S483 shows and the next open tries again.
+- Simulation (7.9 items 5-6): the day a companion reaches his highest rank is kept (one who starts at it: the day he joins). After 56 days there, with no event going on and before his 3rd talent, the feed has E18 that day ("... mastered Calligraphy. Next up: Ink painting, starting at Rank E."); from the next day he is on the next talent at Rank E, and rankAtJoin is E, so B / A / S can be announced again (7.10.3). His part, attendance, time, growth, cap, tone and story stay the same.
+- Each companion has a 2nd and 3rd talent (copy sheet part 8, "the next talent" table).
+- Feed (7.11): E18 is picked first, with events and jackpots, when a day has more than 5. Each feed sentence names the talent it was about, so yesterday's lines keep the old name after a switch.
+- Companions list, profile and the finish screen's together line show the talent he is on now.
+- Profile (5.9): Mastered before (L298) under the rank timeline: one row for each mastered talent, newest first, with "Rank B · 52 weeks" (S667). Not tappable.
+
 ## 1.8.1 (stage-29, with the answers of 2026-12-06)
 
 Stage 28 and 29 finished with the updated spec and copy sheet. No data change (still v13).

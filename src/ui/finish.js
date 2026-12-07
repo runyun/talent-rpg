@@ -17,7 +17,9 @@ import { finishRecord } from '../model/record.js';
 import { dimLabel, ringOf } from '../model/dims.js';
 import { stepToward } from '../model/practice.js';
 import { practicedTogether } from '../model/companionSim.js';
-import { congratsBlock, companionsOn, newCompanionLines } from './companions.js';
+import {
+  congratsBlock, companionsOn, newCompanionLines, talentNow,
+} from './companions.js';
 import { finishCoachCard } from './coach.js';
 import { effectSvg, effectFor } from './effects.js';
 import { dimIcon, dimRing, MANA_ICON } from './icons.js';
@@ -276,7 +278,7 @@ function bottomLine(view, t, recordId) {
     const now = new Date();
     const today = dateKey(now);
     const c = practicedTogether(`${recordId}|together`, t.dimension, state.feed.filter((x) => x.date === today), state.world, hm(now));
-    if (c) return el('p', { class: 'muted small finish-foot seq' }, text('S358', { name: c.title, companionTalent: c.talent }));
+    if (c) return el('p', { class: 'muted small finish-foot seq' }, text('S358', { name: c.title, companionTalent: talentNow(c.id) }));
   }
   if (view.kind !== 'practice' || !t.identity) return null;
   const n = state.sessions.filter((r) => r.talentId === t.id && r.kind !== 'quick' && r.kind !== 'checkIn').length;

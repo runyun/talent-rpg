@@ -433,6 +433,7 @@ export const S = {
   S664: "Back after a pause. Three times and you're rolling again.",
   S665: "Its rank and times are kept, and it leaves Today. Awaken it anytime and you pick up where you left off.",
   S666: "At week {n}: {talent} {a} times, {talent2} {b} times.",
+  S667: "Rank {rank} · {n} weeks",
   S653: "{talent} · time {n}",
   S654: "How hard was it to start? (optional)",
   S655: "When starting gets easy, it's becoming a habit.",
@@ -470,6 +471,7 @@ export const E = {
   E15: ["Typhoon day. Some practice more at home, some rest.", "Typhoon day. Everyone is staying in."],
   E16: ["{name} practiced {talent}.", "{name} finished today's {talent}."],
   E17: ["{name} was in bed on time.", "{name} kept their bedtime."],
+  E18: ["{name} mastered {talent}. Next up: {next}, starting at Rank E.", "{name} has {talent} down and is starting {next} from Rank E."],
 };
 
 // Congratulations by tone.
@@ -687,6 +689,7 @@ export const L = {
   L295: "Counted",
   L296: ["Goal", "Grows by"],
   L297: ["Earlier 10", "Last 10"],
+  L298: "Mastered before",
   L266: "Today's paper",
   L267: ["Today", "Not today"],
   L268: ["Off on weekends", "Off on weekdays", "Rest day"],

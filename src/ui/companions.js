@@ -6,11 +6,13 @@ import { text, raw, congrats } from '../text.js';
 import {
   dateKey, fromDateKey, hm, addDays, dayLabel, fmtDateKey, weekdayLabel, isoWeekday, weekdayDate, monthDay,
 } from '../time.js';
-import { COMPANIONS } from '../data/companions.js';
+import { COMPANIONS, talentName } from '../data/companions.js';
 import { state, savePlayer } from '../store.js';
 import { CONFIG } from '../config.js';
 import { STORIES } from '../data/stories.js';
-import { selectFeed, congratulators, joinedInOrder } from '../model/companionSim.js';
+import {
+  selectFeed, congratulators, joinedInOrder, talentIndexOf,
+} from '../model/companionSim.js';
 import {
   backButton, openSheet, closeSheet, pageDots,
 } from './widgets.js';
@@ -22,6 +24,12 @@ import { app } from './app.js';
 
 export function companionById(id) {
   return COMPANIONS[id - 1];
+}
+
+/** A joined companion's talent now (spec 7.9 item 6: after mastering one, the next). */
+export function talentNow(id) {
+  const s = state.world && state.world.companions[id - 1];
+  return talentName(companionById(id), talentIndexOf(s));
 }
 
 export function companionsOn() {
@@ -43,7 +51,9 @@ function feedText(item, mark = false) {
   // Your milestones about a companion (S526, S544, S545) carry his id.
   if (item.type === 'you') return text(item.key, v.companion ? { ...v, name: named(companionById(v.companion)) } : v);
   const c = item.companionId ? companionById(item.companionId) : null;
-  const vars = { ...v, name: named(c), talent: c && c.talent };
+  // Items carry the talent they were about (vars.ti); older items are all about the first one.
+  const vars = { ...v, name: named(c), talent: talentName(c, v.ti || 0) };
+  if (v.next !== undefined) vars.next = talentName(c, v.next);
   if (v.newId) vars.newName = companionById(v.newId).title;
   return text(item.key, vars, item.variant || 0);
 }
@@ -121,7 +131,7 @@ export function renderCompanionsSection() {
       el('h2', { class: 'group-title icon-line' }, dimIcon(dim), dimLabel(dim)),
       el('div', { class: 'group-card' }, rows.map((s) => {
         const c = companionById(s.id);
-        const sub = text('S339', { companionTalent: c.talent, rank: s.rank });
+        const sub = text('S339', { companionTalent: talentNow(s.id), rank: s.rank });
         const slide = fresh.has(s.id);
         return el('button', {
           type: 'button', class: `row row-tap${slide ? ' slide-in' : ''}`, style: slide ? `--i:${k++}` : null, onclick: () => app.companion(s.id),
@@ -179,7 +189,7 @@ function rankTimeline(c, s) {
   });
   const art = svg(marks, `0 0 ${w} 40`);
   art.setAttribute('aria-hidden', 'true');
-  const label = [text('S459', { companionTalent: c.talent, rank: s.rank, n: null })];
+  const label = [text('S459', { companionTalent: talentNow(c.id), rank: s.rank, n: null })];
   if (now > join) label.push(text('S545', { name: c.title, old: ranks[join], rank: s.rank }));
   return el('div', { class: 'rank-timeline', role: 'img', 'aria-label': label.join(' ') }, art);
 }
@@ -240,7 +250,7 @@ export function renderCompanion(root, id) {
     if (s.joinedAt && day < s.joinedAt) break;
     let items = state.feed.filter((x) => x.date === day && x.companionId === id);
     if (i === 0) items = items.filter((x) => x.time <= hm(now));
-    const pickOrder = ['rankUp', 'event', 'jackpot', 'breakthrough', 'return', 'welcome', 'practice'];
+    const pickOrder = ['mastered', 'rankUp', 'event', 'jackpot', 'breakthrough', 'return', 'welcome', 'practice'];
     const item = pickOrder.map((type) => items.find((x) => x.type === type)).find(Boolean);
     if (!item) continue;
     recent.push(el('div', { class: 'row' },
@@ -259,6 +269,7 @@ export function renderCompanion(root, id) {
     el('p', { class: 'muted icon-line' }, dimIcon(c.dimension, { label: true }), profileLine(c, s, now)),
     metLine(s),
     rankTimeline(c, s),
+    masteredBefore(c, s),
     el('div', { class: 'card' }, el('span', { class: 'part-label small muted' }, L65[0]), el('p', {}, c.personality)),
     el('section', { class: 'group' },
       el('div', { class: 'page-head-split group-title-row' }, el('h2', { class: 'group-title' }, L161[0]), el('span', { class: 'muted small' }, text('S335'))),
@@ -272,12 +283,28 @@ export function renderCompanion(root, id) {
 
 /** S459, or S529 on the day he joined, or S530 within 7 days (5.9). */
 function profileLine(c, s, now) {
-  const vars = { companionTalent: c.talent, rank: s.rank };
+  const vars = { companionTalent: talentNow(c.id), rank: s.rank };
   const joined = fromDateKey(s.joinedAt);
   const days = Math.round((fromDateKey(dateKey(now)) - joined) / 86400000);
   if (days === 0) return text('S529', vars);
   if (days < CONFIG.companions.newDays) return text('S530', { ...vars, day: weekdayLabel(isoWeekday(joined)) });
   return text('S459', { ...vars, n: Math.floor(days / 7) });
+}
+
+/**
+ * Mastered before (5.9): one row for each talent he mastered, newest first; the rank he reached
+ * and the weeks from its start to mastering it (S667). Not tappable. Nothing before the first.
+ */
+function masteredBefore(c, s) {
+  const past = (s.pastTalents || []).slice().reverse();
+  if (!past.length) return null;
+  return el('section', { class: 'group' },
+    el('h2', { class: 'group-title' }, raw('L298')),
+    el('div', { class: 'group-card' }, past.map((p) => el('div', { class: 'row' },
+      el('span', { class: 'row-label' }, talentName(c, p.index)),
+      el('span', { class: 'row-value muted small num' }, text('S667', {
+        rank: p.rank, n: Math.floor(Math.round((fromDateKey(p.to) - fromDateKey(p.from)) / 86400000) / 7),
+      }))))));
 }
 
 /** How you met (5.9): S531 with the part's icon, or S532 for the first three. */

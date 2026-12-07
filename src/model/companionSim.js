@@ -19,6 +19,14 @@ const PRACTICE_MINUTES = [15, 15, 30, 45];
 const nextDay = (key) => dateKey(addDays(fromDateKey(key), 1));
 const plusDays = (key, n) => dateKey(addDays(fromDateKey(key), n));
 const isDown = (key) => EVENTS[key] && EVENTS[key].kind === 'down';
+const daysFrom = (a, b) => Math.round((fromDateKey(b) - fromDateKey(a)) / 86400000);
+
+/** The highest rank a companion can reach: S for fast growers, B for the others (spec 7.9 item 5). */
+export const capOf = (c) => (c.growth === 'fast' ? 'S' : CONFIG.companions.maxRank);
+export const atCap = (c, rank) => RANKS.indexOf(rank) >= RANKS.indexOf(capOf(c));
+
+/** The talent a companion state is on now (spec 4.10 talentIndex). */
+export const talentIndexOf = (s) => (s && s.talentIndex) || 0;
 
 // ---- Joining in batches (spec 7.9.1) ----
 
@@ -74,6 +82,10 @@ export function freshCompanion(c, startDay) {
     metAt: null,
     rankAtJoin: null,
     rankLog: [],
+    talentIndex: 0,
+    capSince: null,
+    pastTalents: [],
+    nextFrom: null,
     togetherCount: 0,
     togetherShown: 0,
     grewShown: [],
@@ -96,7 +108,19 @@ function join(world, id, day, metAt) {
   const c = COMPANIONS[id - 1];
   const s = world.companions[id - 1];
   Object.assign(s, {
-    joinedAt: day, metAt, rank: c.startRank, rankAtJoin: c.startRank, rankSince: day, rankDays: 0, event: null, rankLog: [],
+    joinedAt: day,
+    metAt,
+    rank: c.startRank,
+    rankAtJoin: c.startRank,
+    rankSince: day,
+    rankDays: 0,
+    event: null,
+    rankLog: [],
+    talentIndex: 0,
+    pastTalents: [],
+    nextFrom: null,
+    // Someone who starts at his highest rank is at it from the day he joins (7.9 item 5).
+    capSince: atCap(c, c.startRank) ? day : null,
   });
 }
 
@@ -248,8 +272,8 @@ export function simulateDay(day, world) {
   // End events whose time is over (return / breakthrough on that day).
   for (const s of world.companions) {
     if (s.event && day >= s.event.end) {
-      if (isDown(s.event.key)) items.push({ date: day, time: '00:00', type: 'return', companionId: s.id, key: 'E13', variant: makeRng(`${day}|${s.id}|back`)() < 0.5 ? 0 : 1 });
-      if (s.event.key === 'E10') items.push({ date: day, time: '00:00', type: 'breakthrough', companionId: s.id, key: 'E11', variant: makeRng(`${day}|${s.id}|back`)() < 0.5 ? 0 : 1 });
+      if (isDown(s.event.key)) items.push({ date: day, time: '00:00', type: 'return', companionId: s.id, key: 'E13', variant: makeRng(`${day}|${s.id}|back`)() < 0.5 ? 0 : 1, vars: { ti: talentIndexOf(s) } });
+      if (s.event.key === 'E10') items.push({ date: day, time: '00:00', type: 'breakthrough', companionId: s.id, key: 'E11', variant: makeRng(`${day}|${s.id}|back`)() < 0.5 ? 0 : 1, vars: { ti: talentIndexOf(s) } });
       s.event = null;
     }
   }
@@ -273,6 +297,9 @@ export function simulateDay(day, world) {
     if (!isJoined(s, day)) continue; // not joined yet: not simulated
     const sleeper = c.dimension === 'sleep';
     const r = makeRng(`${day}|${c.id}`);
+    // The day after mastering: the next talent from Rank E (spec 7.9 item 6).
+    if (s.nextFrom && day >= s.nextFrom) startNext(s, s.nextFrom);
+    const ti = talentIndexOf(s);
 
     // New event?
     if (!s.event && r() < cfg.eventChancePerDay) {
@@ -283,7 +310,7 @@ export function simulateDay(day, world) {
       if (!(isDown(key) && downCount >= cfg.maxDownEventsAtOnce)) {
         s.event = { key, start: day, end: plusDays(day, days) };
         if (isDown(key)) downCount += 1;
-        items.push({ date: day, time: '00:00', type: 'event', companionId: c.id, key, variant });
+        items.push({ date: day, time: '00:00', type: 'event', companionId: c.id, key, variant, vars: { ti } });
       }
     }
 
@@ -298,14 +325,13 @@ export function simulateDay(day, world) {
     const first = !s.firstPracticeAt;
     if (first) s.firstPracticeAt = day;
     items.push({
-      date: day, time: c.preferredTime, type: 'practice', companionId: c.id, key: sleeper ? 'E17' : 'E16', variant, vars: first ? { min: minutes, first: true } : { min: minutes },
+      date: day, time: c.preferredTime, type: 'practice', companionId: c.id, key: sleeper ? 'E17' : 'E16', variant, vars: first ? { min: minutes, first: true, ti } : { min: minutes, ti },
     });
 
     // Growth (paused during a plateau; faster with a new teacher; capped at Rank B).
     if (ev && ev.growthPaused) continue;
     // Fast growers can reach S, each rank from B on taking twice as long; others stop at B.
-    const cap = c.growth === 'fast' ? 'S' : cfg.maxRank;
-    if (RANKS.indexOf(s.rank) >= RANKS.indexOf(cap)) continue;
+    if (atCap(c, s.rank)) continue;
     s.rankDays += ev && ev.growthBoost ? cfg.newTeacherGrowthBoost : 1;
     const slow = RANKS.indexOf(s.rank) >= RANKS.indexOf('B') ? cfg.highRankWeeksFactor : 1;
     const need = cfg.growthWeeks[c.growth] * 7 * c.attendance * slow;
@@ -313,8 +339,9 @@ export function simulateDay(day, world) {
       s.rank = RANKS[RANKS.indexOf(s.rank) + 1];
       s.rankDays = 0;
       s.rankSince = day;
-      s.rankLog = [...(s.rankLog || []), { date: day, rank: s.rank }].slice(-CONFIG.companions.rankLogMax);
-      items.push({ date: day, time: c.preferredTime, type: 'rankUp', companionId: c.id, key: 'E12', variant, vars: { rank: s.rank } });
+      s.rankLog = [...(s.rankLog || []), { date: day, rank: s.rank, talentIndex: ti }].slice(-CONFIG.companions.rankLogMax);
+      if (atCap(c, s.rank)) s.capSince = day;
+      items.push({ date: day, time: c.preferredTime, type: 'rankUp', companionId: c.id, key: 'E12', variant, vars: { rank: s.rank, ti } });
       // Watching him grow (spec 7.10.3): B, A, S above his rank when you met, once each.
       const grew = s.grewShown || [];
       if (GROW_RANKS.includes(s.rank) && s.rankAtJoin && RANKS.indexOf(s.rank) > RANKS.indexOf(s.rankAtJoin) && !grew.includes(s.rank)) {
@@ -325,8 +352,40 @@ export function simulateDay(day, world) {
       }
     }
   }
+  // Mastered (spec 7.9 item 6): 56 days at the highest rank, no event going on, and not on the
+  // 3rd talent yet. E18 today; the next talent starts tomorrow (startNext).
+  for (const c of COMPANIONS) {
+    const s = world.companions[c.id - 1];
+    if (!isJoined(s, day) || s.nextFrom || s.event || !s.capSince) continue;
+    const ti = talentIndexOf(s);
+    if (ti >= c.next.length || daysFrom(s.capSince, day) < cfg.masterDays) continue;
+    const prev = (s.pastTalents || [])[ti - 1];
+    const from = prev ? nextDay(prev.to) : s.joinedAt;
+    s.pastTalents = [...(s.pastTalents || []), { index: ti, rank: s.rank, from, to: day }];
+    s.nextFrom = nextDay(day);
+    items.push({
+      date: day, time: c.preferredTime, type: 'mastered', companionId: c.id, key: 'E18', variant: makeRng(`${day}|${c.id}|next`)() < 0.5 ? 0 : 1, vars: { ti, next: ti + 1 },
+    });
+  }
   g.simulatedThrough = day;
   return items;
+}
+
+/**
+ * The next talent (spec 7.9 item 6): talentIndex + 1 at Rank E, this rank counted from day, no cap
+ * yet, and rankAtJoin E (you watch him start over, 7.10.3: B / A / S can be announced again).
+ */
+function startNext(s, day) {
+  Object.assign(s, {
+    talentIndex: talentIndexOf(s) + 1,
+    rank: RANKS[0],
+    rankSince: day,
+    rankDays: 0,
+    capSince: null,
+    rankAtJoin: RANKS[0],
+    grewShown: [],
+    nextFrom: null,
+  });
 }
 
 /** Simulate from the day after simulatedThrough up to and including today. Returns new feed items. */
@@ -340,9 +399,9 @@ export function catchUp(world, today) {
 
 // ---- Feed (spec 7.11) ----
 
-// Companion items picked first when a day has more than 5: events and companion jackpots,
+// Companion items picked first when a day has more than 5: events, mastered (E18) and companion jackpots,
 // then rank-ups, then returns (breakthroughs count as returns), welcomes, then practices drawn by seed.
-const ORDER = [['event', 'jackpot'], ['rankUp'], ['return', 'breakthrough'], ['welcome']];
+const ORDER = [['event', 'mastered', 'jackpot'], ['rankUp'], ['return', 'breakthrough'], ['welcome']];
 
 /** One day of the feed: all your milestones plus up to 5 companion items, newest first. */
 export function selectFeed(items, day) {
