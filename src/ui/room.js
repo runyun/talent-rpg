@@ -16,7 +16,7 @@ import {
 } from '../data/room.js';
 import {
   shownOf, thingsOf, canPlant, canSwitch, newThing, thingName, daysOf, daysTo, formalDays, visitToday, giftNow,
-  weekPractice, latestBest, roomCardLine,
+  latestBest, roomCardLine,
 } from '../model/room.js';
 import { COMPANIONS } from '../data/companions.js';
 import { talentName } from '../data/companions.js';
@@ -71,7 +71,7 @@ function scene(now = new Date()) {
     room: equippedRoom(),
     things,
     shelf: shelfKeepsakes().map(keepsakeLabel),
-    wall: { week: weekPractice(state, now), time: hm(now), best: latestBest(state) },
+    wall: { time: hm(now), best: latestBest(state) },
     day: isDay(now),
     month,
     rain: month >= 6 && month <= 8 && makeRng(`rain|${today}`)() < SUMMER_RAIN,
@@ -81,12 +81,12 @@ function scene(now = new Date()) {
   };
 }
 
-/** The room's VoiceOver line: what the wall shows (S683-S685). */
+/** The room's VoiceOver line: what the wall shows (S684, S685; None says nothing). */
 function wallLabel(sc) {
   const w = sc.room.wall;
   if (w === 'clock') return text('S685', { time: sc.wall.time });
   if (w === 'poster-frame') return sc.wall.best ? text('S684', { talent: sc.wall.best.talent, value: `${sc.wall.best.value} ${sc.wall.best.unit}`.trim() }) : '';
-  return text('S683', { n: sc.wall.week.filter(Boolean).length });
+  return '';
 }
 
 /** The room as drawn now; onThing(id) for a tap on a thing that grows (G42). */

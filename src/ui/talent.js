@@ -13,7 +13,7 @@ import {
   state, talentById, saveTalent, deleteTalent, applyUpdates, deleteMedia, addMetric, newId,
 } from '../store.js';
 import {
-  dirOf, roundValue, shownTarget, stepToward,
+  dirOf, roundValue, shownTarget, stepToward, valueUnit,
 } from '../model/practice.js';
 import {
   roleAllowed, roleChange, changeDimension,
@@ -621,7 +621,7 @@ export function renderTargetStep(root, talentId) {
     wholeNumbers: t.wholeNumbers !== false,
     units: null,
   };
-  if (t.step) f.units = Math.round(t.step / (f.wholeNumbers ? 1 : 0.1));
+  if (t.step) f.units = Math.round(t.step / valueUnit(f.wholeNumbers));
   const unit = textInput(f.unit, { maxlength: 20, autocapitalize: 'none' });
   const start = numberInput(f.start === null ? '' : f.start, { whole: f.wholeNumbers });
   const goal = numberInput(f.goal === null ? '' : f.goal, { whole: f.wholeNumbers });

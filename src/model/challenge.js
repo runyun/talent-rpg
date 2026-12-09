@@ -105,7 +105,7 @@ export function ranksGained(t, rank) {
 /** Halve the step (whole numbers at least 1; a whole step of 1 stays). */
 export function halvedStep(t) {
   if (t.wholeNumbers) return t.step <= 1 ? t.step : Math.max(1, Math.round(t.step / 2));
-  return Math.max(0.1, roundValue(false, t.step / 2));
+  return Math.max(0.01, roundValue(false, t.step / 2));
 }
 
 /** Start a plateau when a value has bounced 3 times (call after a step back). */

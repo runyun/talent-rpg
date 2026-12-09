@@ -1,13 +1,13 @@
 // Number and value display (spec section 2 and 6.2).
-// Thousands with commas (1,234); at most 1 decimal without trailing zeros (2.5, 3);
+// Thousands with commas (1,234); at most 2 decimals without trailing zeros (2.25, 2.5, 3);
 // talents with Whole numbers always show integers. A value is "number + space + unit".
 
 const whole = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
-const oneDecimal = new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 });
+const twoDecimals = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
 
 export function fmtNumber(v, wholeNumbers = false) {
   if (v === null || v === undefined || v === '' || !Number.isFinite(Number(v))) return null;
-  return (wholeNumbers ? whole : oneDecimal).format(Number(v));
+  return (wholeNumbers ? whole : twoDecimals).format(Number(v));
 }
 
 /** "100 BPM", or "100" when the unit is empty; null when there is no number. */

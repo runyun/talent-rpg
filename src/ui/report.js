@@ -14,7 +14,7 @@ import {
   state, talentById, savePlayer, saveTalent, newId,
 } from '../store.js';
 import {
-  dirOf, roundValue, shownTarget, tooCloseToGoal,
+  dirOf, roundValue, shownTarget, tooCloseToGoal, valueUnit,
 } from '../model/practice.js';
 import { STAR, anyTimeChallenge, challengeEntry } from '../model/challenge.js';
 import { dimLabel, safeUntil } from '../model/dims.js';
@@ -227,7 +227,7 @@ export function openFindStart(card, now) {
   const t = talentById(card.talent.id);
   const awaken = t.findStart === 'awaken';
   let value = roundValue(t.wholeNumbers, shownTarget(t));
-  const step = t.step || (t.wholeNumbers ? 1 : 0.1);
+  const step = t.step || valueUnit(t.wholeNumbers);
   const input = el('input', {
     type: 'text', inputmode: t.wholeNumbers ? 'numeric' : 'decimal', class: 'num stepper-input', value: fmtNumber(value, t.wholeNumbers) || '', autocomplete: 'off', 'aria-label': raw('L104'),
   });

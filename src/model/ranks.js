@@ -3,7 +3,9 @@
 // in the same shares (D 1/12, C 3/12, B 6/12, A 9/12, S 1), on whole steps, at least 2 steps apart.
 
 import { CONFIG } from '../config.js';
-import { computeRankValues, rankIndex, roundValue } from './practice.js';
+import {
+  computeRankValues, rankIndex, roundValue, valueUnit,
+} from './practice.js';
 
 const RANKS = CONFIG.ranks;
 const EPS = 1e-9;
@@ -37,7 +39,7 @@ function openRanks(t) {
  * { ok, maxUnits } (maxUnits null when there is no extra cap).
  */
 export function stepLimit(t, { start, goal, wholeNumbers }) {
-  const unit = wholeNumbers ? 1 : 0.1;
+  const unit = valueUnit(wholeNumbers);
   const top = highestReached(t);
   const open = openRanks(t).length;
   if (!top) {

@@ -212,12 +212,7 @@ function windowArt(lay, view, env, id) {
 // ---- The wall: data (5.14) ----
 
 const WALLS = {
-  calendar: (x, y, data) => {
-    const dots = (data && data.week) || [];
-    const cell = (i) => (i < 4 ? [x - 15 + i * 10, y - 4] : [x - 10 + (i - 4) * 10, y + 10]);
-    const marks = dots.map((on, i) => (on ? `<circle cx="${cell(i)[0]}" cy="${cell(i)[1]}" r="2.6" class="dot"/>` : '')).join('');
-    return `<rect x="${x - 22}" y="${y - 24}" width="44" height="46" class="fill"/><path d="M${x - 22} ${y - 14}h44"/>${marks}`;
-  },
+  none: () => '',
   clock: (x, y, data) => {
     const [hh, mm] = ((data && data.time) || '10:10').split(':').map(Number);
     const ha = (((hh % 12) + mm / 60) / 12) * 2 * Math.PI;
@@ -571,7 +566,7 @@ const pos = (name, body) => (body ? `<g class="pos pos-${name}">${body}</g>` : '
 /**
  * The room as an SVG element.
  * scene: { room: { layout, window, wall, desk, lamp, chair, rug, seat, bed }, things: [{ id, kind,
- * dimension, stage }] (the ones in the room), shelf: labels oldest first, wall: { week, time, best },
+ * dimension, stage }] (the ones in the room), shelf: labels oldest first, wall: { time, best },
  * day, month (1-12), rain, holiday, visitor, gift, label }.
  */
 export function roomSvg(scene) {

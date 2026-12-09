@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.10.1 (stage-32)
+
+Numbers to 2 decimals; Calendar leaves the room.
+
+- Numbers (section 2, 5.6.2, 6.2, 6.3): talents without Whole numbers now go to 2 decimals. The Step bar moves 0.01 at a time; a gap of 0.05 is enough for 5 ranks (S294 says 0.05); today's target, the −/+ buttons, rank values and every number show up to 2 decimals without trailing zeros (12.5, not 12.50). Set my start, halving a step on a plateau and Target & step use the same 0.01 unit.
+- Room (4.20, 5.14): the Wall's free item is None; Calendar is gone. Upgrading from v14 now also refunds Calendar (15) and Desk lamp (15) and leaves the wall empty.
+- For players who were already on 1.10.0 (once, player.roomPatch1): Calendar and Desk lamp bought before 1.10.0 are refunded from the backup taken at that upgrade, a Calendar on the wall becomes None, and the next Room shows S700 with the amount.
+- Questions answered by the researcher, kept as built: Mastered before weeks for the first talent count from the day the companion joined; keepsakes never placed wait to be placed; a new player's things are planted on the first day; where a thing left behind sits is decided at the visit.
+
 ## 1.10.0 (stage-31)
 
 The Room grows with you. Data v15.

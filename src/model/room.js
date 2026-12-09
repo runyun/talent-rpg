@@ -190,13 +190,6 @@ export function giftPlace(player, gift) {
 
 // ---- What the wall shows (5.14) ----
 
-/** This week (Sunday first): 7 booleans, true on days with a formal practice in any part. */
-export function weekPractice(state, now = new Date()) {
-  const sunday = addDays(fromDateKey(dateKey(now)), -now.getDay());
-  const days = new Set(state.sessions.filter((r) => DAY_KINDS.includes(r.kind)).map(recordDate));
-  return Array.from({ length: 7 }, (_, i) => days.has(dateKey(addDays(sunday, i))));
-}
-
 /**
  * The latest new best (Measured talents): the talent whose best value was reached most recently.
  * Returns { talent, value, unit } or null.
@@ -282,4 +275,34 @@ export function roomDaily(state, player, now = new Date()) {
   // the same companion does not come two days running).
   if (p.roomGift && p.roomGift.until < today) p = { ...p, roomGift: null, lastGift: p.roomGift.gift };
   return p === player ? null : p;
+}
+
+/**
+ * The make-up for players who were already on 1.10.0 (4.20, once, player.roomPatch1): Calendar
+ * and Desk lamp bought before v15 are refunded (15 Mana each; oldOwned = the room items owned in
+ * the v14 backup, none when there is no backup), Calendar leaves the room (the wall becomes None)
+ * and S700 shows the next time Room opens when something was refunded. Returns the new player,
+ * or null when the patch was already done.
+ */
+export const PATCH1_REFUNDS = Object.freeze({ calendar: 15, 'desk-lamp': 15 });
+
+export function roomPatch1(player, oldOwned = []) {
+  if (!player || player.roomPatch1) return null;
+  const owned = new Set(oldOwned || []);
+  const m = Object.entries(PATCH1_REFUNDS).reduce((sum, [code, price]) => sum + (owned.has(code) ? price : 0), 0);
+  const room = (player.equipped && player.equipped.room) || {};
+  const ownedRoom = ((player.owned && player.owned.room) || []).filter((c) => c !== 'calendar');
+  const next = {
+    ...player,
+    roomPatch1: true,
+    owned: { ...(player.owned || {}), room: ownedRoom.includes('none') ? ownedRoom : [...ownedRoom, 'none'] },
+    equipped: { ...(player.equipped || {}), room: { ...room, wall: !room.wall || room.wall === 'calendar' ? 'none' : room.wall } },
+  };
+  if (m > 0) {
+    next.mana = (player.mana || 0) + m;
+    // Not opened Room since the upgrade: S700 adds both refunds; otherwise it shows this one.
+    next.roomRefund = (player.roomNewLook ? player.roomRefund || 0 : 0) + m;
+    next.roomNewLook = true;
+  }
+  return next;
 }

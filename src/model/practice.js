@@ -12,15 +12,18 @@ export function rankIndex(rank) {
   return RANKS.indexOf(rank);
 }
 
-/** Whole numbers: integers; otherwise 1 decimal (spec 6.2). */
+/** The smallest unit of a talent's numbers: 1 with Whole numbers, otherwise 0.01 (spec 6.2). */
+export const valueUnit = (wholeNumbers) => (wholeNumbers ? 1 : 0.01);
+
+/** Whole numbers: integers; otherwise 2 decimals (spec 6.2). */
 export function roundValue(wholeNumbers, v) {
-  return wholeNumbers ? Math.round(v) : Math.round(v * 10) / 10;
+  return wholeNumbers ? Math.round(v) : Math.round(v * 100) / 100;
 }
 
-/** A step size: positive; whole numbers at least 1, otherwise at least 0.1. */
+/** A step size: positive; whole numbers at least 1, otherwise at least 0.01. */
 export function normalizeStep(step, wholeNumbers) {
   if (wholeNumbers) return Math.max(1, Math.round(step));
-  return Math.max(0.1, Math.round(step * 10) / 10);
+  return Math.max(0.01, Math.round(step * 100) / 100);
 }
 
 /** +1 (more is better) or -1 (less is better), from goal and start (or the estimate before a start). */
@@ -162,11 +165,11 @@ export function applyPractice(t, passed, at, { easy = false, hold = false } = {}
   };
 }
 
-/** The measured start is too close to the goal for 5 ranks (gap < 5, or < 0.5 with decimals; 6.17). */
+/** The measured start is too close to the goal for 5 ranks (gap < 5, or < 0.05 with decimals; 6.17). */
 export function tooCloseToGoal(t, value) {
   if (value === null || value === undefined || t.goal === null || t.goal === undefined || t.findStart === 'awaken') return false;
   const gap = Math.abs(t.goal - roundValue(t.wholeNumbers, value));
-  return gap > EPS && gap < (t.wholeNumbers ? 1 : 0.1) * CONFIG.stepSlider.minSteps - EPS;
+  return gap > EPS && gap < valueUnit(t.wholeNumbers) * CONFIG.stepSlider.minSteps - EPS;
 }
 
 /**
@@ -195,9 +198,9 @@ export function applyFindStart(t, value) {
   let { step } = t;
   let n = totalSteps(v, t.goal, step);
   if (n < CONFIG.stepSlider.minSteps) {
-    // Too few steps for 5 ranks: step = gap / 5, rounded down to the talent's precision.
+    // Too few steps for 5 ranks: step = gap / 5, rounded down to the talent's precision (1 or 0.01).
     const raw = Math.abs(t.goal - v) / CONFIG.stepSlider.minSteps;
-    step = t.wholeNumbers ? Math.max(1, Math.floor(raw)) : Math.max(0.1, Math.floor(raw * 10 + EPS) / 10);
+    step = t.wholeNumbers ? Math.max(1, Math.floor(raw)) : Math.max(0.01, Math.floor(raw * 100 + EPS) / 100);
     n = totalSteps(v, t.goal, step);
   }
   const out = {

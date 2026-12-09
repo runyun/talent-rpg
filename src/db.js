@@ -247,6 +247,33 @@ export function backupDb(name, version) {
   });
 }
 
+/**
+ * The records of one store in the backup taken before upgrading from `version`, or null when
+ * there is no such backup. Never creates a backup database.
+ */
+export function readBackup(store, version, name = DB_NAME) {
+  return new Promise((resolve) => {
+    let req;
+    try {
+      req = indexedDB.open(backupName(name, version));
+    } catch (err) {
+      resolve(null);
+      return;
+    }
+    let created = false;
+    req.onupgradeneeded = () => { created = true; req.transaction.abort(); };
+    req.onerror = () => resolve(null);
+    req.onblocked = () => resolve(null);
+    req.onsuccess = () => {
+      const bdb = req.result;
+      if (created || !bdb.objectStoreNames.contains('dump')) { bdb.close(); resolve(null); return; }
+      const get = bdb.transaction('dump', 'readonly').objectStore('dump').get(store);
+      get.onsuccess = () => { bdb.close(); resolve(get.result ? get.result.records : null); };
+      get.onerror = () => { bdb.close(); resolve(null); };
+    };
+  });
+}
+
 /** Delete the backup databases (Reset all data). */
 export async function deleteBackups(name = DB_NAME) {
   for (let v = 1; v < SCHEMA_VERSION; v += 1) {
@@ -398,6 +425,7 @@ function newRoom(today) {
     shelf: [],
     roomVisit: null,
     roomGift: null,
+    roomPatch1: true,
   };
 }
 

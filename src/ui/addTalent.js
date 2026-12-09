@@ -14,7 +14,7 @@ import {
   state, newId, addTalent, saveTalent, addMetric, talentById, saveAnchors,
 } from '../store.js';
 import {
-  applySetup, normalizeStep, roundValue, totalSteps,
+  applySetup, normalizeStep, roundValue, totalSteps, valueUnit,
 } from '../model/practice.js';
 import { newTalentRole } from '../model/roles.js';
 import {
@@ -34,7 +34,7 @@ const CHECK_ICON = '<path d="M5 12.5l4.5 4.5L19 7.5"/>';
 // ---- Step size (5.6.2) ----
 
 /**
- * The step range for a gap, in units of 1 (whole numbers) or 0.1:
+ * The step range for a gap, in units of 1 (whole numbers) or 0.01:
  * min = max(1 unit, ceil(gap / 50)), max = floor(gap / 5), default gap / 12 kept in [min, max].
  * Returns null when Now or Goal is missing, { equal: true } when they match. kind:
  * 'slider' (max > min), 'single' (max = min), 'tooSmall' (max < min: no 5 steps possible).
@@ -43,7 +43,7 @@ export function stepRange(now, goal, wholeNumbers) {
   if (now === null || now === undefined || goal === null || goal === undefined) return null;
   const gap = Math.abs(goal - now);
   if (gap < EPS) return { equal: true };
-  const unit = wholeNumbers ? 1 : 0.1;
+  const unit = valueUnit(wholeNumbers);
   const cfg = CONFIG.stepSlider;
   const min = Math.max(1, Math.ceil(gap / cfg.maxSteps / unit - EPS));
   const max = Math.floor(gap / cfg.minSteps / unit + EPS);
@@ -124,7 +124,7 @@ export function stepBlock({
     if (r.kind === 'tooSmall') {
       box.hidden = true;
       card.replaceChildren(
-        el('p', {}, text('S294', { gap: fmtValue(t, v.wholeNumbers ? 5 : 0.5) })),
+        el('p', {}, text('S294', { gap: fmtValue(t, valueUnit(v.wholeNumbers) * CONFIG.stepSlider.minSteps) })),
         el('p', { class: 'muted small' }, text('S295')),
       );
       return;

@@ -26,6 +26,8 @@ export const ROOM_REFUNDS = Object.freeze({
   'small-cactus': 15,
   monstera: 15,
   bonsai: 15,
+  calendar: 15, // left
+  'desk-lamp': 15, // became free
 });
 
 // Old codes that stay owned under a new code.
@@ -42,7 +44,7 @@ export function equippedToV15(old = {}) {
     window: pick(old.window, {
       'small-window': 'mountain', 'mountain-view': 'mountain', 'city-view': 'city', 'sea-view': 'sea',
     }, 'mountain'),
-    wall: pick(old.wall, { none: 'calendar' }, 'calendar'),
+    wall: 'none', // Calendar left; everyone starts with None
     desk: pick(old.desk, { workbench: 'folding-table' }, 'folding-table'),
     chair: pick(old.chair, { 'floor-cushion': 'stool' }, 'stool'),
     lamp: pick(old.lamp, { 'paper-lantern': 'desk-lamp', none: 'desk-lamp' }, 'desk-lamp'),
@@ -95,6 +97,7 @@ export function playerToV15(p, { sessions = [], talents = [], nights = [] }, tod
     keepsakes,
     roomVisit: null,
     roomGift: null,
+    roomPatch1: true, // this upgrade already refunds Calendar and Desk lamp (4.20)
     animSeen: { ...(p.animSeen || {}), growStage },
   };
 }
