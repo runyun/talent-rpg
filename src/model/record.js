@@ -68,10 +68,20 @@ export function finishRecord({
     view.gained = ranks.filter((x) => x !== STAR);
     player.mana = (player.mana || 0) + CONFIG.mana.perRank * ranks.length;
     view.rankMana = CONFIG.mana.perRank * ranks.length;
-    // A keepsake for each rank or star (spec 7.3, 5.14).
-    player.keepsakes = [...(p.keepsakes || []), ...ranks.map((rk) => ({
-      id: `${id}-${rk}`, talentId: t.id, rank: rk === STAR ? 'S' : rk, stars: rk === STAR ? t.stars : 0, date: today, placed: false,
-    }))];
+    // A keepsake for each rank or star (spec 7.3, 5.14): onto the shelf while it has room (free),
+    // otherwise it waits in Showcase.
+    const shelf = [...(p.shelf || [])];
+    const fresh = ranks.map((rk) => {
+      const kid = `${id}-${rk}`;
+      const fits = shelf.length < CONFIG.room.shelfMax;
+      if (fits) shelf.push(kid);
+      return {
+        id: kid, talentId: t.id, rank: rk === STAR ? 'S' : rk, stars: rk === STAR ? t.stars : 0, date: today, waiting: !fits,
+      };
+    });
+    player.keepsakes = [...(p.keepsakes || []), ...fresh];
+    player.shelf = shelf;
+    view.keepsakesShelved = fresh.filter((k) => !k.waiting).length;
     // The first time a talent reaches C: one more slot in its part, up to 3 (spec 6.13).
     if (rankIndex(t.rank) >= rankIndex('C') && !t.reachedCAt) {
       t.reachedCAt = today;

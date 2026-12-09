@@ -15,7 +15,9 @@
 // - A migration may only use the given `db` / `tx` (no other async work, or the transaction closes).
 
 import { migrateV4toV5 } from './migrateV5.js';
-import { migrateV5toV6, playerToV6, ROOM_DEFAULTS } from './migrateV6.js';
+import { migrateV5toV6, playerToV6 } from './migrateV6.js';
+import { ROOM_DEFAULTS } from './data/room.js';
+import { firstThings } from './model/room.js';
 import {
   migrateV6toV7, playerToV7, talentToV7, slotToV7,
 } from './migrateV7.js';
@@ -24,8 +26,10 @@ import { migrateV10toV11 } from './migrateV11.js';
 import { migrateV11toV12 } from './migrateV12.js';
 import { migrateV12toV13 } from './migrateV13.js';
 import { migrateV13toV14 } from './migrateV14.js';
+import { migrateV14toV15 } from './migrateV15.js';
 import { migrateV9toV10 } from './migrateV10.js';
 import { CONFIG } from './config.js';
+import { dateKey } from './time.js';
 
 export const DB_NAME = 'talent-rpg';
 
@@ -164,6 +168,8 @@ export const MIGRATIONS = [
   (db, tx) => migrateV12toV13(db, tx),
   // 13 -> 14: companions take up a next talent: talentIndex, capSince, pastTalents (migrateV14.js). On its own.
   (db, tx) => migrateV13toV14(db, tx),
+  // 14 -> 15: the new room: things that grow, layouts, shelf, visits (migrateV15.js). On its own.
+  (db, tx) => migrateV14toV15(db, tx),
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;
@@ -173,6 +179,7 @@ const V10 = 10; // and here, so v10 -> v11 reads committed v10 records
 const V11 = 11; // and here, so v11 -> v12 reads committed v11 records
 const V12 = 12; // and here, so v12 -> v13 reads committed v12 records
 const V13 = 13; // and here, so v13 -> v14 reads committed v13 records
+const V14 = 14; // and here, so v14 -> v15 reads committed v14 records
 
 /** The version of an existing database, or 0 when there is none (nothing is created). */
 export function existingVersion(name) {
@@ -263,7 +270,7 @@ export async function openDb({ name = DB_NAME, migrations = MIGRATIONS, backup =
   const target = migrations.length;
   const current = await existingVersion(name);
   if (backup && current > 0 && current < target) await backupDb(name, current);
-  for (const stop of [V7, V9, V10, V11, V12, V13]) {
+  for (const stop of [V7, V9, V10, V11, V12, V13, V14]) {
     if (current > 0 && current < stop && target > stop) {
       const step = await openAt(name, migrations.slice(0, stop));
       step.close();
@@ -383,6 +390,17 @@ export async function requestPersistence() {
 export const PLAYER_ID = 'me';
 export const SETTINGS_ID = 'main';
 
+function newRoom(today) {
+  const growables = firstThings(Object.fromEntries(['sleep', 'physical', 'mental', 'social', 'spiritual'].map((d) => [d, today])));
+  return {
+    growables,
+    roomShown: Object.fromEntries(growables.map((g) => [g.dimension, g.id])),
+    shelf: [],
+    roomVisit: null,
+    roomGift: null,
+  };
+}
+
 export function defaultPlayer(now) {
   const slots = {};
   for (const d of CONFIG.practiceDimensions) slots[d] = CONFIG.talentSlots.start;
@@ -398,11 +416,13 @@ export function defaultPlayer(now) {
     pendingJackpotScreen: [],
     owned: {
       themes: ['mono'], keepsakes: [], finishEffects: ['check'],
-      room: Object.values(ROOM_DEFAULTS).filter((c) => c !== 'none'), stories: [],
+      room: Object.values(ROOM_DEFAULTS), stories: [],
     },
     equipped: {
       theme: 'mono', finishEffect: 'check', room: { ...ROOM_DEFAULTS },
     },
+    // The room (spec 5.14, 4.1): the free first thing of each part, planted on the first day.
+    ...newRoom(dateKey(new Date(now))),
     slots,
     dimFirstLv: {},
     dimBestLv: {},

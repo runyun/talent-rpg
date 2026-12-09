@@ -1,6 +1,7 @@
 // In-memory app state loaded from IndexedDB, plus write-through save helpers.
 // The data set is small (a few talents, anchors and records), so everything is kept in memory.
 
+import { roomOnPractice, grownUp, ROOM_KEPT_ON_UNDO } from './model/room.js';
 import {
   getAll, get, put, transact, PLAYER_ID, deleteBackups,
 } from './db.js';
@@ -153,6 +154,7 @@ export async function deleteTalent(talentId, relinked = []) {
   const p1 = {
     ...p,
     keepsakes: (p.keepsakes || []).filter((k) => !gone.has(k.id)),
+    shelf: (p.shelf || []).filter((id) => !gone.has(id)), // its keepsakes leave the shelf (5.14)
     owned: { ...p.owned, keepsakes: ((p.owned && p.owned.keepsakes) || []).filter((id) => !gone.has(id)) },
   };
   // Its running experiment ends without a result (6.22).
@@ -193,8 +195,11 @@ export async function applyUpdates({ talents = [], player: given = null }) {
  * Returns an undo snapshot: everything needed to put the data back as it was.
  */
 export async function commitRecord({
-  record, talent, player, week, tickets = [], revealed = [], feedItems = [], companions = [],
+  record, talent, player: given, week, tickets = [], revealed = [], feedItems = [], companions = [],
 }) {
+  // The room grows and today's visit is decided at the first formal practice (5.14, 7.20).
+  const player = roomOnPractice({ ...state, talents: talent ? state.talents.map((t) => (t.id === talent.id ? talent : t)) : state.talents },
+    given, record, { companionsOn: !state.settings || state.settings.companionsOn !== false });
   const snapshot = {
     recordId: record.id,
     talent: talent ? structuredClone(talentById(talent.id)) : null,
@@ -234,7 +239,10 @@ export async function commitRecord({
 }
 
 /** Undo a committed practice: everything goes back; revealed draws become unrevealed again. */
-export async function undoRecord(snapshot) {
+export async function undoRecord(given) {
+  // Things that grew stay grown and a visit is not taken back (5.14, 7.20).
+  const keep = Object.fromEntries(ROOM_KEPT_ON_UNDO.map((k) => [k, state.player[k]]));
+  const snapshot = { ...given, player: { ...given.player, ...keep } };
   await transact(state.db, ['sessions', 'talents', 'player', 'weeks', 'tickets', 'draws', 'feed', 'companionState'], (tx) => {
     for (const c of snapshot.companions) tx.objectStore('companionState').put(c);
     tx.objectStore('sessions').delete(snapshot.recordId);
@@ -266,8 +274,13 @@ export async function undoRecord(snapshot) {
  * the companions who joined and the feed items, in one transaction.
  */
 export async function saveNight({
-  night, player, companions = [], feedItems = [],
+  night, player: given, companions = [], feedItems = [],
 }) {
+  // An on-time night grows the Sleep thing (5.14).
+  const nights = new Map(state.nights);
+  nights.set(night.night, night);
+  const grown = grownUp({ ...state, nights }, given);
+  const player = grown ? { ...given, growables: grown } : given;
   await transact(state.db, ['nights', 'player', 'feed', 'companionState'], (tx) => {
     tx.objectStore('nights').put(night);
     tx.objectStore('player').put(player);

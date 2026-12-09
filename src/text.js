@@ -7,7 +7,7 @@
 // - Count 1 uses the singular of the following plural noun; any other count uses the plural.
 
 import {
-  S, E, C, L, G, H, X, D, TI, W, N, T, K, Q, ITEMS,
+  S, E, C, L, G, H, X, D, TI, W, R, N, T, K, Q, ITEMS,
 } from './strings.js';
 
 const TABLES = [S, E, L, X];
@@ -184,6 +184,11 @@ export const TITLE_KEYS = Object.keys(TI);
 /** Week start companion line (W series) by situation key and tone. */
 export function weekLine(key, tone, vars = {}) {
   return fill(W[key][tone], vars);
+}
+
+/** Companion visit line in Room (R series, spec 7.20) by situation key and tone. */
+export function visitLine(key, tone, vars = {}) {
+  return fill(R[key][tone], vars);
 }
 
 /** Congratulation line by tone: 'gentle' | 'brief' | 'firedUp'. */

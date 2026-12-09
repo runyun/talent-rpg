@@ -29,6 +29,7 @@ const UNLOCKED = {
   G29: () => disclosed('monthly'), // after the first monthly review was saved
   G09: () => disclosed('mana'), // after the first Mana
   G22: () => disclosed('mana'),
+  G42: () => disclosed('mana'),
   G12: () => Boolean(state.player.vaultUnlocked),
 };
 
@@ -57,7 +58,7 @@ function partsList() {
 
 // ---- Gesture demos (5.12, 3.3): a small screen and a finger dot doing the gesture, once ----
 
-const GESTURE_DEMOS = ['G31', 'G32', 'G33', 'G34', 'G36'];
+const GESTURE_DEMOS = ['G31', 'G32', 'G33', 'G34', 'G36', 'G42'];
 
 /**
  * A small demo above a gesture's text: plays once when the row opens; a tap on it plays it again;

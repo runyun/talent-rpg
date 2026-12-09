@@ -5939,3 +5939,207 @@ html[data-motion="reduced"] .dare-stamp { animation: none; }
 .goal-ranks { display: grid; grid-template-columns: repeat(6, 1fr); text-align: center; }
 .goal-rank { display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .goal-letter { font-weight: 700; font-size: 1.1rem; }
+
+/* ---- Stage 31: the new room (spec 5.14, 7.20) ---- */
+
+.room-art .glass {
+  fill: var(--card);
+  stroke: none;
+}
+
+.room-art .window-frame {
+  stroke-width: 2.5;
+}
+
+.room-art .snow {
+  stroke-width: 3;
+}
+
+.room-art .dot,
+.room-art .flame,
+.room-art .moon {
+  fill: currentColor;
+}
+
+.room-art .gray {
+  fill: var(--line);
+}
+
+.room-art .piece {
+  stroke-width: 2.5;
+}
+
+.room-art .poster-num {
+  fill: currentColor;
+  stroke: none;
+  font: 700 13px var(--font);
+}
+
+.room-art .poster-unit {
+  fill: var(--muted);
+  stroke: none;
+  font: 400 7px var(--font);
+}
+
+/* Tap a thing that grows (G42): at least 44 pt. */
+.room-art .grow-hit {
+  fill: transparent;
+  stroke: none;
+  pointer-events: all;
+  cursor: pointer;
+}
+
+.room-under {
+  border-top: 1px solid var(--line);
+  margin-top: 10px;
+}
+
+.room-quote {
+  font-family: "New York", ui-serif, Georgia, serif;
+  font-size: 1.05rem;
+  line-height: 1.4;
+  margin: 10px 2px 4px;
+}
+
+.stage-dots {
+  display: inline-flex;
+  gap: 3px;
+  align-items: center;
+  margin-left: auto;
+}
+
+.stage-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  border: 1px solid var(--muted);
+}
+
+.stage-dot.on {
+  background: var(--fg);
+  border-color: var(--fg);
+}
+
+.stage-col {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.tag-outline {
+  border: 1px solid var(--fg);
+  border-radius: 4px;
+  padding: 0 5px;
+}
+
+.stage-hero {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 8px 0 12px;
+}
+
+.stage-art {
+  width: 96px;
+  height: 110px;
+  flex: none;
+}
+
+.stage-art .room-art {
+  width: 100%;
+  height: 100%;
+}
+
+.stage-num {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 0;
+}
+
+.stage-num .big-num {
+  font-size: 3rem;
+  font-weight: 200;
+  line-height: 1;
+}
+
+.stage-num .stage-dots {
+  flex-basis: 100%;
+  margin: 8px 0 0;
+}
+
+.preview-tile.is-off {
+  opacity: 0.4;
+}
+
+.item-preview-room {
+  aspect-ratio: 8 / 5;
+  padding: 4px;
+}
+
+.keepsake.on-shelf {
+  border: 2px solid var(--fg);
+}
+
+.keepsake-pick.on {
+  background: var(--fg);
+  color: var(--bg);
+}
+
+.keepsake-pick.on .muted {
+  color: var(--bg);
+}
+
+.gift-art {
+  display: flex;
+  justify-content: center;
+}
+
+.gift-big {
+  display: block;
+  width: 96px;
+  height: 96px;
+}
+
+.gift-big .room-art {
+  width: 100%;
+  height: 100%;
+}
+
+/* A thing grows (3.3): the new parts from 0.6 to full size, 300 ms. */
+.room-art .grow-part {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  animation: grow-part 300ms ease-out both;
+}
+
+@keyframes grow-part {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+
+/* Planting (3.3): the new one appears from 0.6, 300 ms. */
+.plant-in {
+  animation: grow-part 300ms ease-out both;
+}
+
+/* The visitor fades in (3.3, 200 ms). */
+.fade-in-soft {
+  animation: fade-in 200ms ease-out both;
+}
+
+html[data-motion="reduced"] .room-art .grow-part,
+html[data-motion="reduced"] .plant-in {
+  animation: fade-in 150ms linear both;
+  transform: none;
+}
+
+/* Gesture demo G42: tap something in the room, its panel rises. */
+.gx-g42 .gx-finger { left: 60px; top: 34px; }
+.gx-g42.gx-play .gx-finger { animation: gx-tap 600ms ease both; }
+.gx-g42.gx-play .gx-panel { animation: gx-panel-up 300ms ease-out 450ms both; }
+.gx-g42.gx-end .gx-panel { transform: none; }

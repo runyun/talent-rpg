@@ -13,6 +13,7 @@ import {
   renderCompanion, renderGreeting, needsGreeting, companionsOn, needsAllHere, renderAllHere,
 } from './ui/companions.js';
 import { initialWorld, catchUp, joinFirst } from './model/companionSim.js';
+import { roomDaily } from './model/room.js';
 import { closeEndedBreaks } from './model/breaks.js';
 import { vaultCatchUp, revealJackpots } from './model/vault.js';
 import { jackpotDue, renderJackpot } from './ui/jackpot.js';
@@ -56,7 +57,7 @@ import { weeklyAdjust } from './model/sleep.js';
 import {
   needsDimensions, needsBedtime, renderDimensionPick, renderBedtime,
 } from './ui/setupV8.js';
-import { renderRoom, renderKeepsakes } from './ui/room.js';
+import { renderRoom, renderKeepsakes, renderGrowing } from './ui/room.js';
 import { renderAddTalent } from './ui/addTalent.js';
 import { renderFinish, stopFinish } from './ui/finish.js';
 import {
@@ -221,6 +222,9 @@ async function dailyChecks() {
   // Learning stages (7.16): a change goes into the stage log.
   const stages = updateStages(state, now, await loadMetrics());
   if (stages) await savePlayer({ ...state.player, stageLog: stages.stageLog });
+  // The room: things grow from the records (only up), an old visit or thing left behind clears (5.14, 7.20).
+  const room = roomDaily(state, state.player, now);
+  if (room) await savePlayer(room);
   await progressChecks(now);
 }
 
@@ -395,6 +399,10 @@ const PAGES = {
   reviews: () => renderReviews(root),
   review: (r) => renderReview(root, r.arg),
   keepsakes: () => renderKeepsakes(root),
+  growing: (r) => {
+    renderGrowing(root, r.arg, r.opts || {});
+    r.opts = null; // the planting animation plays once
+  },
 };
 
 function openPage(r, { push = true } = {}) {
@@ -458,6 +466,7 @@ app.paperAgain = () => {
 app.sleep = () => openPage({ name: 'sleep' });
 app.room = () => openPage({ name: 'room' });
 app.keepsakes = () => openPage({ name: 'keepsakes' });
+app.growing = (dim, opts) => openPage({ name: 'growing', arg: dim, opts });
 app.titles = () => openPage({ name: 'titles' });
 app.coach = () => openPage({ name: 'coach' });
 app.finding = (id) => openPage({ name: 'finding', arg: id });

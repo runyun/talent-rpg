@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.10.0 (stage-31)
+
+The Room grows with you. Data v15.
+
+- Data v15 (4.21): every player gets five growing things (one per dimension), with stages worked out from the days they already practiced; no grow animation plays for those. Room items are mapped to the new table (3 layouts and 8 furniture rows); items that left are refunded (Mountain view, Workbench 25, Floor cushion 20, Paper lantern, rugs and plants 15) and S700 says so once. The shelf holds the newest 6 placed keepsakes; keepsakes not yet placed wait to be placed. The upgrade runs on its own after a backup; if it fails, the data stays at v14, S483 shows and the next open tries again.
+- Room page (5.11): the picture, a visitor line and a thing left behind when a companion dropped by, Growing (one row per dimension, stage dots and n/8), Showcase (free, 6 on the shelf, swap when full) and Furniture (Layout, Window, Wall, Desk, Lamp, Chair, Rug, Seat, and Bed in the Bed by the window layout).
+- Growing (7.12): each thing grows with the days you practice its dimension (stages at 1, 7, 21, 40, 66, 100, 150, 220 days) and never shrinks. A dimension's page lists what you grow, a stage sheet, planting a new one for 30 Mana once the one in the room reaches stage 5, and switching what is in the room once it is fully grown (with Undo).
+- Visits (7.12): on a day you practice, a companion may drop by (half the time, never two days in a row) and may leave a thing that stays three days. Off when companions are off.
+- The picture follows the season, rain, day and night (the lamp lights up), holidays and your anniversary; the wall shows this week's practice, the clock or your latest best.
+- Me: the Room card shows the room and the line that matters most (a visit, a thing left behind, a new stage, ready to plant, a keepsake to place).
+- Keepsakes from a new rank go on the shelf when there is room.
+- Guide: G42 (Tap your room); G09 and G22 rewritten; G11 now says companions start a new talent after mastering one.
+
 ## 1.9.0 (stage-30)
 
 Companions master a talent and take up the next one. Data v14.

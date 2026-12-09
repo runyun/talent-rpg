@@ -125,6 +125,45 @@ export const S = {
   S297: "Too close to your goal for 5 ranks. Raise the goal on the talent page first.",
   S305: "{n} keepsakes to place",
   S306: "{owned} of {total} items",
+  S668: "{name} dropped by",
+  S669: "Your {object} grew",
+  S670: "{name} · dropped by",
+  S671: "Only grows, never shrinks",
+  S672: "{object}, {dimension}, stage {n} of 8",
+  S673: "Days you practiced {dimension}",
+  S673b: "Nights in bed on time",
+  S674: "{n} days · {d} to go",
+  S674b: "Fully grown",
+  S675: "It grows with every day you practice {dimension}. Missed days never shrink it.",
+  S676: "It grows with every night you go to bed on time. Late nights never shrink it.",
+  S677: "Stages at 1 · 7 · 21 · 40 · 66 · 100 · 150 · 220 days",
+  S677b: "Stages at 1 · 7 · 21 · 40 · 66 · 100 · 150 · 220 nights",
+  S678: "Free · {n} of 6 on the shelf",
+  S679: "Shelf is full",
+  S680: "Pick one to take down for {talent} · Rank {rank}. It stays in All keepsakes and can go back up any time.",
+  S681: "Swap with {talent} · {rank}",
+  S682: "On the shelf",
+  S683: "Calendar: practiced {n} days this week",
+  S684: "Poster: {talent} best {value}",
+  S685: "Clock: {time}",
+  S686: "Pick one on the shelf first.",
+  S687: "{name} left you something",
+  S688: "Ready to plant",
+  S689: "Growing in your room · {n} days practiced",
+  S689b: "Growing in your room · {n} nights on time",
+  S690: "1 in the room",
+  S691: "Everything in Collection keeps growing. You can switch what's in the room once {item} is fully grown · {d} days to go.",
+  S691b: "Tap one in Collection to put it in the room.",
+  S692: "Next one when {item} reaches stage 5 · {d} days to go",
+  S693: "Fully grown · {date}",
+  S694: "Planted {date} · {n} days",
+  S695: "{item} reached stage 5. The new one takes its place in the room and starts at stage 1. {item} moves to Collection and keeps growing. You can switch back once the new one is fully grown.",
+  S696: "Plant {item} · {price} Mana",
+  S697: "Left on the {place} · {gift}",
+  S698: "Left by {name}",
+  S699: "Stays until",
+  S700: "Your room got a new look. Items that left were refunded: +{m} Mana.",
+  S701: "You have all four. Switch any time once {item} is fully grown.",
   S307: "Opens {date}",
   S308: "{name} · Chapter {n}",
   S309: "Ready to read",
@@ -175,7 +214,7 @@ export const S = {
   S365: "Your {dimension} ring reached Lv {lv}.",
   S366: "New rank, new focus?",
   S367: "Oldest needs work: {text}",
-  S368: "Keepsake added to your room · +{m} Mana",
+  S368: "New keepsake · +{m} Mana",
   S369: "Master {talent}?",
   S370: "Frees a {dimension} slot for a new talent",
   S371: "Leaves Today and stops counting for {dimension} Lv",
@@ -570,7 +609,7 @@ export const L = {
   L156: "{n} steps",
   L157: "Data",
   L158: ["Room", "Showcase", "Furniture", "All keepsakes"],
-  L159: ["Window", "Wall", "Desk", "Lamp", "Chair", "Plant", "Rug"],
+  L159: ["Layout", "Window", "Wall", "Desk", "Lamp", "Chair", "Rug", "Seat", "Bed"],
   L160: "Play",
   L161: ["Story", "Chapter {n}", "Read"],
   L162: ["Part", "Focus", "Now", "Goal"],
@@ -690,6 +729,7 @@ export const L = {
   L296: ["Goal", "Grows by"],
   L297: ["Earlier 10", "Last 10"],
   L298: "Mastered before",
+  L299: ["Growing", "Next growth", "Yours", "In room", "Collection", "Put in room", "Grow something new"],
   L266: "Today's paper",
   L267: ["Today", "Not today"],
   L268: ["Off on weekends", "Off on weekdays", "Rest day"],
@@ -698,8 +738,8 @@ export const L = {
 // Guide: group, title, text, unlock (null = open from the start).
 export const G = {
   G06: {"group": "Growth", "title": "Active, Dormant and Mastered", "text": "Active talents are on Today and use a slot. Dormant pauses one and keeps its rank and target. Mastered retires a talent at Rank S, frees its slot, and checks in every 4 weeks.", "unlock": null},
-  G09: {"group": "Rewards", "title": "Mana and Appearance", "text": "Mana comes from new ring levels, ranks and Vault prizes. Spend it on themes, finish effects, your room, companion stories and keepsakes.", "unlock": "When you get your first Mana."},
-  G11: {"group": "World", "title": "Companions", "text": "Virtual companions with their own talents, six in each Part. They congratulate milestones and fill the Feed. Your first three are drawn just for you. One to three more join each time a ring first reaches a new Lv, until all 30 are here.", "unlock": null},
+  G09: {"group": "Rewards", "title": "Mana and Appearance", "text": "Mana comes from new ring levels, ranks and Vault prizes. Spend it on themes, finish effects, your room and companion stories.", "unlock": "When you get your first Mana."},
+  G11: {"group": "World", "title": "Companions", "text": "Virtual companions with their own talents, six in each Part. They congratulate milestones and fill the Feed. Your first three are drawn just for you. One to three more join each time a ring first reaches a new Lv, until all 30 are here. When one masters a talent, they start a new one from Rank E.", "unlock": null},
   G12: {"group": "Rewards", "title": "System Vault", "text": "A draw every Monday and Thursday with a pool shared with the companions. 1 ticket for each day you practice.", "unlock": "When any talent reaches Rank D."},
   G14: {"group": "Practice", "title": "Today's target", "text": "One number to reach each time you practice. Pass twice in a row and it goes up one step. Miss twice and it eases one step. Tap Easy when it was easy, and it goes up right away.", "unlock": null},
   G15: {"group": "Practice", "title": "Checks", "text": "Up to 3 things to keep right while you practice. They all start on; tap the ones you missed.", "unlock": null},
@@ -708,7 +748,7 @@ export const G = {
   G18: {"group": "Growth", "title": "Rank challenges", "text": "Pass one step above a rank, then do a challenge: today's first try, no warm-up (Physical: any time today). Pass it to reach that rank.", "unlock": "After your first challenge opens."},
   G19: {"group": "Growth", "title": "Plateau", "text": "When a target goes up and down 3 times, the step is halved. Try changing one check.", "unlock": "After your first plateau."},
   G20: {"group": "Growth", "title": "Talent slots", "text": "Each part of you starts with 1 slot. A talent there that first reaches Rank C opens one more, up to 3.", "unlock": null},
-  G22: {"group": "Rewards", "title": "Room and Showcase", "text": "Furnish your room with Mana. Each rank you reach gives a keepsake for its shelf, 20 Mana to place. Nothing in it ever fades or expires.", "unlock": "When you get your first Mana."},
+  G22: {"group": "Rewards", "title": "Room and Showcase", "text": "Each Part has something in your room that grows with the days you practice and never shrinks. Once it reaches stage 5, plant a new one with Mana; the old one keeps growing in Collection. Furnish the rest with Mana. Each rank gives a keepsake; up to 6 sit on the shelf for free. On days you practice, a companion may drop by and sometimes leaves something behind.", "unlock": "When you get your first Mana."},
   G24: {"group": "World", "title": "Companion stories", "text": "Each companion has 3 short chapters about their own practice. Read one for 10 Mana once you've been together long enough.", "unlock": null},
   G25: {"group": "Practice", "title": "Anchors", "text": "Each talent comes after a moment in your day, like \"after dinner\", or right after another talent. Weekdays and weekends can differ. Today lists your day in that order.", "unlock": null},
   G26: {"group": "Growth", "title": "Five rings", "text": "A ring fills with your practices in the last 14 days, up to 2 a day for each talent (the second one 3+ hours later). It only eases after 2 days without that part.", "unlock": null},
@@ -726,6 +766,7 @@ export const G = {
   G39: {"group": "Records", "title": "Growth map and questions", "text": "See all your talents, sleep and rest on one timeline, or tap a question and get an answer from your own data.", "unlock": "After your first practice."},
   G40: {"group": "Practice", "title": "Dares", "text": "Decide now what you'll do if a hard moment comes up this week. If it comes, open it from More and go. If it doesn't, nothing happens.", "unlock": null},
   G41: {"group": "Growth", "title": "Measured and Count", "text": "Measured talents grow in number: faster, longer, more. Count talents grow by doing: each time counts, and ranks come as the times add up. No challenges.", "unlock": null},
+  G42: {"group": "Gestures", "title": "Tap your room", "text": "In Room, tap something that grows to see how far it has come.", "unlock": "When you get your first Mana."},
 };
 
 // How it works, in display order: title, text, example.
@@ -797,6 +838,14 @@ export const W = {
   W07: {"gentle": "Start with the smallest one. Two minutes counts.", "brief": "Smallest one first. Two minutes counts.", "firedUp": "Just two minutes to start! That counts!"},
   W10: {"gentle": "A new page. Pick up where your hands remember.", "brief": "New month. Same small steps.", "firedUp": "New month! Let's see what it brings!"},
   W13: {"gentle": "A whole year of small days. Look how far that went.", "brief": "One year done. Look at the numbers.", "firedUp": "A whole year! Look how far you came!"},
+};
+
+// Companion visit lines in Room (R01-R12, spec 7.20) by situation and tone.
+export const R = {
+  R01: {"gentle": "Your {object} grew today. It suits this room.", "brief": "Saw your {object}. It grew.", "firedUp": "Your {object} grew! Look at that!"},
+  R04: {"gentle": "I practiced {dimension} today too. Mind if I sit a while?", "brief": "{dimension} today too. Sitting a minute.", "firedUp": "{dimension} today too! Had to come say hi!"},
+  R07: {"gentle": "I reached Rank {rank} in {companionTalent}. I wanted to tell someone.", "brief": "Rank {rank} in {companionTalent}. Thought you'd like to know.", "firedUp": "Rank {rank} in {companionTalent}! Had to tell you!"},
+  R10: {"gentle": "Just passing by. It's quiet in here, in a good way.", "brief": "Passing by. Nice room.", "firedUp": "Your room looks great! Back to practice soon!"},
 };
 
 // Sample data of the theme previews in Appearance.
@@ -1125,4 +1174,4 @@ export const Q = {
 };
 
 // Item names. Theme names follow the theme order of the copy sheet.
-export const ITEMS = {"themes": ["Mono", "Polaroid", "Poster", "Metro", "Chapter", "Terminal", "Label", "System", "Receipt", "Outline", "Ticket", "Split", "Orbit", "Gauge", "Emblem", "Scoreboard", "Swiss", "Stamp", "Classic", "Tear-off"], "finishEffects": ["Check", "Stamp", "Sparks", "Stairs", "Flag", "Confetti", "Sprout", "Dominoes", "Paper plane", "Balloon", "Fireworks", "Light bulb", "Trophy", "Gift", "Sunrise"], "room": {"window": ["Small window", "City view", "Mountain view", "Sea view"], "wall": ["None", "Clock", "Poster frame", "Calendar"], "desk": ["Folding table", "Writing desk", "Standing desk", "Workbench"], "lamp": ["None", "Desk lamp", "Floor lamp", "Paper lantern"], "chair": ["Stool", "Office chair", "Armchair", "Floor cushion"], "plant": ["None", "Small cactus", "Monstera", "Bonsai"], "rug": ["None", "Round rug", "Striped rug", "Tatami mat"]}};
+export const ITEMS = {"themes": ["Mono", "Polaroid", "Poster", "Metro", "Chapter", "Terminal", "Label", "System", "Receipt", "Outline", "Ticket", "Split", "Orbit", "Gauge", "Emblem", "Scoreboard", "Swiss", "Stamp", "Classic", "Tear-off"], "finishEffects": ["Check", "Stamp", "Sparks", "Stairs", "Flag", "Confetti", "Sprout", "Dominoes", "Paper plane", "Balloon", "Fireworks", "Light bulb", "Trophy", "Gift", "Sunrise"], "room": {"layout": ["Window in the middle", "Desk by the window", "Bed by the window"], "window": ["Mountain", "City", "Sea"], "wall": ["Calendar", "Clock", "Poster frame"], "desk": ["Folding table", "Writing desk", "Standing desk", "Round table"], "lamp": ["Desk lamp", "Floor lamp", "Arc lamp", "Mushroom lamp"], "chair": ["Stool", "Office chair", "Armchair", "Rocking chair"], "rug": ["Oval", "Runner", "Half moon", "Pebble"], "seat": ["Floor cushions", "Small sofa", "Bench", "Bean bag"], "bed": ["Futon", "Low bed", "Daybed", "Hammock"]}, "growables": {"sleep": ["Moon mobile", "Star lantern", "Paper cranes", "Dreamcatcher"], "physical": ["Seedling", "Fern", "Monstera", "Bonsai"], "mental": ["Books", "Wall puzzle", "Chess set", "Globe"], "social": ["Friends' corner", "Photo wall", "Guestbook", "Board games"], "spiritual": ["Candles", "Stone stack", "Wind chime", "Sand garden"]}, "gifts": [{"gift": "A cup of hot cocoa", "place": ["table", "desk"], "line": "Still warm. I made too much."}, {"gift": "A note", "place": ["wall"], "line": "Saw you practicing. Keep that pace."}, {"gift": "A flower in a jar", "place": ["desk"], "line": "Picked this on my way. Thought of your room."}, {"gift": "A book", "place": ["floor"], "line": "Finished it. You can borrow it."}]};

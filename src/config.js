@@ -86,7 +86,7 @@ export const CONFIG = Object.freeze({
   },
 
   prices: {
-    theme: 30, finishEffect: 20, keepsake: 20,
+    theme: 30, finishEffect: 20,
   },
 
   companions: {
@@ -121,6 +121,9 @@ export const CONFIG = Object.freeze({
     days: 14, maxRunning: 3, minPractices: 4, helped: 0.15, helpedWanted: 0.5, bedtimeEarlierMin: 15, dismissWeeks: 8, beforeWeeks: 4,
   },
   breaks: { days: 7, gapDays: 7 }, // Take a break (spec 6.25)
+
+  // Room (spec 7.20, section 9): visits on formal practice days, things left behind for 3 days.
+  room: { visitChance: 0.5, giftChance: 0.3, giftDays: 3, shelfMax: 6 },
 
   feed: { perDay: 5 }, // companion items a day; your milestones are not counted (spec 7.11)
 

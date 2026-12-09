@@ -32,4 +32,5 @@ export const app = {
   history: () => {},
   room: () => {},
   keepsakes: () => {},
+  growing: () => {},
 };
