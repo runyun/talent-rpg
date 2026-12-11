@@ -143,8 +143,6 @@ export const S = {
   S680: "Pick one to take down for {talent} · Rank {rank}. It stays in All keepsakes and can go back up any time.",
   S681: "Swap with {talent} · {rank}",
   S682: "On the shelf",
-  S684: "Poster: {talent} best {value}",
-  S685: "Clock: {time}",
   S686: "Pick one on the shelf first.",
   S687: "{name} left you something",
   S688: "Ready to plant",
@@ -608,7 +606,7 @@ export const L = {
   L156: "{n} steps",
   L157: "Data",
   L158: ["Room", "Showcase", "Furniture", "All keepsakes"],
-  L159: ["Layout", "Window", "Wall", "Desk", "Lamp", "Chair", "Rug", "Seat", "Bed"],
+  L159: ["Layout", "Window", "Desk", "Lamp", "Chair", "Rug", "Seat", "Bed"],
   L160: "Play",
   L161: ["Story", "Chapter {n}", "Read"],
   L162: ["Part", "Focus", "Now", "Goal"],
@@ -796,7 +794,7 @@ export const TI = {
   TI01: {"group": "Practice quality", "name": "Quiet Strength", "condition": "Get past a plateau once.", "progress": null},
   TI02: {"group": "Practice quality", "name": "At the Edge", "condition": "Pass 70–85% of the time on one talent for 4 weeks.", "progress": "{x} of 4 weeks"},
   TI03: {"group": "Practice quality", "name": "Mended", "condition": "Move 10 needs-work items to Fixed.", "progress": "{x} of 10"},
-  TI04: {"group": "Practice quality", "name": "Clean Form", "condition": "Keep every check in 10 practices.", "progress": "{x} of 10"},
+  TI04: {"group": "Practice quality", "name": "Clean Form", "condition": "Do every method check in 10 practices.", "progress": "{x} of 10"},
   TI05: {"group": "Practice quality", "name": "Fresh Eyes", "condition": "Change a check during a plateau, then get past it.", "progress": "{talent} is in a plateau now"},
   TI06: {"group": "Practice quality", "name": "Plateau Walker", "condition": "Get past 3 plateaus.", "progress": "{x} of 3"},
   TI07: {"group": "Practice quality", "name": "Ten Steps Up", "condition": "Move one target up 10 steps.", "progress": "{talent} · {x} of 10"},
@@ -1173,4 +1171,4 @@ export const Q = {
 };
 
 // Item names. Theme names follow the theme order of the copy sheet.
-export const ITEMS = {"themes": ["Mono", "Polaroid", "Poster", "Metro", "Chapter", "Terminal", "Label", "System", "Receipt", "Outline", "Ticket", "Split", "Orbit", "Gauge", "Emblem", "Scoreboard", "Swiss", "Stamp", "Classic", "Tear-off"], "finishEffects": ["Check", "Stamp", "Sparks", "Stairs", "Flag", "Confetti", "Sprout", "Dominoes", "Paper plane", "Balloon", "Fireworks", "Light bulb", "Trophy", "Gift", "Sunrise"], "room": {"layout": ["Window in the middle", "Desk by the window", "Bed by the window"], "window": ["Mountain", "City", "Sea"], "wall": ["None", "Clock", "Poster frame"], "desk": ["Folding table", "Writing desk", "Standing desk", "Round table"], "lamp": ["Desk lamp", "Floor lamp", "Arc lamp", "Mushroom lamp"], "chair": ["Stool", "Office chair", "Armchair", "Rocking chair"], "rug": ["Oval", "Runner", "Half moon", "Pebble"], "seat": ["Floor cushions", "Small sofa", "Bench", "Bean bag"], "bed": ["Futon", "Low bed", "Daybed", "Hammock"]}, "growables": {"sleep": ["Moon mobile", "Star lantern", "Paper cranes", "Dreamcatcher"], "physical": ["Seedling", "Fern", "Monstera", "Bonsai"], "mental": ["Books", "Wall puzzle", "Chess set", "Globe"], "social": ["Friends' corner", "Photo wall", "Guestbook", "Board games"], "spiritual": ["Candles", "Stone stack", "Wind chime", "Sand garden"]}, "gifts": [{"gift": "A cup of hot cocoa", "place": ["table", "desk"], "line": "Still warm. I made too much."}, {"gift": "A note", "place": ["wall"], "line": "Saw you practicing. Keep that pace."}, {"gift": "A flower in a jar", "place": ["desk"], "line": "Picked this on my way. Thought of your room."}, {"gift": "A book", "place": ["floor"], "line": "Finished it. You can borrow it."}]};
+export const ITEMS = {"themes": ["Mono", "Polaroid", "Poster", "Metro", "Chapter", "Terminal", "Label", "System", "Receipt", "Outline", "Ticket", "Split", "Orbit", "Gauge", "Emblem", "Scoreboard", "Swiss", "Stamp", "Classic", "Tear-off"], "finishEffects": ["Check", "Stamp", "Sparks", "Stairs", "Flag", "Confetti", "Sprout", "Dominoes", "Paper plane", "Balloon", "Fireworks", "Light bulb", "Trophy", "Gift", "Sunrise"], "room": {"layout": ["Window in the middle", "Desk by the window", "Bed by the window"], "window": ["Mountain", "City", "Sea"], "desk": ["Folding table", "Writing desk", "Standing desk", "Round table"], "lamp": ["Desk lamp", "Floor lamp", "Arc lamp", "Mushroom lamp"], "chair": ["Stool", "Office chair", "Armchair", "Rocking chair"], "rug": ["Oval", "Runner", "Half moon", "Pebble"], "seat": ["Floor cushions", "Small sofa", "Bench", "Bean bag"], "bed": ["Futon", "Low bed", "Daybed", "Hammock"]}, "growables": {"sleep": ["Moon mobile", "Star lantern", "Paper cranes", "Dreamcatcher"], "physical": ["Seedling", "Fern", "Monstera", "Bonsai"], "mental": ["Books", "Wall puzzle", "Chess set", "Globe"], "social": ["Friends' corner", "Photo wall", "Guestbook", "Board games"], "spiritual": ["Candles", "Stone stack", "Wind chime", "Sand garden"]}, "gifts": [{"gift": "A cup of hot cocoa", "place": ["table", "desk"], "line": "Still warm. I made too much."}, {"gift": "A note", "place": ["wall"], "line": "Saw you practicing. Keep that pace."}, {"gift": "A flower in a jar", "place": ["desk"], "line": "Picked this on my way. Thought of your room."}, {"gift": "A book", "place": ["floor"], "line": "Finished it. You can borrow it."}]};

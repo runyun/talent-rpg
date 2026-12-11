@@ -4,7 +4,7 @@
 //
 // - A floor-to-ceiling window; the view (Window item) is clipped to the glass, and the frame is
 //   drawn last so nothing covers it.
-// - The layout decides where the window, desk, chair, lamp, rug, seat, bed, shelf, wall item, the
+// - The layout decides where the window, desk, chair, lamp, rug, seat, bed, shelf, the
 //   five things that grow and the holiday decoration go (copy sheet "Room layouts").
 // - Window: day 06:00-18:00 (sun), night otherwise (moon and stars), with the season on top; at
 //   night lamps are lit. All of it is decided when the page is drawn, never on a timer.
@@ -27,7 +27,7 @@ const LAYOUTS = {
     desk: { x: 56, w: 76 },
     floorLamp: { x: 380 },
     shelf: { x: 292, y: 60, w: 92 },
-    wall: { x: 56, y: 92 },
+    note: { x: 56, y: 92 },
     rug: { x: 200, y: 222 },
     seat: { x: 306, y: 234 },
     sleep: { x: 222 },
@@ -42,7 +42,7 @@ const LAYOUTS = {
     desk: { x: 190, w: 76 },
     floorLamp: { x: 248 },
     shelf: { x: 292, y: 60, w: 92 },
-    wall: { x: 190, y: 98 },
+    note: { x: 190, y: 98 },
     rug: { x: 222, y: 224 },
     seat: { x: 124, y: 234 },
     sleep: { x: 200 },
@@ -58,7 +58,7 @@ const LAYOUTS = {
     floorLamp: { x: 162 },
     shelf: { x: 12, y: 80, w: 78 },
     bed: { x: 62 },
-    wall: { x: 206, y: 96 },
+    note: { x: 206, y: 96 },
     rug: { x: 214, y: 224 },
     seat: { x: 316, y: 236 },
     sleep: { x: 102 },
@@ -208,26 +208,6 @@ function windowArt(lay, view, env, id) {
     frame: `<g class="window-frame"><rect x="${x}" y="${TOP}" width="${w}" height="${F - TOP}"/><path d="M${x + w / 2} ${TOP}V${F}M${x} ${TOP + 40}H${x + w}"/></g>`,
   };
 }
-
-// ---- The wall: data (5.14) ----
-
-const WALLS = {
-  none: () => '',
-  clock: (x, y, data) => {
-    const [hh, mm] = ((data && data.time) || '10:10').split(':').map(Number);
-    const ha = (((hh % 12) + mm / 60) / 12) * 2 * Math.PI;
-    const ma = (mm / 60) * 2 * Math.PI;
-    const hand = (a, l) => `M${x} ${y}L${r1(x + Math.sin(a) * l)} ${r1(y - Math.cos(a) * l)}`;
-    return `<circle cx="${x}" cy="${y}" r="18" class="fill"/><path d="${hand(ha, 9)}${hand(ma, 14)}"/>`;
-  },
-  'poster-frame': (x, y, data) => {
-    const best = data && data.best;
-    const inside = best
-      ? `<text x="${x}" y="${y + 2}" text-anchor="middle" class="poster-num">${best.value}</text><text x="${x}" y="${y + 13}" text-anchor="middle" class="poster-unit">${best.unit || ''}</text>`
-      : '';
-    return `<rect x="${x - 20}" y="${y - 26}" width="40" height="52" class="fill"/><rect x="${x - 15}" y="${y - 21}" width="30" height="42"/>${inside}`;
-  },
-};
 
 // ---- The shelf ----
 
@@ -547,7 +527,8 @@ function giftArt(gift, lay, room, socialShown) {
   if (gift.place === 'table' && socialShown) {
     x = lay.social.x - 8; y = lay.social.y - 12;
   } else if (gift.place === 'wall') {
-    x = lay.wall.x + 34; y = lay.wall.y - 6;
+    // A note: on the wall above the desk (copy sheet "Things left behind").
+    x = lay.note.x; y = lay.note.y;
   } else if (gift.place === 'floor') {
     x = lay.rug.x + 82; y = lay.rug.y + 6;
   } else {
@@ -565,8 +546,8 @@ const pos = (name, body) => (body ? `<g class="pos pos-${name}">${body}</g>` : '
 
 /**
  * The room as an SVG element.
- * scene: { room: { layout, window, wall, desk, lamp, chair, rug, seat, bed }, things: [{ id, kind,
- * dimension, stage }] (the ones in the room), shelf: labels oldest first, wall: { time, best },
+ * scene: { room: { layout, window, desk, lamp, chair, rug, seat, bed }, things: [{ id, kind,
+ * dimension, stage }] (the ones in the room), shelf: labels oldest first,
  * day, month (1-12), rain, holiday, visitor, gift, label }.
  */
 export function roomSvg(scene) {
@@ -586,7 +567,6 @@ export function roomSvg(scene) {
   const byDim = Object.fromEntries(things.map((t) => [t.dimension, t]));
   const social = byDim.social;
   const hasTable = Boolean(social && social.kind === 'friends-corner' && social.stage >= 1);
-  const wallItem = WALLS[room.wall] ? WALLS[room.wall](lay.wall.x, lay.wall.y, scene.wall) : '';
   const hits = things.map((t) => {
     const b = growBox(t.kind, t.dimension, lay);
     return `<rect class="grow-hit" data-id="${t.id}" data-dim="${t.dimension}" x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}"/>`;
@@ -597,7 +577,6 @@ export function roomSvg(scene) {
     `<path d="M1 ${F}h${W - 2}"/>`,
     pos('window', win.glass),
     holidayArt(scene.holiday && ['newYear', 'lunarNewYear'].includes(scene.holiday.key) ? scene.holiday : null, lay, room),
-    pos('wall', wallItem),
     shelfArt(lay, scene.shelf || []),
     ['mental', 'social'].map((d) => (byDim[d] && ['books', 'wall-puzzle', 'photo-wall'].includes(byDim[d].kind) ? growArt(byDim[d], lay, room.seat) : '')).join(''),
     room.layout === 'bed-by-the-window' && BEDS[room.bed] ? pos('bed', BEDS[room.bed](lay.bed.x)) : '',
@@ -643,10 +622,6 @@ export function itemSvg(position, code, scene) {
       box = [lay.window.x - 6, TOP - 6, lay.window.w + 12, F - TOP + 12];
       break;
     }
-    case 'wall':
-      body = WALLS[code](lay.wall.x, lay.wall.y, null);
-      box = [lay.wall.x - 34, lay.wall.y - 34, 68, 68];
-      break;
     case 'desk':
       body = DESKS[code](lay.desk.x, lay.desk.w);
       box = [lay.desk.x - 50, F - 66, 100, 72];

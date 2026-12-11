@@ -27,6 +27,15 @@ export function doneToday(state, talentId, now) {
   return state.sessions.some((r) => r.talentId === talentId && DAY_KINDS.includes(r.kind) && recordDate(r) === today);
 }
 
+/**
+ * Done on Today (spec 5.1, 6.9): a talent-day today, or a Quick today. Quick counts only for what
+ * Today shows; talent-days, rings, grace, missed days and tickets still use doneToday.
+ */
+export function shownDoneToday(state, talentId, now) {
+  const today = dateKey(now);
+  return state.sessions.some((r) => r.talentId === talentId && (DAY_KINDS.includes(r.kind) || r.kind === 'quick') && recordDate(r) === today);
+}
+
 /** Any record today (Rest today and the challenge rule use this). */
 export function practicedToday(state, now, talentId = null) {
   const today = dateKey(now);
@@ -37,7 +46,8 @@ export function practicedToday(state, now, talentId = null) {
  * Today's plan (spec 5.1): { groups, next, done, mode }.
  * groups: [{ anchorId, anchor, items: [{ talent, done }] }] in anchor order (Anytime today last).
  * next: the talent of the big card: the picked one (pickedId, still to do), else the first one
- * still to do. done: talents with a talent-day today, in the order they were done.
+ * still to do. done: talents done today (a talent-day or a Quick, spec 6.9), in the order they
+ * were done. quickOnly: ids of done talents whose only record today is a Quick (" · Quick").
  * mode: 'plan' | 'allDone' | 'nothingToday' (all Off today) | 'allResting' | 'empty' | 'rest' | 'break'.
  */
 export function todayPlan(state, now, pickedId = null) {
@@ -54,7 +64,7 @@ export function todayPlan(state, now, pickedId = null) {
     return days * 10 + r.lv;
   };
   const groups = dayPlan(state, now, { rank }).map((g) => ({
-    ...g, items: g.talents.map((talent) => ({ talent, done: doneToday(state, talent.id, now) })),
+    ...g, items: g.talents.map((talent) => ({ talent, done: shownDoneToday(state, talent.id, now) })),
   }));
   // Mastered talents with a Check-in today go in Anytime today (spec 5.1 item 2, 6.24).
   const checkIns = isRestToday(state, now) ? [] : checkInsDue(state, now);
@@ -74,10 +84,14 @@ export function todayPlan(state, now, pickedId = null) {
   const todo = groups.flatMap((g) => g.items.filter((i) => !i.done).map((i) => i.talent));
   const today = dateKey(now);
   const doneIds = [];
+  const dayIds = new Set();
   for (const r of state.sessions) {
-    if (DAY_KINDS.includes(r.kind) && recordDate(r) === today && !doneIds.includes(r.talentId)) doneIds.push(r.talentId);
+    if (recordDate(r) !== today || !(DAY_KINDS.includes(r.kind) || r.kind === 'quick')) continue;
+    if (DAY_KINDS.includes(r.kind)) dayIds.add(r.talentId);
+    if (!doneIds.includes(r.talentId)) doneIds.push(r.talentId);
   }
   const done = doneIds.map((id) => state.talents.find((t) => t.id === id)).filter(Boolean);
+  const quickOnly = new Set(doneIds.filter((id) => !dayIds.has(id)));
   const picked = pickedId && (state.talents.find((t) => t.id === pickedId && t.role === 'active')
     || checkIns.find((t) => t.id === pickedId));
   const next = picked || todo[0] || null;
@@ -89,7 +103,7 @@ export function todayPlan(state, now, pickedId = null) {
   else if (!groups.length) mode = 'nothingToday';
   else if (!todo.length) mode = 'allDone';
   return {
-    groups, next, done, mode,
+    groups, next, done, quickOnly, mode,
   };
 }
 

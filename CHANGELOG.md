@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.10.2 (stage-32.1)
+
+Stage 32, second part: Quick counts as done on Today; wall items leave the room.
+
+- Today (5.1, 6.9, 7.13): a talent with a Quick today counts as done on Today. It moves into the "✓ n done today" line and the big card moves on to the next one; opened, its row reads "Name · Quick", and tapping it makes it the big card so it can still be practiced properly. "All done" and the day-end card count it too. Talent-days, ring counts, the 2-day grace, missed days and tickets do not change (Quick still is not a practice). Undo of the Quick puts it back.
+- Room (4.1, 4.20, 5.14): no more wall items. The Wall row is gone from Furniture, with Clock, Poster frame and their VoiceOver lines (S684, S685); equipped room has no wall. Clock and Poster frame bought in 1.10.0 are refunded at 15 Mana each, together with the Calendar / Desk lamp make-up (roomPatch1), and players already on 1.10.1 get the same refund once. S700 shows the amount the next time Room opens, adds it to a refund not yet seen, and does not show when nothing was refunded.
+- A note left by a companion now sits on the wall above the desk.
+- Set my start (6.17): the automatic smaller step floors to 0.01 (kept as built in 1.10.1, now in the spec).
+- Titles: TI04 reads "Do every method check in 10 practices."
+
 ## 1.10.1 (stage-32)
 
 Numbers to 2 decimals; Calendar leaves the room.

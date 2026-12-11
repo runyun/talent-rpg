@@ -15,7 +15,7 @@ import {
   renderCompanion, renderGreeting, needsGreeting, companionsOn, needsAllHere, renderAllHere,
 } from './ui/companions.js';
 import { initialWorld, catchUp, joinFirst } from './model/companionSim.js';
-import { roomDaily, roomPatch1 } from './model/room.js';
+import { roomDaily, roomPatch1, roomWallOut } from './model/room.js';
 import { closeEndedBreaks } from './model/breaks.js';
 import { vaultCatchUp, revealJackpots } from './model/vault.js';
 import { jackpotDue, renderJackpot } from './ui/jackpot.js';
@@ -224,12 +224,15 @@ async function dailyChecks() {
   // Learning stages (7.16): a change goes into the stage log.
   const stages = updateStages(state, now, await loadMetrics());
   if (stages) await savePlayer({ ...state.player, stageLog: stages.stageLog });
-  // Once, for players who were on 1.10.0: Calendar and Desk lamp refunds, Calendar leaves (4.20).
+  // Once, for players who were on 1.10.0: Calendar and Desk lamp refunds (4.20).
   if (state.player && !state.player.roomPatch1) {
     const old = await readBackup('player', 14);
     const patched = roomPatch1(state.player, (old && old[0] && old[0].owned && old[0].owned.room) || []);
     if (patched) await savePlayer(patched);
   }
+  // Wall items leave the room: Clock and Poster frame are refunded (4.1, 4.20; together with the above in S700).
+  const wallOut = roomWallOut(state.player);
+  if (wallOut) await savePlayer(wallOut);
   // The room: things grow from the records (only up), an old visit or thing left behind clears (5.14, 7.20).
   const room = roomDaily(state, state.player, now);
   if (room) await savePlayer(room);

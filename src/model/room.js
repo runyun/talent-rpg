@@ -188,28 +188,6 @@ export function giftPlace(player, gift) {
   return g.places[0];
 }
 
-// ---- What the wall shows (5.14) ----
-
-/**
- * The latest new best (Measured talents): the talent whose best value was reached most recently.
- * Returns { talent, value, unit } or null.
- */
-export function latestBest(state) {
-  let best = null;
-  for (const t of state.talents) {
-    if (t.kind === 'count' || t.bestValue === null || t.bestValue === undefined) continue;
-    const hits = state.sessions.filter((r) => r.talentId === t.id && ['practice', 'challenge'].includes(r.kind)
-      && r.result === 'passed' && r.value === t.bestValue);
-    const at = hits.length ? Math.min(...hits.map((r) => r.at || 0)) : 0;
-    if (!best || at > best.at) {
-      best = {
-        at, talent: t.name, value: t.bestValue, unit: t.unit || '',
-      };
-    }
-  }
-  return best;
-}
-
 // ---- Me: the Room card's line (5.5) ----
 
 /**
@@ -280,9 +258,9 @@ export function roomDaily(state, player, now = new Date()) {
 /**
  * The make-up for players who were already on 1.10.0 (4.20, once, player.roomPatch1): Calendar
  * and Desk lamp bought before v15 are refunded (15 Mana each; oldOwned = the room items owned in
- * the v14 backup, none when there is no backup), Calendar leaves the room (the wall becomes None)
- * and S700 shows the next time Room opens when something was refunded. Returns the new player,
- * or null when the patch was already done.
+ * the v14 backup, none when there is no backup) and Calendar leaves the room. S700 shows the next
+ * time Room opens when something was refunded. The wall items go in roomWallOut. Returns the new
+ * player, or null when the patch was already done.
  */
 export const PATCH1_REFUNDS = Object.freeze({ calendar: 15, 'desk-lamp': 15 });
 
@@ -295,14 +273,44 @@ export function roomPatch1(player, oldOwned = []) {
   const next = {
     ...player,
     roomPatch1: true,
-    owned: { ...(player.owned || {}), room: ownedRoom.includes('none') ? ownedRoom : [...ownedRoom, 'none'] },
-    equipped: { ...(player.equipped || {}), room: { ...room, wall: !room.wall || room.wall === 'calendar' ? 'none' : room.wall } },
+    owned: { ...(player.owned || {}), room: ownedRoom },
+    equipped: { ...(player.equipped || {}), room },
   };
-  if (m > 0) {
-    next.mana = (player.mana || 0) + m;
-    // Not opened Room since the upgrade: S700 adds both refunds; otherwise it shows this one.
-    next.roomRefund = (player.roomNewLook ? player.roomRefund || 0 : 0) + m;
-    next.roomNewLook = true;
-  }
-  return next;
+  return withRefund(next, player, m);
+}
+
+/** Mana back and S700 (4.20): not opened Room since the last refund, S700 adds them up; none for 0. */
+function withRefund(next, player, m) {
+  if (m <= 0) return next;
+  return {
+    ...next,
+    mana: (player.mana || 0) + m,
+    roomRefund: (player.roomNewLook ? player.roomRefund || 0 : 0) + m,
+    roomNewLook: true,
+  };
+}
+
+/**
+ * No wall items since 1.10.1 (4.1, 4.20): Clock and Poster frame (1.10.0 only) are refunded at
+ * 15 Mana each, the free None goes too and equipped.wall is deleted. It goes by what the player
+ * still has, so it is done once, also for players who got roomPatch1 before the Wall left.
+ * Returns the new player, or null when there is nothing to do.
+ */
+export const WALL_REFUNDS = Object.freeze({ clock: 15, 'poster-frame': 15 });
+const WALL_CODES = ['none', 'calendar', ...Object.keys(WALL_REFUNDS)];
+
+export function roomWallOut(player) {
+  if (!player) return null;
+  const ownedRoom = (player.owned && player.owned.room) || [];
+  const room = (player.equipped && player.equipped.room) || {};
+  if (!ownedRoom.some((c) => WALL_CODES.includes(c)) && !Object.prototype.hasOwnProperty.call(room, 'wall')) return null;
+  const m = Object.entries(WALL_REFUNDS).reduce((sum, [code, price]) => sum + (ownedRoom.includes(code) ? price : 0), 0);
+  const nextRoom = { ...room };
+  delete nextRoom.wall;
+  const next = {
+    ...player,
+    owned: { ...(player.owned || {}), room: ownedRoom.filter((c) => !WALL_CODES.includes(c)) },
+    equipped: { ...(player.equipped || {}), room: nextRoom },
+  };
+  return withRefund(next, player, m);
 }

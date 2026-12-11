@@ -21,7 +21,7 @@ import { runningFor, dayOf } from '../model/experiments.js';
 import { dayEndCard } from './coach.js';
 import {
   todayPlan, cardKind, easeMissed, showsWelcomeBack, comingBack, stillFixedItem, answerStillFixed,
-  withRest, doneToday, easesTomorrow,
+  withRest, shownDoneToday, easesTomorrow,
 } from '../model/today.js';
 import { dirOf, shownTarget, stepToward } from '../model/practice.js';
 import { STAR, challengeEntry } from '../model/challenge.js';
@@ -523,7 +523,7 @@ function bigCard(t, now) {
 
 const btn = (label, onClick, cls = 'btn') => el('button', { type: 'button', class: cls, onclick: onClick }, label);
 
-function row(t, { done = false, onTap = null } = {}) {
+function row(t, { done = false, quick = false, onTap = null } = {}) {
   // The day before it eases, today's target shows inverted on its row (spec 6.16).
   const warn = !done && !cur.preview && easesTomorrow(state, t, new Date());
   return el('button', {
@@ -532,7 +532,9 @@ function row(t, { done = false, onTap = null } = {}) {
     tabindex: cur.preview ? '-1' : undefined,
     onclick: onTap,
   },
-  el('span', { class: 'tl-row-name clip' }, done ? '✓ ' : null, !done && inExperiment(t.id, new Date()) ? '◆ ' : null, t.name),
+  el('span', { class: 'tl-row-name clip' }, done ? '✓ ' : null, !done && inExperiment(t.id, new Date()) ? '◆ ' : null, t.name,
+    // Done today with only a Quick: " · Quick" (spec 5.1 item 2).
+    quick ? el('span', { class: 'muted' }, ` · ${raw('L101')}`) : null),
   el('span', { class: 'tl-row-right' },
     warn ? el('span', { class: 'inv-value num small' }, fmtValue(t, t.target)) : null,
     t.dimension ? el('span', { class: 'muted' }, dimIcon(t.dimension, { label: true })) : null));
@@ -566,7 +568,7 @@ function doneLine(plan, now) {
     onclick: cur.preview ? null : () => { ui.doneOpen = !ui.doneOpen; app.refresh({ force: true }); },
   }, text('S346', { n: plan.done.length }), ` ${open ? '⌃' : '⌄'}`);
   // A done talent becomes the big card again: it can be practiced once more (spec 5.1 item 2.2).
-  const rows = open ? plan.done.map((t) => row(t, { done: true, onTap: () => focusTalent(t.id) })) : [];
+  const rows = open ? plan.done.map((t) => row(t, { done: true, quick: plan.quickOnly.has(t.id), onTap: () => focusTalent(t.id) })) : [];
   if (open && night) {
     rows.unshift(el('button', { type: 'button', class: 'tl-row tl-done', onclick: () => app.sleep() },
       el('span', { class: 'tl-row-name clip' }, sleepDoneText(night)),
@@ -841,7 +843,7 @@ function filtered(plan, now) {
   const list = rest ? [] : plan.groups.flatMap((g) => g.items).filter((i) => i.talent.dimension === dim);
   const planned = new Set(list.map((i) => i.talent.id));
   const others = state.talents.filter((t) => t.role === 'active' && t.dimension === dim && !planned.has(t.id));
-  const today = list.map(({ talent: t }) => filterCard(t, now, { done: doneToday(state, t.id, now) }));
+  const today = list.map(({ talent: t }) => filterCard(t, now, { done: shownDoneToday(state, t.id, now) }));
   const reason = notTodayReason(now, rest);
   return [
     el('div', { class: 'filter-head' },
@@ -1224,6 +1226,7 @@ export function todayPreview() {
     mode: 'plan',
     next: guitar,
     done: Array.from({ length: Number(x('X04')) || 1 }, (_, i) => ({ id: `d${i}`, name: '', dimension: null })),
+    quickOnly: new Set(),
     groups: [
       { anchor: { name: x('X05') }, items: [{ talent: guitar, done: false }] },
       { anchor: { name: x('X10') }, items: others.map((t) => ({ talent: t, done: false })) },

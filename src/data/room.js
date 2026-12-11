@@ -7,12 +7,11 @@ import { ITEMS } from '../strings.js';
 const slug = (name) => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
 /** Furniture positions in L159 order. Bed shows only with the layout Bed by the window. */
-export const POSITIONS = ['layout', 'window', 'wall', 'desk', 'lamp', 'chair', 'rug', 'seat', 'bed'];
+export const POSITIONS = ['layout', 'window', 'desk', 'lamp', 'chair', 'rug', 'seat', 'bed'];
 
 const PRICES = {
   layout: [0, 40, 40],
   window: [0, 25, 25],
-  wall: [0, 15, 15],
   desk: [0, 25, 25, 25],
   lamp: [0, 15, 15, 15],
   chair: [0, 20, 20, 20],
@@ -37,7 +36,7 @@ export function roomItem(code, position = null) {
   return null;
 }
 
-/** Items that can be bought (S306 {total}: 24). */
+/** Items that can be bought (S306 {total}: 22). */
 export const BUYABLE_ROOM_ITEMS = POSITIONS.flatMap((pos) => ROOM_ITEMS[pos].filter((x) => x.price > 0));
 
 /** The positions shown in Furniture for a layout (5.14: Bed only with Bed by the window). */

@@ -32,7 +32,7 @@ export const ROOM_REFUNDS = Object.freeze({
 
 // Old codes that stay owned under a new code.
 const RENAMED = { 'city-view': 'city', 'sea-view': 'sea' };
-const KEPT = ['city', 'sea', 'writing-desk', 'standing-desk', 'office-chair', 'armchair', 'floor-lamp', 'clock', 'poster-frame'];
+const KEPT = ['city', 'sea', 'writing-desk', 'standing-desk', 'office-chair', 'armchair', 'floor-lamp'];
 
 const recDate = (r) => r.date || dateKey(new Date(r.at || r.endedAt || r.startedAt || 0));
 
@@ -44,7 +44,6 @@ export function equippedToV15(old = {}) {
     window: pick(old.window, {
       'small-window': 'mountain', 'mountain-view': 'mountain', 'city-view': 'city', 'sea-view': 'sea',
     }, 'mountain'),
-    wall: 'none', // Calendar left; everyone starts with None
     desk: pick(old.desk, { workbench: 'folding-table' }, 'folding-table'),
     chair: pick(old.chair, { 'floor-cushion': 'stool' }, 'stool'),
     lamp: pick(old.lamp, { 'paper-lantern': 'desk-lamp', none: 'desk-lamp' }, 'desk-lamp'),

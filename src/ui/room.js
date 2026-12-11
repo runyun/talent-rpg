@@ -7,7 +7,7 @@ import { el, mount } from '../dom.js';
 import { text, raw, visitLine } from '../text.js';
 import { CONFIG } from '../config.js';
 import {
-  dateKey, fmtDateKey, fromDateKey, hm, weekdayLabel, isoWeekday,
+  dateKey, fmtDateKey, fromDateKey, weekdayLabel, isoWeekday,
 } from '../time.js';
 import { state, savePlayer, talentById } from '../store.js';
 import {
@@ -16,7 +16,7 @@ import {
 } from '../data/room.js';
 import {
   shownOf, thingsOf, canPlant, canSwitch, newThing, thingName, daysOf, daysTo, formalDays, visitToday, giftNow,
-  latestBest, roomCardLine,
+  roomCardLine,
 } from '../model/room.js';
 import { COMPANIONS } from '../data/companions.js';
 import { talentName } from '../data/companions.js';
@@ -40,6 +40,7 @@ const nameOf = (id) => (COMPANIONS[id - 1] ? COMPANIONS[id - 1].title : '');
 
 function equippedRoom() {
   const room = { ...ROOM_DEFAULTS, ...((state.player.equipped && state.player.equipped.room) || {}) };
+  delete room.wall; // no wall items since 1.10.1 (4.1)
   // Bed only shows with Bed by the window.
   return room;
 }
@@ -71,7 +72,6 @@ function scene(now = new Date()) {
     room: equippedRoom(),
     things,
     shelf: shelfKeepsakes().map(keepsakeLabel),
-    wall: { time: hm(now), best: latestBest(state) },
     day: isDay(now),
     month,
     rain: month >= 6 && month <= 8 && makeRng(`rain|${today}`)() < SUMMER_RAIN,
@@ -81,18 +81,10 @@ function scene(now = new Date()) {
   };
 }
 
-/** The room's VoiceOver line: what the wall shows (S684, S685; None says nothing). */
-function wallLabel(sc) {
-  const w = sc.room.wall;
-  if (w === 'clock') return text('S685', { time: sc.wall.time });
-  if (w === 'poster-frame') return sc.wall.best ? text('S684', { talent: sc.wall.best.talent, value: `${sc.wall.best.value} ${sc.wall.best.unit}`.trim() }) : '';
-  return '';
-}
-
 /** The room as drawn now; onThing(id) for a tap on a thing that grows (G42). */
 function roomPicture({ onThing = null } = {}) {
   const sc = scene();
-  const node = roomSvg({ ...sc, label: wallLabel(sc) });
+  const node = roomSvg(sc);
   if (onThing) {
     node.addEventListener('click', (e) => {
       const hit = e.target.closest && e.target.closest('.grow-hit');
@@ -192,7 +184,7 @@ function giftSheet(g) {
 /** The thing left behind, big (its panel). */
 function giftPicture(g) {
   const node = roomSvg({
-    room: equippedRoom(), things: [], shelf: [], wall: null, day: true, month: 5, gift: g,
+    room: equippedRoom(), things: [], shelf: [], day: true, month: 5, gift: g,
   });
   const giftNode = node.querySelector('.gift');
   const keep = giftNode ? giftNode.outerHTML : '';
