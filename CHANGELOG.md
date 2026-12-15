@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.10.5
+
+- Today: the Count reminder (S702) now shows on every scheduled day after a missed one until the talent is practiced (1.10.4 only showed it after 1, 3, 5 ... misses, so two misses in a row showed nothing). It reads "Last done {date}. Today makes it {n}."
+
 ## 1.10.4
 
 - Today: the Count reminder is now a plain reminder about the talent, on the same days a Measured talent shows S486 (today is scheduled, not practiced yet, and the scheduled day before was missed). The big card's top line reads S702 "Missed last time. Today makes it {n}." (inverted) and the row shows {n} inverted. Nothing is lost if it is skipped. The ring-based line from 1.10.3 is gone.

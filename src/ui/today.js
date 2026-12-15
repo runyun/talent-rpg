@@ -11,7 +11,7 @@ import { countTarget, countBar } from './countParts.js';
 import { text, raw } from '../text.js';
 import {
   addDays, dateKey, dayType, hhmmFromMinutes, weekdayDate, weekdayLabel, isoWeekday, startOfDay,
-  fromDateKey, monthName,
+  fromDateKey, monthName, fmtDateKey,
 } from '../time.js';
 import { fmtNumber, fmtStep, fmtValue } from '../format.js';
 import {
@@ -464,8 +464,8 @@ function checksPart(t) {
 function topLine(t, now, kind) {
   if (!cur.preview && kind === 'task') {
     if (easesTomorrow(state, t, now)) return el('p', { class: 'card-top small warn-box' }, text('S486', { value: fmtValue(t, t.target) }));
-    const n = countReminder(state, t, now);
-    if (n) return el('p', { class: 'card-top small warn-box' }, text('S702', { n: fmtNumber(n, true) }));
+    const r = countReminder(state, t, now);
+    if (r) return el('p', { class: 'card-top small warn-box' }, text('S702', { date: fmtDateKey(r.since), n: fmtNumber(r.n, true) }));
     if (showsWelcomeBack(state, t, now)) return el('p', { class: 'card-top small' }, text('S340'));
     const back = comingBack(t);
     if (back) return el('p', { class: 'card-top small' }, text('S507', { value: fmtValue(t, back.value), n: back.n }));
@@ -541,7 +541,7 @@ function row(t, { done = false, quick = false, onTap = null } = {}) {
     quick ? el('span', { class: 'muted' }, ` · ${raw('L101')}`) : null),
   el('span', { class: 'tl-row-right' },
     warn ? el('span', { class: 'inv-value num small' }, fmtValue(t, t.target)) : null,
-    nextNo ? el('span', { class: 'inv-value num small', 'aria-label': text('S702', { n: nextNo }) }, fmtNumber(nextNo, true)) : null,
+    nextNo ? el('span', { class: 'inv-value num small', 'aria-label': text('S702', { date: fmtDateKey(nextNo.since), n: nextNo.n }) }, fmtNumber(nextNo.n, true)) : null,
     t.dimension ? el('span', { class: 'muted' }, dimIcon(t.dimension, { label: true })) : null));
 }
 

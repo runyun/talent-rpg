@@ -161,7 +161,7 @@ export const S = {
   S699: "Stays until",
   S700: "Your room got a new look. Items that left were refunded: +{m} Mana.",
   S701: "You have all four. Switch any time once {item} is fully grown.",
-  S702: "Missed last time. Today makes it {n}.",
+  S702: "Last done {date}. Today makes it {n}.",
   S703: "★ Draw #{draw} today",
   S307: "Opens {date}",
   S308: "{name} · Chapter {n}",

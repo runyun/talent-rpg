@@ -231,15 +231,16 @@ export function easesTomorrow(state, t, now) {
 }
 
 /**
- * S702: the Count side of S486, a reminder only (Count never steps back). On the same days a
- * Measured talent would show S486: today is scheduled, not practiced yet, and the scheduled day
- * before it was missed (1, 3, 5 ... in a row). Returns the number today's practice makes, or null.
+ * S702: the Count side of S486, a reminder only (Count never steps back). Every scheduled day
+ * after a missed one, until it is practiced: today is scheduled, not practiced yet, and at least
+ * one scheduled day since the last practice was missed. Returns { n, since } (n: the number today's
+ * practice makes; since: the day of the last practice), or null.
  */
 export function countReminder(state, t, now) {
   if (t.kind !== 'count') return null;
   const run = missedRun(state, t, now, { count: true });
-  if (!run || run.doneToday || !run.todayScheduled || (run.missed + 1) % CONFIG.easeAfterMissed !== 0) return null;
-  return (t.count || 0) + 1;
+  if (!run || run.doneToday || !run.todayScheduled || run.missed < 1) return null;
+  return { n: (t.count || 0) + 1, since: run.since };
 }
 
 /** S340 shows only on the day of a step back; S507 takes over from the next day (spec 6.16). */
