@@ -169,9 +169,9 @@ function scheduledOn(state, t, d) {
  * missed: scheduled days before today without a counted practice; due: how many steps back are due
  * by now (one at the start of each scheduled day that follows 2, 4, 6 ... missed ones).
  */
-export function missedRun(state, t, now) {
-  // Count talents never step back (spec 6.26).
-  if (t.role !== 'active' || needsSetup(t) || needsFindStart(t) || t.kind === 'count') return null;
+export function missedRun(state, t, now, { count = false } = {}) {
+  // Count talents never step back (spec 6.26); only countReminder asks for their run.
+  if (t.role !== 'active' || needsSetup(t) || needsFindStart(t) || (t.kind === 'count' && !count)) return null;
   const last = lastCountedDay(state, t.id);
   if (!last) return null;
   const today = startOfDay(now);
@@ -228,6 +228,18 @@ export function easesTomorrow(state, t, now) {
   const run = missedRun(state, t, now);
   if (!run || run.doneToday || !run.todayScheduled || (run.missed + 1) % CONFIG.easeAfterMissed !== 0) return false;
   return stepBack(t, t.target) !== t.target;
+}
+
+/**
+ * S702: the Count side of S486, a reminder only (Count never steps back). On the same days a
+ * Measured talent would show S486: today is scheduled, not practiced yet, and the scheduled day
+ * before it was missed (1, 3, 5 ... in a row). Returns the number today's practice makes, or null.
+ */
+export function countReminder(state, t, now) {
+  if (t.kind !== 'count') return null;
+  const run = missedRun(state, t, now, { count: true });
+  if (!run || run.doneToday || !run.todayScheduled || (run.missed + 1) % CONFIG.easeAfterMissed !== 0) return null;
+  return (t.count || 0) + 1;
 }
 
 /** S340 shows only on the day of a step back; S507 takes over from the next day (spec 6.16). */
