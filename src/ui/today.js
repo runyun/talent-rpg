@@ -460,10 +460,22 @@ function checksPart(t) {
       checks.map((c) => el('span', { class: 'check-line' }, el('span', { class: 'check-mark', 'aria-hidden': 'true' }, '✓'), el('span', { class: 'check-text' }, c)))));
 }
 
-/** The top line of the big card, one at most (5.1.1 item 1): S486 > S340 > S507 > S581. */
+/**
+ * A Count talent never steps back, so on the last grace day of its part's ring it warns about the
+ * ring instead (the Count side of S486): the ring, or null.
+ */
+function partDropsTomorrow(t) {
+  if (cur.preview || !isCount(t) || !t.dimension) return null;
+  const ring = cur.rings && cur.rings[t.dimension];
+  return ring && ring.last && !ring.held ? ring : null;
+}
+
+/** The top line of the big card, one at most (5.1.1 item 1): S486 / S702 > S340 > S507 > S581. */
 function topLine(t, now, kind) {
   if (!cur.preview && kind === 'task') {
     if (easesTomorrow(state, t, now)) return el('p', { class: 'card-top small warn-box' }, text('S486', { value: fmtValue(t, t.target) }));
+    const drop = partDropsTomorrow(t);
+    if (drop) return el('p', { class: 'card-top small warn-box' }, text('S702', { dimension: dimLabel(t.dimension), lv: drop.lv }));
     if (showsWelcomeBack(state, t, now)) return el('p', { class: 'card-top small' }, text('S340'));
     const back = comingBack(t);
     if (back) return el('p', { class: 'card-top small' }, text('S507', { value: fmtValue(t, back.value), n: back.n }));
@@ -526,6 +538,8 @@ const btn = (label, onClick, cls = 'btn') => el('button', { type: 'button', clas
 function row(t, { done = false, quick = false, onTap = null } = {}) {
   // The day before it eases, today's target shows inverted on its row (spec 6.16).
   const warn = !done && !cur.preview && easesTomorrow(state, t, new Date());
+  // A Count talent shows its part's Lv inverted instead, the day before the ring drops.
+  const drop = !done && !warn ? partDropsTomorrow(t) : null;
   return el('button', {
     type: 'button',
     class: `tl-row${done ? ' tl-done' : ''}`,
@@ -537,6 +551,7 @@ function row(t, { done = false, quick = false, onTap = null } = {}) {
     quick ? el('span', { class: 'muted' }, ` · ${raw('L101')}`) : null),
   el('span', { class: 'tl-row-right' },
     warn ? el('span', { class: 'inv-value num small' }, fmtValue(t, t.target)) : null,
+    drop ? el('span', { class: 'inv-value num small', 'aria-label': text('S702', { dimension: dimLabel(t.dimension), lv: drop.lv }) }, text('S497', { lv: drop.lv })) : null,
     t.dimension ? el('span', { class: 'muted' }, dimIcon(t.dimension, { label: true })) : null));
 }
 
@@ -1011,6 +1026,7 @@ export function renderToday(root, { refresh = false } = {}) {
   const rings = allRings(state, now);
   // On a break every ring is held (5.1.12): a thin gray circle around it; VoiceOver adds S549.
   if (plan.mode === 'break') for (const d of DIMENSIONS) rings[d].held = true;
+  cur.rings = rings;
   // One first-time hint per opening of Today (3.1): S185 by the open challenge, S515 under the header.
   ui.hint = pickHint('tab:today', [
     plan.next && challengeEntry(state, plan.next, now) ? 'S185' : null,

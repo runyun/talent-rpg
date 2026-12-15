@@ -195,6 +195,7 @@ button {
   color: var(--fg);
   font-weight: 600;
   text-align: center;
+  overflow-wrap: anywhere;
   cursor: pointer;
   transition: transform 100ms ease-out;
 }
@@ -1952,6 +1953,18 @@ html[data-motion="reduced"] .seg-btn:active {
 .keepsake-rank {
   font-size: 2em;
   font-weight: 700;
+}
+
+/* A long talent name stays inside its tile: up to two centered lines, then an ellipsis. */
+.keepsake-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  max-width: 100%;
+  text-align: center;
+  overflow-wrap: anywhere;
 }
 
 /* History month (spec 5.16). */

@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.10.3
+
+Fixes from testing.
+
+- Room: buying furniture (and planting a new thing) no longer shows the word "null" under the button when there is enough Mana.
+- Keepsakes: a long talent name stays inside its tile (up to two centered lines, then …); long words in buttons wrap.
+- Today: a Count talent never steps back, so on the last grace day of its part's ring its big card shows S702 "Practice today to keep {dimension} at Lv {lv}" (inverted, like S486), and its row shows the part's Lv inverted.
+- The Ascendant: on a draw day (once the Vault is open) a line S703 "★ Draw #{draw} today" sits under the dateline.
+
 ## 1.10.2 (stage-32.1)
 
 Stage 32, second part: Quick counts as done on Today; wall items leave the room.

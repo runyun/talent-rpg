@@ -23,6 +23,7 @@ import { showCompanions } from './tabs.js';
 import { openRestConfirm } from './report.js';
 import { app } from './app.js';
 import { countUp } from './anim.js';
+import { drawFor, drawDate } from '../model/vault.js';
 
 const weekdayFmt = new Intl.DateTimeFormat('en-US', { weekday: 'long' });
 const WEEKDAY_SUNDAY = new Date(2024, 0, 7); // a Sunday
@@ -149,6 +150,12 @@ function forecast(cells) {
 
 const SPECIAL_ISSUES = [100, 365, 1000];
 
+/** The draw held at 00:00 on this day (a date key), or null when the day has no draw. */
+function drawOn(day) {
+  const k = drawFor(fromDateKey(day).getTime() - 1);
+  return drawDate(k) === day ? k : null;
+}
+
 /** The parts of the new companions under N46's title. */
 function iconRow(dims) {
   return el('div', { class: 'paper-icons', 'aria-hidden': 'true' }, dims.map((d) => dimIcon(d)));
@@ -234,7 +241,9 @@ export function renderPaper(root, paper, onDone) {
         el('span', { class: 'num' }, `NO. ${fmtNumber(edition.issue, true)}`),
         el('span', {}, L223[1].toUpperCase())),
       // Special editions: NO. 100, 365 and 1000 (5.22).
-      SPECIAL_ISSUES.includes(edition.issue) ? el('p', { class: 'paper-special num' }, text('L235', { n: edition.issue })) : null),
+      SPECIAL_ISSUES.includes(edition.issue) ? el('p', { class: 'paper-special num' }, text('L235', { n: edition.issue })) : null,
+      // Draw day: a ★ line under the dateline once the Vault is open (5.22).
+      drawLine(edition.date)),
     el('article', { class: 'paper-head' },
       el('p', { class: 'paper-kicker' }, kicker(h.cat)),
       el('h2', { class: 'paper-headline serif' }, h.title),
@@ -253,6 +262,12 @@ export function renderPaper(root, paper, onDone) {
     el('button', { type: 'button', class: 'paper-start', onclick: (e) => { e.currentTarget.disabled = true; close(); } }, raw('L225'))));
   // The forecast's numbers count up from the Lv now to today's most (3.3, 300 ms).
   for (const n of root.querySelectorAll('.paper-max')) countUp(n, Number(n.dataset.lv), Number(n.dataset.max), 300, { fmt: String });
+}
+
+function drawLine(day) {
+  if (!vaultVisible()) return null;
+  const k = drawOn(day);
+  return k === null ? null : el('p', { class: 'paper-special paper-draw num' }, text('S703', { draw: k }));
 }
 
 /** Today's saved paper (null after midnight or when none came out today). */

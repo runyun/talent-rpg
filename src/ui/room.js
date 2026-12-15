@@ -413,12 +413,13 @@ function plantSheet(dim) {
     if (!picked) { action.replaceChildren(); return; }
     const mana = state.player.mana || 0;
     const short = mana < GROW_PRICE;
-    action.replaceChildren(
+    // replaceChildren turns null into the text "null", so drop empty slots first.
+    action.replaceChildren(...[
       el('button', {
         type: 'button', class: 'btn btn-primary', disabled: short || undefined, onclick: () => plant(dim, picked),
       }, text('S696', { item: picked.name, price: GROW_PRICE })),
       short ? el('p', { class: 'muted small' }, text('S285', { n: GROW_PRICE - mana })) : null,
-    );
+    ].filter(Boolean));
   }
   openSheet([sheet, cancelButton()]);
 }
@@ -490,7 +491,7 @@ function swapSheet(k) {
         paint();
       },
     }, el('span', { class: 'keepsake-rank num' }, keepsakeLabel(x)),
-    el('span', { class: 'small clip' }, xt ? xt.name : ''),
+    el('span', { class: 'small keepsake-name' }, xt ? xt.name : ''),
     el('span', { class: 'muted small num' }, fmtDateKey(x.date)));
     return tile;
   });
@@ -531,7 +532,7 @@ export function renderKeepsakes(root) {
     const shelved = on.has(k.id);
     const body = [
       el('span', { class: 'keepsake-rank num' }, keepsakeLabel(k)),
-      el('span', { class: 'small clip' }, t ? t.name : ''),
+      el('span', { class: 'small keepsake-name' }, t ? t.name : ''),
       el('span', { class: 'muted small num' }, fmtDateKey(k.date)),
       shelved ? el('span', { class: 'muted small' }, text('S682')) : null,
     ];
@@ -598,12 +599,13 @@ function furnitureSheet(pos) {
     } else if (have) {
       action.replaceChildren(el('button', { type: 'button', class: 'btn btn-primary', onclick: () => equip(item, false) }, raw('L32')));
     } else {
-      action.replaceChildren(
+      // replaceChildren turns null into the text "null", so drop empty slots first.
+      action.replaceChildren(...[
         el('button', {
           type: 'button', class: 'btn btn-primary', disabled: mana < item.price || undefined, onclick: () => equip(item, true),
         }, text('S336', { price: item.price })),
         mana < item.price ? el('p', { class: 'muted small' }, text('S285', { n: item.price - mana })) : null,
-      );
+      ].filter(Boolean));
     }
   }
   async function equip(item, buy) {
